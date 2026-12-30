@@ -2,7 +2,7 @@
 function createWind(){
   const {sin,cos,PI,max,min,exp}=Math, tau=PI*2
   const unit=x=>min(1,max(0,+x||0))
-  const gaps={ready:.48,lift:.33,slam:.38,crunch:.113}
+  const gaps={lash:.1,taut:.2,cut:.12,zip:.19,ready:.48,lift:.33,slam:.38,crunch:.113}
   const cache=new WeakMap()
   let rig=null,seed=276143
   // Audio variation must not advance the simulation's random stream.
@@ -183,6 +183,25 @@ function createWind(){
     }
     const side=rnd()<.5?-1:1
     switch(name){
+      case 'lash':
+        rush(0,.115,.002,780,5400,.26,-.25*side,.36*side,2.6)
+        rush(.046,.18,.008,4230,1280,.15,.14*side,.8*side,4.8)
+        thump(.086,.126,313,105,.063)
+        break
+      case 'taut':
+        thump(0,.26,154,48,.157)
+        rush(0,.13,.004,3160,520,.21,.22,-.21)
+        rush(.015,.44,.024,540,113,.32,-.17,.11)
+        break
+      case 'cut':
+        rush(0,.084,.002,4900,1050,.143,.07,-.29*side)
+        rush(.016,.32,.018,920,2680,.166,-.26*side,.61*side,2.5)
+        break
+      case 'zip':
+        thump(0,.31,213,58,.18)
+        rush(.002,.39,.027,365,3870,.55,-.76*side,.79*side,3.2)
+        rush(.055,.48,.041,2160,179,.46,.85*side,-.73*side)
+        break
       case 'ready':
         // Inhale and close sharply, like air snapping through tightened cloth.
         rush(0,.38,.084,980,3460,.24,-.68,.8,5.4)

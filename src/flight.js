@@ -11,7 +11,7 @@ function flightCamera(h,dt,manual){
  const a=air,p=h.p,forward=front(look),right=side(look)
  const rush=ease((h.v.length()-5)/21)
  const low=1-ease((p.y-1.4)/4),climb=clamp(h.vy/10,-1,1)
- const focus=forced||locked
+ const focus=forced||(a.swing?null:locked)
  const rail=a.bridge<0?ease((16-abs(p.z-48))/7):0
  const attention=manual?0:focus?(forced?1:.56):0
  lens.combat=lerp(lens.combat,attention,blend(5.5,dt))
@@ -23,12 +23,13 @@ function flightCamera(h,dt,manual){
  lens.height=lerp(lens.height,p.y,blend(10,dt))
  const pivot=V(lens.at.x,1.25+lerp(lens.height,p.y,.45),lens.at.z)
  const down=Math.atan2(max(0,p.y-(focus?.p.y||0)),max(5,lens.range))
- const lead=clamp(.17+.027*p.y-.078*rush-.091*climb+.095*a.dive,.07,.78)
+ const reaching=a.swing&&a.anchor?1-ease((a.hookAge-.18)/.57):0
+ const lead=a.swing?.12-.14*climb+.13*a.dive-.28*reaching:clamp(.17+.027*p.y-.078*rush-.091*climb+.095*a.dive,.07,.78)
  const angle=lerp(lead,clamp(down+.056,.08,.94),lens.combat)
  lens.flightPitch=lerp(lens.flightPitch??.22,angle,blend(7,dt))
  const armTilt=clamp(lens.flightPitch+tilt,-.37,1.24)
- const sway=(.48+lens.slide+1.16*lens.combat)*(.65+.35*clamp(aspect-1))
- const length=5.62-.92*rush+.45*low+1.08*lens.combat+.75*max(0,1.45-aspect)
+ const sway=((a.swing?.18: .48)+lens.slide+1.16*lens.combat)*(.65+.35*clamp(aspect-1))
+ const length=a.swing?5.64-.78*rush+.31*a.tension+.7*max(0,1.45-aspect):5.62-.92*rush+.45*low+1.08*lens.combat+.75*max(0,1.45-aspect)
  const reach=length*cos(armTilt)
  const pos=pivot.clone().addScaledVector(forward,-reach).addScaledVector(right,sway)
  pos.y=max(.57,pivot.y+length*sin(armTilt)+.55-.35*rush)
@@ -45,17 +46,18 @@ function flightCamera(h,dt,manual){
  lens.eye.lerpVectors(pivot,pos,lens.safeDistance)
  camera.position.copy(lens.eye)
  camera.position.y+=shake*.028*sin(time*124)
- const basePitch=armTilt-.092+Math.atan2(pos.y-(pivot.y+length*sin(armTilt)),length+3)*.74
+ const basePitch=armTilt-(a.swing?.143:.092)+Math.atan2(pos.y-(pivot.y+length*sin(armTilt)),length+3)*.74
  const close=1-ease((lens.safeDistance-.36)/.44)
  const pitch=lerp(basePitch,Math.atan2(camera.position.y-p.y-1.18,max(.01,flat(p,camera.position))),close)
  const bias=lerp(Math.atan2(sway,reach+7),turn(look,heading(camera.position,p)),close)
- const fov=54+12*rush+3.8*a.burst+3.4*low*rush+(cinema?3*a.dive:0)
+ const fov=a.swing?56+16*ease((h.v.length()-9)/25)+3.4*a.burst+2.1*low:54+12*rush+3.8*a.burst+3.4*low*rush+(cinema?3*a.dive:0)
  camera.fov=lerp(camera.fov,fov,blend(7,dt))
  camera.rotation.set(-pitch,look+bias,-a.bank*(cinema?.116:.034),'YXZ')
  camera.updateProjectionMatrix();camera.updateMatrixWorld();sky.position.copy(camera.position)
 }
 const skyCasts=[]
 function resetAir(){
+ silkOff()
  if(air.active)switchBook(false)
  for(const spec of skyBook)spec.art.clear()
  skyArt.clear();skyCasts.length=0;air.cd.fill(0)
@@ -67,8 +69,11 @@ function flyToggle(){
  const h=player
  if(air.active){
   air.landing=!air.landing
-  if(air.landing){breakLock();castId=null;lens.manual=0;lens.inputPitch=0;air.bend=0;air.surge=0;air.flare=0}
-  nice($('#fly').firstChild,air.landing?'取消降落 ':'降落 ')
+  if(air.landing){
+   silkOff();flightLabels(true);breakLock();castId=null
+   lens.manual=lens.inputPitch=air.bend=air.surge=air.flare=0
+  }
+  nice($('#fly').firstChild,air.landing?'取消归航 ':'归航 ')
   return
  }
  if(h.casting){h.casting=false;WarAudio.cancel()}
@@ -86,6 +91,7 @@ function kickAir(){
  const h=player
  if(air.landing||h.stacks<1||air.kick>.24)return
  h.stacks--;h.safe=max(h.safe,.33)
+ if(air.swing){zipLine(h,air);return}
  air.speed=min(28,air.speed+11);air.burst=1;air.kick=.46
  h.vy=max(air.dive>.5?-5:3.2,h.vy+1.4)
  wind.cue('ready');fx.burst('dash',h.p,.85)
@@ -106,6 +112,7 @@ function fireSky(){
  air.cd[spellIndex]=spec.cooldown
  h.dest.copy(p);h.release=1;air.flash=.28
  if(spec.id==='tempest'){
+  if(air.swing){sever(true);h.v.addScaledVector(front(air.course),3)}
   h.vy=max(h.vy,12.6);air.surge=.74;air.burst=1;air.speed=min(28,air.speed+3)
   wind.cue('lift',.63)
  }
@@ -178,11 +185,12 @@ function airCourse(h,dt,steer,throttle,brake){
  const oldLimit=max(13.65,abs(p.x))
  p.addScaledVector(h.v,dt)
  p.x=clamp(p.x,-oldLimit,oldLimit)
- p.z=clamp(p.z,-86,78)
+ p.z=clamp(p.z,-265,78)
  h.yaw+=turn(h.yaw,a.yaw)*blend(12,dt)
  return dist
 }
 function stepFlight(h,dt){
+ if(air.swing)return stepSwing(h,dt)
  const a=air,p=h.p
  const steer=clamp(+keys.has('KeyD')-keys.has('KeyA')+joystick.x,-1,1)
  const throttle=clamp(+keys.has('KeyW')-keys.has('KeyS')+joystick.z,-1,1)
@@ -249,7 +257,7 @@ function stepFlight(h,dt){
   const limit=((a.bridge>0?11.85:2.35)-p.y)/(dt+horizon)
   h.vy=a.bridge>0?max(h.vy,limit):min(h.vy,limit)
  }
- h.vy=clamp(h.vy,-p.y/dt,(19-p.y)/dt)
+ h.vy=clamp(h.vy,-p.y/dt,max(-6,(19-p.y)/dt))
  p.y+=h.vy*dt
  // The ground solver would resolve a car under the landing circle in
  // one large sideways jump. Let the descending plate shatter it first.
@@ -260,7 +268,7 @@ function stepFlight(h,dt){
   }
  }
  if(a.landing&&distance<=2.7&&p.y<.08){
-  a.active=a.landing=false;a.flash=0;castId=null;switchBook(false)
+  a.recover=false;a.active=a.landing=false;a.flash=0;castId=null;switchBook(false)
   h.v.clampLength(0,5);h.p.y=h.vy=0;h.grounded=true;h.land=1;h.release=0
   blockPush(h.p,.34,true);rainWake.plume(h.p,.54,.42,44)
   a.amount=a.sail=a.dive=a.bank=a.burst=0

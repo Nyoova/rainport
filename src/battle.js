@@ -292,7 +292,7 @@ function enemyStep(e,dt){
  if(chase){
   // A patrol drone can follow a rider past the cordon. When the rider
   // lands it flies back into combat instead of snapping to the boundary.
-  e.p.x=clamp(e.p.x,-13.5,13.5);e.p.z=clamp(e.p.z,-86,78)
+  e.p.x=clamp(e.p.x,-13.5,13.5);e.p.z=clamp(e.p.z,-265,78)
   if(abs(e.p.z-48)<6)e.p.y=e.p.y>7?max(e.p.y,11.7):min(5.2,e.p.y)
  }else blockPush(e.p,.36*e.size)
  e.cd-=dt
@@ -320,6 +320,7 @@ function step(dt){
   h.charge=min(1,h.charge+dt/2.12)
   if(h.charge>=1&&prev<1){wind.cue('ready');WarAudio.proc('ward',0)}
  }
+ if(silk.pending&&!air.active&&(silk.hold+=dt)>=.16)startSwing(false)
  if(air.active)stepFlight(h,dt)
  else groundTravel(h,dt)
  stepSkyCasts(dt)

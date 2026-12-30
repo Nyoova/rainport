@@ -137,6 +137,7 @@ function createWeaver(){
  function update(dt,s){
   const t=s.time||0,charge=s.charge||0,dash=s.dash||0,hurt=s.hurt||0,release=s.release||0
   const flight=s.study||s.dead?0:sat(s.flight||0)
+  const swing=flight*sat(s.swing||0)
   const bank=flight?max(-.75,min(.75,s.bank||0)):0,burst=flight?sat(s.burst||0):0
   const flow=1-Math.exp(-11*dt),wind=sin(t*3.67)*(s.study?.12:1),breath=sin(t*2.44)*(s.study?.13:1)
   speed=mix(speed,sat(s.speed||0),flow);lean=mix(lean,s.strafe||0,flow)
@@ -151,7 +152,7 @@ function createWeaver(){
   // pass through a dash, or turn it edge-on in a strong headwind.
   const gather=sat(.10*raise+.14*drawn+.19*stroke+.84*dash+.22*speed*(1-(s.jump||0)))
   const trim=.14*(1-sailUp-shot)+.86*dive-.072*glide
-  fold=mix(fold,mix(gather,trim,flight),1-Math.exp(-dt*(10+5*flight)))
+  fold=mix(fold,mix(mix(gather,trim,flight),1,swing),1-Math.exp(-dt*(10+5*flight+8*swing)))
   drawn=mix(drawn,charge,1-Math.exp(-dt*(s.casting?18:6)))
   stroke=mix(stroke,sat(release*1.85),1-Math.exp(-dt*(release>.48?29:11)))
   const push=stroke
@@ -162,6 +163,15 @@ function createWeaver(){
   else if(dt>0)spin=mix(spin,min(10,max(-10,dy/dt)),flow)
   const action=motion.sample(dt,s,speed,spin,hover)
   if(flight)Object.assign(action,{flight,bank,sail:sailUp,dive,burst,glide,shot})
+  if(swing){
+   const tether=sat(s.tether||0),tension=sat(s.tension||0),loft=sat(s.launch||0)*(1-tether)
+   const climb=max(-1,min(1,action.vy/22)),rush=sat(action.mps/28)
+   const tuck=tether*(.24+.76*tension)*(.2+.8*rush)*(1-.76*climb*climb)
+   // launch in the ground controller means a new stride. The separate
+   // loft envelope controls the release and the following free arc.
+   Object.assign(action,{swing,tether,tension,loft,climb,rush,tuck,
+    hookX:s.hookX||0,hookY:s.hookY??1,hookZ:s.hookZ||0})
+  }
   const {mx,mz,jump,fall,turn,pivot,start,brake,land,coil,slide,walk,mps,driftX,driftZ,change}=action
   const step=abs(turn),bounce=land+.8*coil
   const drive=sat(speed+slide),gait=speed*(1-hover)*(1-jump)*(1-slide)*(1-.94*change)*(1-flight)
@@ -202,9 +212,11 @@ function createWeaver(){
     -.9*(hips.rotation.y+body.rotation.y)-.09*lean+.054*drift*poise+.29*turn+.29*(s.lookAhead||0),
     .016*breath-.63*body.rotation.z-.049*poise-.086*turn,'YXZ')
   if(flight)motion.ride(action,hips,body,head,breath,push,s.lookAhead||0)
+  if(swing)motion.suspend(action,hips,body,head,breath)
   shaft.visible=pet.visible=!rest
   for(const {tail,f,back} of streamers)tail.rotation.set((back?-1:1)*(.038+.024*wind+.13*drive+.115*raise+
-    flight*(back?.19+.36*dive+.16*burst:.041)),f*.052*wind,f*.025*breath+.051*lean+.19*bank*flight)
+    flight*(back?.19+.36*dive+.16*burst:.041)+(swing&&back?swing*(.35*action.rush+.24*action.tuck):0)),
+    f*.052*wind,f*.025*breath+.051*lean+.19*bank*flight)
   // Support the handle from below. Lead with the elbow to unfold the
   // free arm, then open the palm and turn the shoulder through the cast.
   if(rest){
@@ -239,6 +251,7 @@ function createWeaver(){
            mix(.98+.024*lag-.14*push-.115*sail-.28*slide,.99,vault),
            mix(.124+.108*walk*gait+staffPitch+.034*tilt*poise-.02*a+.23*push+sail*(.065+.046*mz)+.27*slide*mz,.28+.1*fall,vault)).normalize()
   if(flight)motion.steer(action,hips,body,left,right,axis,breath,push)
+  if(swing)motion.stow(action,hips,body,right,axis)
   grasp.getWorldPosition(local);frame.worldToLocal(local)
   shaft.position.copy(local)
   shaft.quaternion.setFromUnitVectors(Y,axis)
@@ -246,6 +259,7 @@ function createWeaver(){
   if(!rest){
    const free=sat(max(raise*1.42,push*1.7,flight*(sailUp+dive+shot)*2.4))
    motion.support(left,shaft,body,1-free*free*(3-2*free))
+   if(swing)motion.reach(action,hips,body,left)
   }
   // Familiar guards the opposite shoulder. Offset its beat from the body.
   pet.position.set(-61-4*sin(t*2.34)-15*raise-11*push-17*mx*drive-8*vault,186+5*sin(t*3.17)-24*raise+18*push-25*vault*(1-1.8*fall),6+6*wind+24*drive+21*slide)

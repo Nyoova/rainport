@@ -312,6 +312,7 @@ function makeSkirt(api,hips){
   const bounded=(x,r)=>max(-r,min(r,x))
   function clothStep({walk=0,dt=0,t=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,
     flight=0,bank=0,dive=0,sail=0,burst=0,
+    swing=0,loft=0,tuck=0,rush=0,hookX=0,tether=0,
     wind=0,gait=0,cycle=0,direction=0,fold=0,study=false,axis,grip,spin=0,
     mx=lean,mz=direction,turn:pivotTurn=0,pivot=0,start=0,brake=0,coil=0,land=0,jump=0,vy=0}){
     const yaw=(hips.parent?.parent?.rotation.y||0)+hips.rotation.y
@@ -338,13 +339,14 @@ function makeSkirt(api,hips){
     // first; the ring carries the remaining momentum through the pleats.
     const flare=.45+hover*3.3+drive*1.7+dash*3.1+charge*3.8+push*7.5+
       jump*(4.3-3.2*bounded(vy/8,1))+2.3*coil+3.6*land+2*abs(pivotTurn)+
-      flight*(1.2+3.3*dive+1.3*burst-.64*sail)
+      flight*(1.2+3.3*dive+1.3*burst-.64*sail)+swing*(2.7*tuck+3*loft+.8*rush)
     for(const p of hoop){
       const local=p.s*wx+p.c*wz
       const wake=mz*p.c-mx*p.s
       const gusts=cos(3*p.a-swirl)*(.18+.52*drive+1.65*casting+.58*push)
       p.target=flare+(4.9*drive+3.8*dash+1.7*start-4.5*brake)*wake+.75*wind*p.s+
         flight*((3.1*dive+3.6*burst)*p.c-3.7*bank*p.s+(.57+1.45*dive)*sin(3*p.a-8*t))+
+        swing*((6.1*rush+2.4*loft)*p.c-4.6*hookX*tether*p.s+1.4*rush*cos(3*p.a-12*t))+
         2.1*pivotTurn*sin(p.a-pivot)+jump*(1.4*p.s+2*p.c)+
         gait*(1.24*sin(cycle)*p.s-1.6*cos(2*cycle)*p.b[3])+
         casting*(2.6*local+1.5*sin(2*p.a-swirl*.76))+gusts+push*(6.8*p.c+3.5*p.s)
@@ -448,7 +450,8 @@ function makeSkirt(api,hips){
     const {still=0,tilt=0,poise=0,push=0,mx=lean,mz=direction,turn=0,pivot=0,slide=dash,
       jump=0,vy=0,asc=1,land=0,coil=0,start=0,brake=0}=state
     const shift=abs(turn),across=abs(mx),fall=ease((5-vy)/11)
-    const {flight=0,dive=0,bank=0,sail=0,burst=0}=state
+    const {flight=0,dive=0,bank=0,sail=0,burst=0,swing:hang=0,tuck=0,tether=0,rush=0,
+      hookX=0,loft=0,climb=0}=state
     const mounted=ease(flight/.86)
     // Silk sways a fraction of a beat later than the planted pelvis.
     bell.rotation.set(-.024*still-.08*push+.062*hover-.092*drive*mz-.082*jump*(1-.57*fall)-.04*land,
@@ -457,6 +460,11 @@ function makeSkirt(api,hips){
     if(flight){
       bell.rotation.x=mix(bell.rotation.x,-.084-.028*dive-.056*burst+.056*sail,flight)
       bell.rotation.z=mix(bell.rotation.z,-.127*bank+.049*push,flight)
+    }
+    if(hang){
+      bell.rotation.x=mix(bell.rotation.x,-.14-.21*rush+.19*tuck-.082*loft,hang)
+      bell.rotation.y=mix(bell.rotation.y,.21*hookX*tether-.26*loft,hang)
+      bell.rotation.z=mix(bell.rotation.z,-.17*hookX*tether-.056*bank,hang)
     }
     inverse.copy(hips.quaternion).invert()
     // Reach down during descent, before the collision root touches down.
@@ -572,10 +580,22 @@ function makeSkirt(api,hips){
       thigh.rotation.set(mix(hip,hipAir,air),0,
         mix(atan2(dx,h),side*(.019+.053*liftOff)-.19*lean,air),'ZXY')
       shin.rotation.x=mix(knee,kneeAir,air)
+      // The board and thread use different supports. Once the hand takes
+      // the load, let the trailing boot lag and the leading knee tuck.
+      if(hang){
+        const rise=clamp(climb)
+        const hipHang=trailing?-.12-.22*rush+.64*tuck+.23*loft:
+          .17+.16*tether+.81*tuck+.26*rise+.39*loft
+        const kneeHang=trailing?-.47-.32*rush-.86*tuck+.25*loft:
+          -.39-.29*tether-.85*tuck+.12*rise-.45*loft
+        thigh.rotation.x=mix(thigh.rotation.x,hipHang,hang)
+        thigh.rotation.z=mix(thigh.rotation.z,side*(.077+.062*tuck+.09*loft)-.062*tether*hookX,hang)
+        shin.rotation.x=mix(shin.rotation.x,kneeHang,hang)
+      }
       // Swivel the knee around the hip–ankle axis. In a cross-step the
       // waist may face across the running direction, so a sagittal-only
       // bend would send the far knee through the near thigh.
-      if(air<.999&&still<.999){
+      if(air<.999&&still<.999&&hang<.999){
         kneePoint.copy(shin.position).applyQuaternion(thigh.quaternion).applyQuaternion(hips.quaternion)
         const pivotX=planted.copy(thigh.position).applyQuaternion(hips.quaternion).x
         if(side*(pivotX+kneePoint.x)<6.49){
@@ -584,8 +604,12 @@ function makeSkirt(api,hips){
           const a=kneePoint.x-bias,b=planted.y*kneePoint.z-planted.z*kneePoint.y
           const target=6.49*side-pivotX-bias
           const swivel=Math.asin(bounded(target/max(.1,hypot(a,b)),1))-atan2(a,b)
-          thigh.quaternion.premultiply(q.setFromAxisAngle(planted.applyQuaternion(inverse),bounded(swivel,1.09)*(1-air)*(1-still)))
+          thigh.quaternion.premultiply(q.setFromAxisAngle(planted.applyQuaternion(inverse),bounded(swivel,1.09)*(1-air)*(1-still)*(1-hang)))
         }
+      }
+      if(hang){
+        pitch=mix(pitch,trailing?-.73-.33*rush-.19*tuck:-.39-.27*loft,hang)
+        yaw=mix(yaw,-.12*side-.17*hookX*tether,hang)
       }
       q.setFromEuler(angles.set(pitch,yaw,0,'YXZ'))
       foot.quaternion.copy(hips.quaternion).multiply(thigh.quaternion).multiply(shin.quaternion).invert().multiply(q)

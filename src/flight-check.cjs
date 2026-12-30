@@ -110,7 +110,7 @@ async function main(){
    if(label)console.log(label,t.chosen,'x,z,h,v,vy',...[t.x,t.z,t.height,t.speed,t.vy].map(n=>+n.toFixed(1)),'dmg',t.damage)
    return t
   }
-  await kb.press('Digit3');await kb.press('KeyG')
+  await kb.press('Digit3');await kb.press('KeyU')
   await kb.down('KeyW');await kb.down('KeyJ')
   await shot(9,'launch');assert.ok(state.fly&&state.chosen==='gale'&&state.height>1)
   await shot(13,'glide');await kb.up('KeyJ')
@@ -139,15 +139,15 @@ async function main(){
   assert.equal(state.flightCasts.length,0)
   await kb.up('KeyW');await kb.down('KeyS');await shot(30,'hover')
   assert.ok(state.speed<2.4)
-  await kb.up('KeyS');await kb.press('KeyG')
+  await kb.up('KeyS');await kb.press('KeyU')
   await shot(150,'land')
   assert.ok(!state.fly&&state.chosen==='meteor'&&state.height===0)
-  await kb.press('KeyG');await shot(5);await kb.press('KeyJ')
+  await kb.press('KeyU');await shot(5);await kb.press('KeyJ')
   await kb.press('Escape');await kb.press('KeyR')
   await shot(2)
   assert.ok(state.chosen==='meteor'&&!state.fly&&state.casts===0&&!state.flightCasts.length)
   // Turn from spawn to fly south. Rising into the wind clears the train.
-  await kb.press('KeyG');await kb.down('KeyW');await kb.down('Space')
+  await kb.press('KeyU');await kb.down('KeyW');await kb.down('Space')
   await kb.down('KeyD');await shot(30);await kb.up('KeyD')
   let over=false
   for(let i=0;i<29&&!over;i++){
@@ -156,15 +156,15 @@ async function main(){
   }
   assert.ok(over,'high pass above the train')
   await shot(2,'bridge')
-  await kb.press('KeyG');await kb.up('KeyW');await kb.up('Space')
+  await kb.press('KeyU');await kb.up('KeyW');await kb.up('Space')
   await shot(160)
   assert.ok(!state.fly&&state.height===0&&state.z<=20,'return under autopilot')
   // A held ground ritual is cancelled before takeoff; an already released
   // ground storm may finish underneath the air spells.
-  await kb.down('KeyJ');await shot(8);await kb.press('KeyG');await kb.up('KeyJ');await shot(8)
+  await kb.down('KeyJ');await shot(8);await kb.press('KeyU');await kb.up('KeyJ');await shot(8)
   assert.ok(!state.casting&&!state.active&&state.fly)
   await kb.press('Escape');await kb.press('KeyR');await shot(1)
-  await kb.press('Digit1');await kb.down('KeyJ');await shot(18);await kb.up('KeyJ');await kb.press('KeyG')
+  await kb.press('Digit1');await kb.down('KeyJ');await shot(18);await kb.up('KeyJ');await kb.press('KeyU')
   await kb.press('Digit4');await kb.press('KeyJ');await shot(6)
   assert.ok(state.active&&state.flightCasts[0]==='tempest')
   await shot(59);assert.ok(!state.active&&!state.flightCasts.length)
@@ -173,7 +173,7 @@ async function main(){
   for(const sign of [1,-1]){
    for(const yaw of [0,sign*Math.PI/2]){
     await page.evaluate(args=>window.edgeSpawn(args),[sign*18.6,yaw])
-    await kb.press('KeyG');await kb.down('KeyS')
+    await kb.press('KeyU');await kb.down('KeyS')
     await shot(13);assert.ok(state.boom>2.5,'near-wall launch boom '+state.boom)
     await shot(52,sign===1&&yaw===0?'sidewalk':'')
     assert.ok(state.boom>3.2&&Math.abs(state.x)<14,'recovered from wall')
@@ -182,7 +182,7 @@ async function main(){
   }
   for(const early of ['Space','KeyX']){
    await page.evaluate(args=>window.edgeSpawn(args),[0,-Math.PI,12.506,.2])
-   await kb.press('KeyG');await kb.down('KeyW')
+   await kb.press('KeyU');await kb.down('KeyW')
    if(early==='KeyX')await kb.down('Space')
    await shot(21)
    if(early==='KeyX')await kb.up('Space')
@@ -203,7 +203,7 @@ async function main(){
   for(const sign of [1,-1]){
    await page.evaluate(args=>window.edgeSpawn(args),[0,0])
    const k=sign>0?'KeyD':'KeyA'
-   await kb.press('KeyG');await kb.down('KeyW');await kb.down(k)
+   await kb.press('KeyU');await kb.down('KeyW');await kb.down(k)
    await shot(40)
    console.log('Carve',k,state.course.toFixed(2))
    assert.ok(state.course*sign<-1.65,'counter-steered away from held key')

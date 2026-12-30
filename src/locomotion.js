@@ -150,5 +150,82 @@ function weaverMotion(T){
   blendArm(left.wrist,.19-.26*push,-.24+.44*shot,.24+.26*dive,k*guide)
   left.fingers.rotation.x=mix(left.fingers.rotation.x,.043-.2*push,k*guide)
  }
- return {sample,upper,support,ride,steer}
+ // Load the left shoulder while the hips swing ahead of it. The root
+ // supplies travel and banking, so this is only the relative body arc.
+ function suspend(m,hips,body,head,breath){
+  const {swing:k,tether,tuck,climb,rush,loft,hookX,hookZ}=m
+  const cross=min(.62,max(0,hookX))*tether,side=min(.56,max(-.39,hookX))*tether
+  hips.position.lerp(target.set(-2.7*side,114.5+1.7*tether-3*tuck+.52*breath,-4*tuck+2.4*loft),k)
+  blendArm(hips,.036+.134*tuck-.137*loft,.15-.18*side+.32*loft,-.092*side+.101*loft,k)
+  blendArm(body,-.11*rush+.35*tether+.087*climb-.34*loft,
+   -.16-.89*cross+.04*hookZ*tether-.6*loft,-.12*tether+.62*side-.2*loft,k)
+  blendArm(head,.081*rush-.199*tether+.11*climb+.28*loft,
+   .014+.27*cross+.22*loft,.092*side+.16*loft,k)
+ }
+ function stow(m,hips,body,right,axis){
+  const {swing:k,tether,loft,tuck,rush,hookX}=m
+  // Sweep the closed shaft out past the right elbow, clear of both
+  // the hanging arm and the ribbon. Its origin still follows the palm.
+  aim.set(.38+.24*loft+.086*hookX*tether,-.35+.38*rush+.18*loft,1).normalize()
+  axis.lerp(aim,k).normalize()
+  across.copy(axis).applyQuaternion(rotation.copy(hips.quaternion).multiply(body.quaternion).invert())
+  socket.set(33+5*tether+5*loft,1.7+6*rush+6*loft,17+7*tuck+5*rush)
+  grip(right,k,1)
+ }
+ // A basis around the elbow plane has no up-vector flip at the
+ // bottom of the arc, even if the attached line points straight up.
+ const bendAxis=v(),armY=v(),armZ=v()
+ function along(q,vector){
+  armY.copy(vector).normalize().negate()
+  armZ.crossVectors(bendAxis,armY).normalize()
+  q.setFromRotationMatrix(basis.makeBasis(bendAxis,armY,armZ))
+ }
+ function reach(m,hips,body,left){
+  const {swing:k,tether:t,tension,loft,climb,hookX:x,hookY:y,hookZ:z}=m
+  const cross=max(0,x),sweep=t*(1-t)
+  // For a hook across the body, let the elbow lead in front of the
+  // face. A little clearance leaves the line at the fingertips.
+  dir.set(mix(-.8+.28*loft,x,t),mix(-.26+.14*climb+.45*loft,y,t)+1.36*sweep,
+   mix(-.58-.21*loft,z,t)-.92*sweep-t*(.52*cross*(1-abs(z))+sat(x*5)*.44*max(0,z))).normalize()
+  pole.set(-.64,-.95,-.87-.82*cross*t)
+  pole.addScaledVector(dir,-pole.dot(dir)).normalize()
+  rotation.copy(hips.quaternion).multiply(body.quaternion).invert()
+  dir.applyQuaternion(rotation);pole.applyQuaternion(rotation)
+  // Reserve space around the head on cross-body swings. Soften the
+  // elbow first, then redirect the hand only for a near collision.
+  const head=w.set(12.7,21,0).normalize()
+  const excess=t*t*sat((head.dot(dir)-.67)/.3)
+  if(excess>0){
+   const escape=u.copy(dir).multiplyScalar(head.dot(dir)).sub(head)
+   if(escape.lengthSq()<.0004)escape.set(0,0,-1)
+   escape.normalize()
+   dir.addScaledVector(escape,.125*excess*excess).normalize()
+   pole.lerp(escape,excess).addScaledVector(dir,-pole.dot(dir)).normalize()
+  }
+  if(dir.lengthSq()<1e-8)dir.set(0,1,0)
+  bendAxis.crossVectors(dir,pole)
+  if(bendAxis.lengthSq()<1e-8){
+   pole.set(1,0,0)
+   if(abs(dir.x)>.8)pole.set(0,0,-1)
+   pole.addScaledVector(dir,-pole.dot(dir)).normalize()
+   bendAxis.crossVectors(dir,pole)
+  }
+  bendAxis.normalize()
+  // The two bone lengths are fixed. Pay the slack with elbow flexion,
+  // then extend just short of full lock as the line takes her weight.
+  const d=mix(35.5+5*loft,38.6+3.55*tension-2.2*cross-5.5*excess,t)
+  const a=(21.3*21.3-21.1*21.1+d*d)/(2*d)
+  elbow.copy(dir).multiplyScalar(a).addScaledVector(pole,Math.sqrt(max(0,21.3*21.3-a*a)))
+  along(bicep,elbow)
+  along(forearm,line.copy(dir).multiplyScalar(d).sub(elbow))
+  along(palm,dir)
+  palm.multiply(rotation.setFromAxisAngle(u.set(1,0,0),-Math.atan2(1.6,12)))
+  wrist.copy(forearm).invert().multiply(palm)
+  forearm.premultiply(rotation.copy(bicep).invert())
+  left.upper.quaternion.slerp(bicep,k)
+  left.lower.quaternion.slerp(forearm,k)
+  left.wrist.quaternion.slerp(wrist,k)
+  left.fingers.rotation.x=mix(left.fingers.rotation.x,.15*t-.098*loft,k)
+ }
+ return {sample,upper,support,ride,steer,suspend,stow,reach}
 }

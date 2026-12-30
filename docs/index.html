@@ -118,7 +118,9 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
  #touch #chant{border-color:var(--castHue,#ffe7b8);box-shadow:inset 0 0 3vh #40255566}
  #touch button:active{background:#7650a5d9;border-color:#ffefc6}
 }
-#fly{color:#9ffbff!important}
+#fly{color:#ffb0bb!important}
+.silk #airspeed em{color:#ffb4c2}
+.silk #airspeed i{background:linear-gradient(90deg,#ff174d,#ffedf0 var(--speed),#28081991 var(--speed));box-shadow:0 0 9px #ff0b4459}
 #airspeed{bottom:174px;min-width:222px;font-weight:600;font-size:14px;color:#e4fcff;letter-spacing:.02em}
 #airspeed b{display:inline-block;font:italic bold 37px/1 Georgia;color:#fbf8d4;min-width:1.37em}
 #airspeed em{font:bold 18px var(--serif)}
@@ -163,7 +165,7 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
 <div id="interface">
 <div id="quest" class="left"><div class="seal"><svg viewBox="0 0 80 80" stroke="currentColor" fill="none"><circle cx="40" cy="40" r="27"/><circle cx="40" cy="40" r="19" stroke-dasharray="1 3"/><path d="M40 1L68 40 40 79 12 40Z M4 40H76 M40 9V70" stroke-width="1.4"/><path d="M40 12L47 39 40 59 33 39Z" fill="#acfbff"/><path d="M16 40L39 35 63 40 40 45Z" fill="#fff0c0"/></svg></div>
 <div class="meta"><div class="place">现代地球 <i>✦</i> 雨港</div><h1 id="goal">突破封锁线</h1><div id="pips"></div></div></div>
-<div id="rightTop" class="right"><button id="fly" aria-keyshortcuts="G">御风 <kbd>G</kbd></button><button id="display">角色 <kbd>V</kbd></button><button id="mouseView">鼠标跟随 <kbd>Z</kbd></button><button id="view">演出镜头 <kbd>C</kbd></button><button id="sound">声音 <kbd>M</kbd></button><button id="full">全屏 <kbd>F</kbd></button><button id="pause">暂停 <kbd>Esc</kbd></button></div>
+<div id="rightTop" class="right"><button id="fly" aria-keyshortcuts="G" title="自动连荡 · 手动按住空格，松开抛出 · U 御风">血线 <kbd>G</kbd></button><button id="display">角色 <kbd>V</kbd></button><button id="mouseView">鼠标跟随 <kbd>Z</kbd></button><button id="view">演出镜头 <kbd>C</kbd></button><button id="sound">声音 <kbd>M</kbd></button><button id="full">全屏 <kbd>F</kbd></button><button id="pause">暂停 <kbd>Esc</kbd></button></div>
 <div id="combo" class="right"><b></b> 连击 <small></small></div>
 <div id="airspeed" class="left" hidden><div><b></b> km/h　<em></em></div><i></i><small></small></div>
 <div id="meter" class="left"><div class="health"><i>✦</i><b>织法师</b><span id="hpText"></span></div>
@@ -57674,6 +57676,7 @@ function makeLocks(api,head){
   }
   return function pose({t=0,dt=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,wind=0,fold=raise,
     flight=0,dive=0,bank=0,sail=0,burst=0,
+    swing=0,rush=0,tether=0,hookX=0,tuck=0,loft=0,climb=0,
     gait=0,cycle=0,direction=0,study=false,axis,grip,spin=0,canopy=1,poise=0,jump=0,fall=0,land=0,mx=lean,mz=direction,slide=0}={}){
     // Counterturn the bases so looking up doesn't sweep a tail through the gown.
     inv.copy(head.quaternion).invert()
@@ -57722,6 +57725,12 @@ function makeLocks(api,head){
           goal.x+=pressure*(-36*bank+f*(5+7*dive)+(2+5*burst)*flutter)
           goal.y+=pressure*(5+36*dive+19*burst-18*sail+4*flutter)
           goal.z+=pressure*(18+38*dive+32*burst-9*sail)
+          if(swing){
+            const drag=s*swing
+            goal.x+=drag*(f*(13*rush+7*tuck)-24*tether*hookX+12*loft)
+            goal.y+=drag*(27*rush-36*climb+12*tuck+6*flutter)
+            goal.z+=drag*(51*rush+25*loft+11*tuck)
+          }
         }
         a.v.z+=gust*105*s;a.v.y+=gust*84*s
       }
@@ -58093,6 +58102,7 @@ function makeSkirt(api,hips){
   const bounded=(x,r)=>max(-r,min(r,x))
   function clothStep({walk=0,dt=0,t=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,
     flight=0,bank=0,dive=0,sail=0,burst=0,
+    swing=0,loft=0,tuck=0,rush=0,hookX=0,tether=0,
     wind=0,gait=0,cycle=0,direction=0,fold=0,study=false,axis,grip,spin=0,
     mx=lean,mz=direction,turn:pivotTurn=0,pivot=0,start=0,brake=0,coil=0,land=0,jump=0,vy=0}){
     const yaw=(hips.parent?.parent?.rotation.y||0)+hips.rotation.y
@@ -58119,13 +58129,14 @@ function makeSkirt(api,hips){
     // first; the ring carries the remaining momentum through the pleats.
     const flare=.45+hover*3.3+drive*1.7+dash*3.1+charge*3.8+push*7.5+
       jump*(4.3-3.2*bounded(vy/8,1))+2.3*coil+3.6*land+2*abs(pivotTurn)+
-      flight*(1.2+3.3*dive+1.3*burst-.64*sail)
+      flight*(1.2+3.3*dive+1.3*burst-.64*sail)+swing*(2.7*tuck+3*loft+.8*rush)
     for(const p of hoop){
       const local=p.s*wx+p.c*wz
       const wake=mz*p.c-mx*p.s
       const gusts=cos(3*p.a-swirl)*(.18+.52*drive+1.65*casting+.58*push)
       p.target=flare+(4.9*drive+3.8*dash+1.7*start-4.5*brake)*wake+.75*wind*p.s+
         flight*((3.1*dive+3.6*burst)*p.c-3.7*bank*p.s+(.57+1.45*dive)*sin(3*p.a-8*t))+
+        swing*((6.1*rush+2.4*loft)*p.c-4.6*hookX*tether*p.s+1.4*rush*cos(3*p.a-12*t))+
         2.1*pivotTurn*sin(p.a-pivot)+jump*(1.4*p.s+2*p.c)+
         gait*(1.24*sin(cycle)*p.s-1.6*cos(2*cycle)*p.b[3])+
         casting*(2.6*local+1.5*sin(2*p.a-swirl*.76))+gusts+push*(6.8*p.c+3.5*p.s)
@@ -58229,7 +58240,8 @@ function makeSkirt(api,hips){
     const {still=0,tilt=0,poise=0,push=0,mx=lean,mz=direction,turn=0,pivot=0,slide=dash,
       jump=0,vy=0,asc=1,land=0,coil=0,start=0,brake=0}=state
     const shift=abs(turn),across=abs(mx),fall=ease((5-vy)/11)
-    const {flight=0,dive=0,bank=0,sail=0,burst=0}=state
+    const {flight=0,dive=0,bank=0,sail=0,burst=0,swing:hang=0,tuck=0,tether=0,rush=0,
+      hookX=0,loft=0,climb=0}=state
     const mounted=ease(flight/.86)
     // Silk sways a fraction of a beat later than the planted pelvis.
     bell.rotation.set(-.024*still-.08*push+.062*hover-.092*drive*mz-.082*jump*(1-.57*fall)-.04*land,
@@ -58238,6 +58250,11 @@ function makeSkirt(api,hips){
     if(flight){
       bell.rotation.x=mix(bell.rotation.x,-.084-.028*dive-.056*burst+.056*sail,flight)
       bell.rotation.z=mix(bell.rotation.z,-.127*bank+.049*push,flight)
+    }
+    if(hang){
+      bell.rotation.x=mix(bell.rotation.x,-.14-.21*rush+.19*tuck-.082*loft,hang)
+      bell.rotation.y=mix(bell.rotation.y,.21*hookX*tether-.26*loft,hang)
+      bell.rotation.z=mix(bell.rotation.z,-.17*hookX*tether-.056*bank,hang)
     }
     inverse.copy(hips.quaternion).invert()
     // Reach down during descent, before the collision root touches down.
@@ -58353,10 +58370,22 @@ function makeSkirt(api,hips){
       thigh.rotation.set(mix(hip,hipAir,air),0,
         mix(atan2(dx,h),side*(.019+.053*liftOff)-.19*lean,air),'ZXY')
       shin.rotation.x=mix(knee,kneeAir,air)
+      // The board and thread use different supports. Once the hand takes
+      // the load, let the trailing boot lag and the leading knee tuck.
+      if(hang){
+        const rise=clamp(climb)
+        const hipHang=trailing?-.12-.22*rush+.64*tuck+.23*loft:
+          .17+.16*tether+.81*tuck+.26*rise+.39*loft
+        const kneeHang=trailing?-.47-.32*rush-.86*tuck+.25*loft:
+          -.39-.29*tether-.85*tuck+.12*rise-.45*loft
+        thigh.rotation.x=mix(thigh.rotation.x,hipHang,hang)
+        thigh.rotation.z=mix(thigh.rotation.z,side*(.077+.062*tuck+.09*loft)-.062*tether*hookX,hang)
+        shin.rotation.x=mix(shin.rotation.x,kneeHang,hang)
+      }
       // Swivel the knee around the hip–ankle axis. In a cross-step the
       // waist may face across the running direction, so a sagittal-only
       // bend would send the far knee through the near thigh.
-      if(air<.999&&still<.999){
+      if(air<.999&&still<.999&&hang<.999){
         kneePoint.copy(shin.position).applyQuaternion(thigh.quaternion).applyQuaternion(hips.quaternion)
         const pivotX=planted.copy(thigh.position).applyQuaternion(hips.quaternion).x
         if(side*(pivotX+kneePoint.x)<6.49){
@@ -58365,8 +58394,12 @@ function makeSkirt(api,hips){
           const a=kneePoint.x-bias,b=planted.y*kneePoint.z-planted.z*kneePoint.y
           const target=6.49*side-pivotX-bias
           const swivel=Math.asin(bounded(target/max(.1,hypot(a,b)),1))-atan2(a,b)
-          thigh.quaternion.premultiply(q.setFromAxisAngle(planted.applyQuaternion(inverse),bounded(swivel,1.09)*(1-air)*(1-still)))
+          thigh.quaternion.premultiply(q.setFromAxisAngle(planted.applyQuaternion(inverse),bounded(swivel,1.09)*(1-air)*(1-still)*(1-hang)))
         }
+      }
+      if(hang){
+        pitch=mix(pitch,trailing?-.73-.33*rush-.19*tuck:-.39-.27*loft,hang)
+        yaw=mix(yaw,-.12*side-.17*hookX*tether,hang)
       }
       q.setFromEuler(angles.set(pitch,yaw,0,'YXZ'))
       foot.quaternion.copy(hips.quaternion).multiply(thigh.quaternion).multiply(shin.quaternion).invert().multiply(q)
@@ -58969,7 +59002,84 @@ function weaverMotion(T){
   blendArm(left.wrist,.19-.26*push,-.24+.44*shot,.24+.26*dive,k*guide)
   left.fingers.rotation.x=mix(left.fingers.rotation.x,.043-.2*push,k*guide)
  }
- return {sample,upper,support,ride,steer}
+ // Load the left shoulder while the hips swing ahead of it. The root
+ // supplies travel and banking, so this is only the relative body arc.
+ function suspend(m,hips,body,head,breath){
+  const {swing:k,tether,tuck,climb,rush,loft,hookX,hookZ}=m
+  const cross=min(.62,max(0,hookX))*tether,side=min(.56,max(-.39,hookX))*tether
+  hips.position.lerp(target.set(-2.7*side,114.5+1.7*tether-3*tuck+.52*breath,-4*tuck+2.4*loft),k)
+  blendArm(hips,.036+.134*tuck-.137*loft,.15-.18*side+.32*loft,-.092*side+.101*loft,k)
+  blendArm(body,-.11*rush+.35*tether+.087*climb-.34*loft,
+   -.16-.89*cross+.04*hookZ*tether-.6*loft,-.12*tether+.62*side-.2*loft,k)
+  blendArm(head,.081*rush-.199*tether+.11*climb+.28*loft,
+   .014+.27*cross+.22*loft,.092*side+.16*loft,k)
+ }
+ function stow(m,hips,body,right,axis){
+  const {swing:k,tether,loft,tuck,rush,hookX}=m
+  // Sweep the closed shaft out past the right elbow, clear of both
+  // the hanging arm and the ribbon. Its origin still follows the palm.
+  aim.set(.38+.24*loft+.086*hookX*tether,-.35+.38*rush+.18*loft,1).normalize()
+  axis.lerp(aim,k).normalize()
+  across.copy(axis).applyQuaternion(rotation.copy(hips.quaternion).multiply(body.quaternion).invert())
+  socket.set(33+5*tether+5*loft,1.7+6*rush+6*loft,17+7*tuck+5*rush)
+  grip(right,k,1)
+ }
+ // A basis around the elbow plane has no up-vector flip at the
+ // bottom of the arc, even if the attached line points straight up.
+ const bendAxis=v(),armY=v(),armZ=v()
+ function along(q,vector){
+  armY.copy(vector).normalize().negate()
+  armZ.crossVectors(bendAxis,armY).normalize()
+  q.setFromRotationMatrix(basis.makeBasis(bendAxis,armY,armZ))
+ }
+ function reach(m,hips,body,left){
+  const {swing:k,tether:t,tension,loft,climb,hookX:x,hookY:y,hookZ:z}=m
+  const cross=max(0,x),sweep=t*(1-t)
+  // For a hook across the body, let the elbow lead in front of the
+  // face. A little clearance leaves the line at the fingertips.
+  dir.set(mix(-.8+.28*loft,x,t),mix(-.26+.14*climb+.45*loft,y,t)+1.36*sweep,
+   mix(-.58-.21*loft,z,t)-.92*sweep-t*(.52*cross*(1-abs(z))+sat(x*5)*.44*max(0,z))).normalize()
+  pole.set(-.64,-.95,-.87-.82*cross*t)
+  pole.addScaledVector(dir,-pole.dot(dir)).normalize()
+  rotation.copy(hips.quaternion).multiply(body.quaternion).invert()
+  dir.applyQuaternion(rotation);pole.applyQuaternion(rotation)
+  // Reserve space around the head on cross-body swings. Soften the
+  // elbow first, then redirect the hand only for a near collision.
+  const head=w.set(12.7,21,0).normalize()
+  const excess=t*t*sat((head.dot(dir)-.67)/.3)
+  if(excess>0){
+   const escape=u.copy(dir).multiplyScalar(head.dot(dir)).sub(head)
+   if(escape.lengthSq()<.0004)escape.set(0,0,-1)
+   escape.normalize()
+   dir.addScaledVector(escape,.125*excess*excess).normalize()
+   pole.lerp(escape,excess).addScaledVector(dir,-pole.dot(dir)).normalize()
+  }
+  if(dir.lengthSq()<1e-8)dir.set(0,1,0)
+  bendAxis.crossVectors(dir,pole)
+  if(bendAxis.lengthSq()<1e-8){
+   pole.set(1,0,0)
+   if(abs(dir.x)>.8)pole.set(0,0,-1)
+   pole.addScaledVector(dir,-pole.dot(dir)).normalize()
+   bendAxis.crossVectors(dir,pole)
+  }
+  bendAxis.normalize()
+  // The two bone lengths are fixed. Pay the slack with elbow flexion,
+  // then extend just short of full lock as the line takes her weight.
+  const d=mix(35.5+5*loft,38.6+3.55*tension-2.2*cross-5.5*excess,t)
+  const a=(21.3*21.3-21.1*21.1+d*d)/(2*d)
+  elbow.copy(dir).multiplyScalar(a).addScaledVector(pole,Math.sqrt(max(0,21.3*21.3-a*a)))
+  along(bicep,elbow)
+  along(forearm,line.copy(dir).multiplyScalar(d).sub(elbow))
+  along(palm,dir)
+  palm.multiply(rotation.setFromAxisAngle(u.set(1,0,0),-Math.atan2(1.6,12)))
+  wrist.copy(forearm).invert().multiply(palm)
+  forearm.premultiply(rotation.copy(bicep).invert())
+  left.upper.quaternion.slerp(bicep,k)
+  left.lower.quaternion.slerp(forearm,k)
+  left.wrist.quaternion.slerp(wrist,k)
+  left.fingers.rotation.x=mix(left.fingers.rotation.x,.15*t-.098*loft,k)
+ }
+ return {sample,upper,support,ride,steer,suspend,stow,reach}
 }
 
 ;
@@ -59273,6 +59383,7 @@ function createWeaver(){
  function update(dt,s){
   const t=s.time||0,charge=s.charge||0,dash=s.dash||0,hurt=s.hurt||0,release=s.release||0
   const flight=s.study||s.dead?0:sat(s.flight||0)
+  const swing=flight*sat(s.swing||0)
   const bank=flight?max(-.75,min(.75,s.bank||0)):0,burst=flight?sat(s.burst||0):0
   const flow=1-Math.exp(-11*dt),wind=sin(t*3.67)*(s.study?.12:1),breath=sin(t*2.44)*(s.study?.13:1)
   speed=mix(speed,sat(s.speed||0),flow);lean=mix(lean,s.strafe||0,flow)
@@ -59287,7 +59398,7 @@ function createWeaver(){
   // pass through a dash, or turn it edge-on in a strong headwind.
   const gather=sat(.10*raise+.14*drawn+.19*stroke+.84*dash+.22*speed*(1-(s.jump||0)))
   const trim=.14*(1-sailUp-shot)+.86*dive-.072*glide
-  fold=mix(fold,mix(gather,trim,flight),1-Math.exp(-dt*(10+5*flight)))
+  fold=mix(fold,mix(mix(gather,trim,flight),1,swing),1-Math.exp(-dt*(10+5*flight+8*swing)))
   drawn=mix(drawn,charge,1-Math.exp(-dt*(s.casting?18:6)))
   stroke=mix(stroke,sat(release*1.85),1-Math.exp(-dt*(release>.48?29:11)))
   const push=stroke
@@ -59298,6 +59409,15 @@ function createWeaver(){
   else if(dt>0)spin=mix(spin,min(10,max(-10,dy/dt)),flow)
   const action=motion.sample(dt,s,speed,spin,hover)
   if(flight)Object.assign(action,{flight,bank,sail:sailUp,dive,burst,glide,shot})
+  if(swing){
+   const tether=sat(s.tether||0),tension=sat(s.tension||0),loft=sat(s.launch||0)*(1-tether)
+   const climb=max(-1,min(1,action.vy/22)),rush=sat(action.mps/28)
+   const tuck=tether*(.24+.76*tension)*(.2+.8*rush)*(1-.76*climb*climb)
+   // launch in the ground controller means a new stride. The separate
+   // loft envelope controls the release and the following free arc.
+   Object.assign(action,{swing,tether,tension,loft,climb,rush,tuck,
+    hookX:s.hookX||0,hookY:s.hookY??1,hookZ:s.hookZ||0})
+  }
   const {mx,mz,jump,fall,turn,pivot,start,brake,land,coil,slide,walk,mps,driftX,driftZ,change}=action
   const step=abs(turn),bounce=land+.8*coil
   const drive=sat(speed+slide),gait=speed*(1-hover)*(1-jump)*(1-slide)*(1-.94*change)*(1-flight)
@@ -59338,9 +59458,11 @@ function createWeaver(){
     -.9*(hips.rotation.y+body.rotation.y)-.09*lean+.054*drift*poise+.29*turn+.29*(s.lookAhead||0),
     .016*breath-.63*body.rotation.z-.049*poise-.086*turn,'YXZ')
   if(flight)motion.ride(action,hips,body,head,breath,push,s.lookAhead||0)
+  if(swing)motion.suspend(action,hips,body,head,breath)
   shaft.visible=pet.visible=!rest
   for(const {tail,f,back} of streamers)tail.rotation.set((back?-1:1)*(.038+.024*wind+.13*drive+.115*raise+
-    flight*(back?.19+.36*dive+.16*burst:.041)),f*.052*wind,f*.025*breath+.051*lean+.19*bank*flight)
+    flight*(back?.19+.36*dive+.16*burst:.041)+(swing&&back?swing*(.35*action.rush+.24*action.tuck):0)),
+    f*.052*wind,f*.025*breath+.051*lean+.19*bank*flight)
   // Support the handle from below. Lead with the elbow to unfold the
   // free arm, then open the palm and turn the shoulder through the cast.
   if(rest){
@@ -59375,6 +59497,7 @@ function createWeaver(){
            mix(.98+.024*lag-.14*push-.115*sail-.28*slide,.99,vault),
            mix(.124+.108*walk*gait+staffPitch+.034*tilt*poise-.02*a+.23*push+sail*(.065+.046*mz)+.27*slide*mz,.28+.1*fall,vault)).normalize()
   if(flight)motion.steer(action,hips,body,left,right,axis,breath,push)
+  if(swing)motion.stow(action,hips,body,right,axis)
   grasp.getWorldPosition(local);frame.worldToLocal(local)
   shaft.position.copy(local)
   shaft.quaternion.setFromUnitVectors(Y,axis)
@@ -59382,6 +59505,7 @@ function createWeaver(){
   if(!rest){
    const free=sat(max(raise*1.42,push*1.7,flight*(sailUp+dive+shot)*2.4))
    motion.support(left,shaft,body,1-free*free*(3-2*free))
+   if(swing)motion.reach(action,hips,body,left)
   }
   // Familiar guards the opposite shoulder. Offset its beat from the body.
   pet.position.set(-61-4*sin(t*2.34)-15*raise-11*push-17*mx*drive-8*vault,186+5*sin(t*3.17)-24*raise+18*push-25*vault*(1-1.8*fall),6+6*wind+24*drive+21*slide)
@@ -59407,10 +59531,13 @@ const createDistrict=(()=>{
 // world coordinates. All the surrounding buildings share one window atlas.
 function createDistrict(scene) {
   const T=THREE, blocks=[], PI=Math.PI, signs=[-1,1]
-  const streetExtensions=[]
+  const streetExtensions=[],facades=[]
+  // Stop the swing lane at -265. Keep another 100 m of perspective and
+  // real buildings in front of the rider as they approach the turnaround.
+  const northEnd=-367
   // Parking pockets are outside the flyable strip and between the fixed
   // shelters, lamp posts and railway footings.
-  const bays=[[-67,-77,53.5,69],[-66,-76.7,53,68]]
+  const bays=[[-67,-77,53.5,69,-110,-164,-209,-254],[-66,-76.7,53,68,-128,-182,-224,-263]]
   let seed=31936
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const rand=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)]
@@ -59515,7 +59642,7 @@ function createDistrict(scene) {
     // lane-dash periods give a 20.8 m section of the same 80 m atlas.
     // The wet shader still samples its ripples and puddles in world space.
     for(const dir of signs){
-      const end=dir<0?100:98,half=14.04,repeat=4*5.2
+      const end=dir<0?-northEnd-7:98,half=14.04,repeat=4*5.2
       const xyz=[],uv=[],indices=[]
       for(let d=40;d<end;d+=repeat){
         const j=xyz.length/3
@@ -59537,7 +59664,7 @@ function createDistrict(scene) {
       // and environment captures. No water feedback in the mirror pass.
       m.add(ext);streetExtensions.push(ext)
     }
-    box(0,-.12,0,380,.2,380,0x343b43)
+    box(0,-.12,-110,380,.2,600,0x343b43)
     for(const a of signs)for(const b of signs){
       // The top of the pavers stays below spell decals and character shadows.
       box(a*57,-.074,-7+b*53,86,.18,86,0x282f34)
@@ -59557,16 +59684,28 @@ function createDistrict(scene) {
       box(a*14.67,.032,-7+b*12.24,.5,.009,3.16,0x8b6240)
       box(a*16.24,.032,-7+b*10.67,3.16,.009,.5,0x8b6240)
     }
+    // North pavement begins exactly at the last tile (-104). Long
+    // slabs keep this extension cheap, with lowered bays for parked cars.
+    for(const s of signs){
+      const back=-104,run=back-northEnd
+      box(s*57,-.074,back-run*.5,86,.18,run,0x282f34)
+      for(let end=back,i=0;end>northEnd;end-=3,i++){
+        const d=Math.min(3,end-northEnd),z=end-d*.5
+        const pocket=bays[s<0?0:1].some(at=>Math.abs(z-at)<3)
+        box(s*(pocket?18.5:17),.019,z,pocket?2.98:5.98,.026,d-.028,i%3?0x555b61:0x505860,pavers)
+        box(s*(pocket?17.12:14.12),.014,z,.26,.068,d-.028,0x787d81,pavers)
+      }
+    }
     for(const a of signs)for(let i=0;i<11;i++){
       if(!i){
-        const end=a<0?-107:91
+        const end=a<0?northEnd:91
         for(const b of signs){
           box(b*.18,-.015,end+a*11,.12,.012,22,0x946630)
           box(b*80,.002,-7+a*.18,80,.012,.12,0x946630)
         }
       }
       for(const b of signs)for(let lane=1;lane<=2;lane++){
-        if(i<4)box(b*4.1*lane,-.015,(a<0?-107:91)+a*(2+i*5.2),.16,.008,2.7,0x899196)
+        if(i<4)box(b*4.1*lane,-.015,(a<0?northEnd:91)+a*(2+i*5.2),.16,.008,2.7,0x899196)
         box(a*(42+i*5.2),.002,-7+b*4.1*lane,2.7,.008,.16,0x899196)
       }
     }
@@ -59653,6 +59792,11 @@ function createDistrict(scene) {
   const iron=0x1a232b,steel=0x3e4851
   function tower(x,z,w,d,h,k,near=true){
     const frame=[0x34414c,0x252e38,0x2e3e49,0x433d3b][k]
+    // A single source of truth for the hook surfaces and the rendered
+    // frontage. Setbacks, end caps and the rear skyline are not anchors.
+    const frontage=Math.abs(x)-w/2
+    const streetFacing=frontage>=16&&frontage<=21
+    if(streetFacing)facades.push({x,z,w,d,h})
     const entry=near?5.4:0,rows=Math.max(1,Math.round((h-entry)/3.48)),pitch=(h-entry)/rows
     box(x,(h+entry)/2,z,w,h-entry,d,iron)
     if(near){
@@ -59662,9 +59806,10 @@ function createDistrict(scene) {
     }
     for(const s of signs){
       if(s*z<0||Math.abs(z)<22)side(x,z+s*(d/2+.045),w,s>0?0:PI)
+      else if(streetFacing)side(x,z+s*(d/2+.045),w,s>0?0:PI,false)
       if(s*x<0||Math.abs(x)<23)side(x+s*(w/2+.045),z,d,s*PI/2)
     }
-    function side(cx,cz,span,a){
+    function side(cx,cz,span,a,detailed=near){
       const columns=Math.round(span/1.96)
       const u0=(k%2)*.5+.001,v0=.5-(k>>1)*.5+.008
       const step=span/columns
@@ -59672,7 +59817,7 @@ function createDistrict(scene) {
         const count=Math.min(24,rows-j)
         quad(cx,entry+j*pitch,cz,span,count*pitch,a,u0,v0,u0+Math.min(.498,columns*.03125),v0+count*42/2048-.001)
       }
-      if(!near)return
+      if(!detailed)return
       function detail(dx,y,dz,width,height,depth,c,batch=trim){
         box(cx+Math.cos(a)*dx+Math.sin(a)*dz,y,cz-Math.sin(a)*dx+Math.cos(a)*dz,width,height,depth,c,batch,a)
       }
@@ -59740,33 +59885,51 @@ function createDistrict(scene) {
   ])tower(...p)
   for(const s of signs){
     for(let i=-4;i<=4;i++){
-      if(i)tower(i*22,s*106,rand(16,21),rand(16,24),rand(41,114),pick([0,1,2,3]),false)
+      if(i)tower(i*22+(s<0?7*Math.sign(i):0),s*106,rand(16,21),rand(16,24),rand(41,114),pick([0,1,2,3]),false)
       if(i)tower(s*98,i*23-7,rand(16,25),rand(16,22),rand(25,104),pick([0,1,2]),false)
     }
     for(const q of signs){
       tower(s*48,q*62,19,29,rand(60,115),2,false)
       tower(s*78,q*29-7,15,24,rand(49,86),1,false)
-      tower(s*23,q*133,23,25,rand(36,66),0,false)
+      tower(s*(q<0?30:23),q*133,23,25,rand(36,66),0,false)
     }
-    tower(s*9.5,-153,13,19,rand(22,32),1,false)
+    tower(s*11,northEnd,17,19,rand(22,32),1,false)
     tower(s*129,3,20,14,36,2,false)
     tower(s*147,-16,21,16,28,1,false)
   }
+  // Secondary blocks share the two window atlases and retain their side
+  // faces for the return trip. The original junction keeps its own seed.
+  const originalSeed=seed
+  seed=240101
+  for(const s of signs){
+    for(let edge=-147,i=0;edge>-350;i++){
+      const w=rand(17,23),d=rand(18,27),z=edge-d*.5
+      const wall=rand(17.9,20.1),k=(i*3+(s>0?1:0))%4
+      const h=i%4===1?rand(86,119):rand(47,82)
+      tower(s*(wall+w*.5),z,w,d,h,k,false)
+      tower(s*58,z-2,22,d+.5,rand(60,134),(k+1)%4,false)
+      edge-=d+(i%3===1?5.4:1.4)
+    }
+    tower(s*56,-133,24,22,rand(77,103),1,false)
+  }
+  tower(0,northEnd-9,23,24,77,2,false)
+  seed=originalSeed
+  tower(0,98,18,19,40,1,false)
   flush(finish({map:map(skin,8),emissiveMap:map(glow,8),emissive:0xffffff,
     emissiveIntensity:2.35,roughness:.31,metalness:.28,envMapIntensity:.41},.155))
   // A second landmark identifies the return route when the camera turns.
   const navy=0x18222e
-  tower(0,98,18,19,40,1,false)
   box(0,41,98,15,2,16,steel)
   box(0,44,98,11,4,12,navy)
   box(0,47,98,6,2,8,steel)
   box(0,53,98,.45,11,.45,steel)
   box(0,58.56,98,.25,.25,.25,0xff4a2c,lamps)
   const posters=sheet(2048,1024)
-  function ad(id,x,y,z,w,h,a=0){
+  function ad(id,x,y,z,w,h,a=0,twoSided=false){
     const u=(id%4)*.25,v=.5-(id>>2)*.5
     box(x-Math.sin(a)*.105,y+h/2,z-Math.cos(a)*.105,w+.11,h+.11,.19,0x101a22,metal,a)
     quad(x,y,z,w,h,a,u+.002,v+.003,u+.248,v+.497)
+    if(twoSided)quad(x-Math.sin(a)*.21,y,z-Math.cos(a)*.21,w,h,a+PI,u+.002,v+.003,u+.248,v+.497)
   }
   for(const [i,title] of ['','PARK AV','N Y O O V A','WEST  42 ST','SUBWAY','R  A  I  N','B O O K S','HARBOR'].entries()){
     const g=posters
@@ -59812,7 +59975,7 @@ function createDistrict(scene) {
   ad(4,-19.34,4.62,-26,5.66,.78,PI/2)
   const blade=(id,s,wall,y,z,w,h,reverse=false)=>{
     const x=s*(wall-.38-w/2)
-    ad(id,x,y,z,w,h,reverse?PI:0)
+    ad(id,x,y,z,w,h,reverse?PI:0,true)
     for(const v of [.14,.84])box(s*(wall-.23),y+h*v,z+(reverse?.14:-.14),.87,.17,.14,steel,metal)
   }
   blade(7,-1,18.5,7.6,-45.4,3.1,5.5)
@@ -59866,7 +60029,7 @@ function createDistrict(scene) {
   function obstacle(x,z,w,d,h){
     if(Math.abs(x)<19&&z>=-33&&z<=21)blocks.push({x,z,w,d,h})
   }
-  function lamp(x,z,signal){
+  function lamp(x,z,signal,reach=1){
     const dir=-Math.sign(x)
     box(x,.36,z,.32,.72,.32,iron,stone)
     box(x,.11,z,.44,.16,.44,steel,metal)
@@ -59876,7 +60039,7 @@ function createDistrict(scene) {
     // Segmented swan neck, with each link meeting the previous one.
     let px=x,py=6.13
     for(let j=1;j<=9;j++){
-      const t=j/9,xx=x+dir*(.8*t+2.62*t*t),yy=6.13+3.22*t-1.68*t*t
+      const t=j/9,xx=x+dir*reach*(.8*t+2.62*t*t),yy=6.13+3.22*t-1.68*t*t
       metal.push([(px+xx)/2,(py+yy)/2,z,Math.hypot(xx-px,yy-py)+.038,.103,.105,iron,0,Math.atan2(yy-py,xx-px)])
       px=xx;py=yy
     }
@@ -59923,7 +60086,7 @@ function createDistrict(scene) {
   // Low, stepped saloons use the existing instancing pools. Keep both
   // lights physically attached even when seen from the opposite direction.
   function sedan(x,z,dir,index,parked){
-    const y=parked?.016:z< -107||z>91?-.02:0
+    const y=parked?.016:z<northEnd||z>91?-.02:0
     const paint=[0x28455f,0xdca42a,0xd3d7cf,0x862f2c][index%4],window=0x122432
     const part=(u,v,t,w,h,d,c,b=metal)=>box(x+u,y+v,z+t*dir,w,h,d,c,b)
     part(0,.005,0,1.69,.008,3.93,0x10171d,trim)
@@ -59979,9 +60142,9 @@ function createDistrict(scene) {
       box(s*x,7.09,z+(z>0?-1.27:1.27),.41,.09,.95,0xffe8ca,lamps)
       lightHeads.push([s*x,7.09,z+(z>0?-1.27:1.27)])
     }
-    // Only put cars in traffic lanes beyond the flight limits [-86,78].
+    // Only put cars in traffic lanes beyond the flight limits [-265,78].
     for(const [i,z] of bays[s<0?0:1].entries())sedan(s*15.02,z,-s,i+(s>0?1:0),true)
-    for(const [i,z] of [-95,-104,-115,83.6].entries())
+    for(const [i,z] of [-278,-294,-311,83.6].entries())
       sedan(s*[10.1,6.1,2.05,10.1][i],z+(s>0?1.34:0),-s,i+(s>0?3:1),false)
     for(const z of [-81,-73,-49,37,64,76]){
       const x=s*15.7
@@ -59992,6 +60155,39 @@ function createDistrict(scene) {
         box(x+r*Math.cos(a),y,z+r*Math.sin(a),rand(.32,.81),rand(.34,.92),rand(.41,.79),pick([0x20302a,0x273c2d,0x354833,0x34463c]))
       }
     }
+  }
+  // Side-on parallax for the fast stretch. Only the street face needs
+  // extruded ribs, light strips and canopies. Nothing spans the flight lane.
+  for(const {x,z,w,d,h} of facades){
+    if(z> -90)continue
+    const s=Math.sign(x),wall=Math.abs(x)-w/2,face=s*(wall-.16)
+    const k=(Math.round(-z/23)+(s>0?1:0))%4
+    const light=[0xffcc88,0x8fc6fa,0xe47862,0xeed9ac][k]
+    const frame=[0x34414c,0x252e38,0x443936,0x425362][k]
+    const cols=Math.round(d/1.96),pitch=h/Math.round(h/3.48)
+    for(let j=0;j<=cols;j+=2){
+      const edge=z+(j/cols-.5)*(d-.24)
+      box(face,h/2,edge,.32,h,j%4?.12:.31,frame,metal)
+      if(!(j%4))box(s*(wall-.33),1.9,edge,.067,3.54,.086,light,lit)
+    }
+    for(let floor=1;floor*pitch<h-.5;floor+=floor<8?1:4){
+      const level=pitch*floor
+      box(face,level,z,.34,floor%4?.2:.52,d,frame,metal)
+      if(floor===4||floor===8&&k===1)
+        box(s*(wall-.35),level-.15,z,.07,.086,d-.1,light,lit)
+    }
+    const lobby=z+s*d*.15
+    box(s*(wall-.83),3.83,lobby,2.17,.37,d*.57,iron,metal)
+    box(s*(wall-1.91),3.78,lobby,.066,.085,d*.55,light,lit)
+    ad([2,6,4,2][k],s*(wall-.51),4.29,lobby,6.4,1.11,-s*PI/2)
+    if(k!==3){
+      const at=z-s*d*.26,base=7.2+2*k,width=Math.min(2.7,wall-15)
+      blade(k===1?5:7,s,wall,base,at,width,5.7)
+    }
+  }
+  for(const s of signs){
+    for(let z=-101;z> -336;z-=17)lamp(s*16.5,z,false,.56)
+    for(const z of [-116,-150,-190,-232,-275])hydrant(s*15.1,z+s)
   }
   flush(new T.MeshBasicMaterial({map:map(posters,8),color:new T.Color(2.22,2.22,2.22)}))
   batch(stone,false,true);batch(trim);batch(lit,true);batch(lamps,true);batch(interior,true)
@@ -60069,7 +60265,7 @@ function createDistrict(scene) {
     express.visible=Math.abs(express.position.x)<42
   }
   update(0,0)
-  return {blocks,update,streetExtensions}
+  return {blocks,facades,update,streetExtensions}
 }
 
 return createDistrict})()
@@ -60633,7 +60829,7 @@ const createWind=(()=>{
 function createWind(){
   const {sin,cos,PI,max,min,exp}=Math, tau=PI*2
   const unit=x=>min(1,max(0,+x||0))
-  const gaps={ready:.48,lift:.33,slam:.38,crunch:.113}
+  const gaps={lash:.1,taut:.2,cut:.12,zip:.19,ready:.48,lift:.33,slam:.38,crunch:.113}
   const cache=new WeakMap()
   let rig=null,seed=276143
   // Audio variation must not advance the simulation's random stream.
@@ -60814,6 +61010,25 @@ function createWind(){
     }
     const side=rnd()<.5?-1:1
     switch(name){
+      case 'lash':
+        rush(0,.115,.002,780,5400,.26,-.25*side,.36*side,2.6)
+        rush(.046,.18,.008,4230,1280,.15,.14*side,.8*side,4.8)
+        thump(.086,.126,313,105,.063)
+        break
+      case 'taut':
+        thump(0,.26,154,48,.157)
+        rush(0,.13,.004,3160,520,.21,.22,-.21)
+        rush(.015,.44,.024,540,113,.32,-.17,.11)
+        break
+      case 'cut':
+        rush(0,.084,.002,4900,1050,.143,.07,-.29*side)
+        rush(.016,.32,.018,920,2680,.166,-.26*side,.61*side,2.5)
+        break
+      case 'zip':
+        thump(0,.31,213,58,.18)
+        rush(.002,.39,.027,365,3870,.55,-.76*side,.79*side,3.2)
+        rush(.055,.48,.041,2160,179,.46,.85*side,-.73*side)
+        break
       case 'ready':
         // Inhale and close sharply, like air snapping through tightened cloth.
         rush(0,.38,.084,980,3460,.24,-.68,.8,5.4)
@@ -62853,15 +63068,24 @@ const spellKeys=spellBook.map((spec,i)=>{
 })
 const groundIcons=spellKeys.map(b=>b.innerHTML)
 const airGauge=$('#airspeed')
+function flightLabels(on){
+ const swing=on&&air.swing,catchable=swing||air.recover
+ game.classList.toggle('silk',swing)
+ nice($('#fly').firstChild,on?'归航 ':'血线 ')
+ $('#fly').title=on?'返回战斗街口降落，途中可取消':'自动连荡 · 手动按住空格，松开抛出 · U 御风'
+ nice($('#jump'),on?catchable?'牵线':'撑伞':'跳跃')
+ nice($('#evade'),on?swing?'收线':'蹬阵':'瞬步')
+ nice(UI.bars.lastChild,on?swing?' 收线':' 蹬阵':' 瞬步')
+ UI.guide.innerHTML=on?(catchable?
+  '<span><kbd>空格</kbd>按住连荡 · 松开抛出</span><span><kbd>A D</kbd>选边</span><span><kbd>W S</kbd>变速</span><span><kbd>X</kbd>俯冲</span><span><kbd>左键</kbd>施法</span>':
+  '<span><kbd>W</kbd>加速</span><span><kbd>A D</kbd>转向</span><span><kbd>S</kbd>悬停</span><span><kbd>X</kbd>俯冲</span><span><kbd>空格</kbd>撑伞</span><span><kbd>左键</kbd>施法</span>'):normalHint
+}
 function switchBook(on){
  if(on){air.groundSlot=spellIndex;spellIndex=air.airSlot;spellBook=skyBook}
  else{air.airSlot=spellIndex;spellIndex=air.groundSlot;spellBook=groundBook}
  game.classList.toggle('flying',on)
  airGauge.hidden=!on
- nice($('#fly').firstChild,on?'降落 ':'御风 ')
- nice($('#jump'),on?'撑伞':'跳跃');nice($('#evade'),on?'蹬阵':'瞬步')
- nice(UI.bars.lastChild,on?' 蹬阵':' 瞬步')
- UI.guide.innerHTML=on?'<span><kbd>W</kbd>加速</span><span><kbd>A D</kbd>转向</span><span><kbd>S</kbd>悬停</span><span><kbd>X</kbd>俯冲</span><span><kbd>空格</kbd>撑伞</span><span><kbd>左键</kbd>施法</span>':normalHint
+ flightLabels(on)
  spellKeys.forEach((b,i)=>{
   const spec=spellBook[i],hue=spellTint(spec)
   b.style.setProperty('--hue',hue);b.style.setProperty('--glaze',hue+'62')
@@ -62874,12 +63098,14 @@ function switchBook(on){
 }
 function airBar(h){
  const spec=skyBook[spellIndex]
- const v=h.v.length()
- const status=air.landing?'归航':air.age<.45?'踏阵':air.bend?'回旋':air.surge>0?'借风升空':air.flare>0?'拉升':air.updraft>.27?'上升气流':v<3?'悬停':h.p.y<2.15?'贴地掠行':air.dive>.4?'俯冲':air.sail>.42?'乘风':'滑翔'
+ const v=air.swing?hypot(h.v.x,h.v.z,h.vy):h.v.length()
+ const phase=air.bend?'回旋':air.dive>.5?'俯冲':air.kick>.2?'疾引':air.anchor?
+  air.hookAge<.1?'出线':air.low?'扬起':air.tension>.29?'绷紧':'牵引':h.vy>0?'抛出':'下落'
+ const status=air.landing?'归航':air.swing?phase:air.age<.45?'踏阵':air.bend?'回旋':air.surge>0?'借风升空':air.flare>0?'拉升':air.updraft>.27?'上升气流':v<3?'悬停':h.p.y<2.15?'贴地掠行':air.dive>.4?'俯冲':air.sail>.42?'乘风':'滑翔'
  nice(airGauge.querySelector('b'),String(Math.round(v*3.6)))
  nice(airGauge.querySelector('em'),status)
- nice(airGauge.querySelector('small'),'高度 '+h.p.y.toFixed(1)+' m　'+(air.landing?'G 取消降落':(air.updraft>.18?'按空格借风上升':air.dropped>1?'松开 X 再撑伞':'穿过青色风柱')))
- airGauge.querySelector('i').style.setProperty('--speed',clamp(v/28)*100+'%')
+ nice(airGauge.querySelector('small'),'高度 '+h.p.y.toFixed(1)+' m　'+(air.landing?'G 取消归航':air.swing?('连荡 × '+air.chain+(air.auto?'　自动':'')):air.recover?'按住空格再牵线':(air.updraft>.18?'按空格借风上升':air.dropped>1?'松开 X 再撑伞':'穿过青色风柱')))
+ airGauge.querySelector('i').style.setProperty('--speed',clamp(v/(air.swing?38:28))*100+'%')
  nice($('#spell'),spec.name);nice(UI.actions,spec.hint);nice($('#chant'),spellIndex?'施法':'连射')
  $('#chant').style.setProperty('--castHue',spellTint(spec))
  spellKeys.forEach((b,i)=>{
@@ -62913,7 +63139,7 @@ function actionBar(h,full){
  nice($('#chant'),storm?live.finisher:h.casting?'松开':'吟唱')
 }
 UI.bars.innerHTML='<i><b></b></i><i><b></b></i> <kbd>Shift</kbd> 瞬步'
-const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>跳跃</span><span><kbd>左键</kbd>吟唱</span><span><kbd>右键拖动</kbd>环视</span><span><kbd>Q</kbd>锁定</span><span><kbd>R</kbd>回正</span>'
+const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>点按跳跃 · 长按荡线</span><span><kbd>左键</kbd>吟唱</span><span><kbd>右键拖动</kbd>环视</span><span><kbd>Q</kbd>锁定</span><span><kbd>R</kbd>回正</span>'
 UI.guide.innerHTML=normalHint
 const stars=Array.from(document.querySelectorAll('#blinks b'))
 const tmp=V()
@@ -63011,7 +63237,7 @@ function pause(){
  WarAudio.scene(false);music.pause()
  $('#panel').hidden=false;$('#resume').hidden=false
  nice($('h2'),'暂停')
- $('article p').innerHTML=air.active?'G 降落，W 加速，S 悬停，A / D 压弯，Shift 蹬阵冲刺。<br>按住 X 收伞俯冲，松开后马上按空格撑伞，用速度换高度。<br>穿过青色气流借风上升。飞过高架时，可从桥下掠过或从车顶越过。<br>1–4 换空战法术，左键或 J 施放。第 1 式可按住连射。<br>Q 锁定，拖动右键环视，R 回正。':'G 御风起飞。按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>Q 或中键锁定及解锁，Tab 或滚轮换敌，R 回正，Z 切换鼠标跟随。'
+ $('article p').innerHTML=air.swing?'按住空格，向楼面打出血线。松开时沿切线飞出，再按可接下一栋楼。<br>低处放手冲得远，上扬时放手飞得高。一直按住会自动换线。<br>A / D 指定挂线方向，W 加速，S 减速，Shift 快速收线，X 断线俯冲。<br>1–4 切换空战法术，左键或 J 施放。G 自动归航。':air.active?'G 降落，W 加速，S 悬停，A / D 压弯，Shift 蹬阵冲刺。<br>按住 X 收伞俯冲，松开后马上按空格撑伞，用速度换高度。<br>穿过青色气流借风上升。飞过高架时，可从桥下掠过或从车顶越过。<br>1–4 换空战法术，左键或 J 施放。第 1 式可按住连射。<br>Q 锁定，拖动右键环视，R 回正。':'按住空格荡血线，松开抛出。G 自动连荡，U 御风飞行。<br>按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>Q 或中键锁定及解锁，Tab 或滚轮换敌，R 回正，Z 切换鼠标跟随。'
  nice($('#stats'),'右键拖动或方向键环视　 ·　 C 切换镜头　 ·　 B 切换角色材质　 ·　 M 声音　 ·　 F 全屏')
 }
 function finish(won){
@@ -63319,7 +63545,7 @@ function enemyStep(e,dt){
  if(chase){
   // A patrol drone can follow a rider past the cordon. When the rider
   // lands it flies back into combat instead of snapping to the boundary.
-  e.p.x=clamp(e.p.x,-13.5,13.5);e.p.z=clamp(e.p.z,-86,78)
+  e.p.x=clamp(e.p.x,-13.5,13.5);e.p.z=clamp(e.p.z,-265,78)
   if(abs(e.p.z-48)<6)e.p.y=e.p.y>7?max(e.p.y,11.7):min(5.2,e.p.y)
  }else blockPush(e.p,.36*e.size)
  e.cd-=dt
@@ -63347,6 +63573,7 @@ function step(dt){
   h.charge=min(1,h.charge+dt/2.12)
   if(h.charge>=1&&prev<1){wind.cue('ready');WarAudio.proc('ward',0)}
  }
+ if(silk.pending&&!air.active&&(silk.hold+=dt)>=.16)startSwing(false)
  if(air.active)stepFlight(h,dt)
  else groundTravel(h,dt)
  stepSkyCasts(dt)
@@ -64736,7 +64963,7 @@ function flightCamera(h,dt,manual){
  const a=air,p=h.p,forward=front(look),right=side(look)
  const rush=ease((h.v.length()-5)/21)
  const low=1-ease((p.y-1.4)/4),climb=clamp(h.vy/10,-1,1)
- const focus=forced||locked
+ const focus=forced||(a.swing?null:locked)
  const rail=a.bridge<0?ease((16-abs(p.z-48))/7):0
  const attention=manual?0:focus?(forced?1:.56):0
  lens.combat=lerp(lens.combat,attention,blend(5.5,dt))
@@ -64748,12 +64975,13 @@ function flightCamera(h,dt,manual){
  lens.height=lerp(lens.height,p.y,blend(10,dt))
  const pivot=V(lens.at.x,1.25+lerp(lens.height,p.y,.45),lens.at.z)
  const down=Math.atan2(max(0,p.y-(focus?.p.y||0)),max(5,lens.range))
- const lead=clamp(.17+.027*p.y-.078*rush-.091*climb+.095*a.dive,.07,.78)
+ const reaching=a.swing&&a.anchor?1-ease((a.hookAge-.18)/.57):0
+ const lead=a.swing?.12-.14*climb+.13*a.dive-.28*reaching:clamp(.17+.027*p.y-.078*rush-.091*climb+.095*a.dive,.07,.78)
  const angle=lerp(lead,clamp(down+.056,.08,.94),lens.combat)
  lens.flightPitch=lerp(lens.flightPitch??.22,angle,blend(7,dt))
  const armTilt=clamp(lens.flightPitch+tilt,-.37,1.24)
- const sway=(.48+lens.slide+1.16*lens.combat)*(.65+.35*clamp(aspect-1))
- const length=5.62-.92*rush+.45*low+1.08*lens.combat+.75*max(0,1.45-aspect)
+ const sway=((a.swing?.18: .48)+lens.slide+1.16*lens.combat)*(.65+.35*clamp(aspect-1))
+ const length=a.swing?5.64-.78*rush+.31*a.tension+.7*max(0,1.45-aspect):5.62-.92*rush+.45*low+1.08*lens.combat+.75*max(0,1.45-aspect)
  const reach=length*cos(armTilt)
  const pos=pivot.clone().addScaledVector(forward,-reach).addScaledVector(right,sway)
  pos.y=max(.57,pivot.y+length*sin(armTilt)+.55-.35*rush)
@@ -64770,17 +64998,18 @@ function flightCamera(h,dt,manual){
  lens.eye.lerpVectors(pivot,pos,lens.safeDistance)
  camera.position.copy(lens.eye)
  camera.position.y+=shake*.028*sin(time*124)
- const basePitch=armTilt-.092+Math.atan2(pos.y-(pivot.y+length*sin(armTilt)),length+3)*.74
+ const basePitch=armTilt-(a.swing?.143:.092)+Math.atan2(pos.y-(pivot.y+length*sin(armTilt)),length+3)*.74
  const close=1-ease((lens.safeDistance-.36)/.44)
  const pitch=lerp(basePitch,Math.atan2(camera.position.y-p.y-1.18,max(.01,flat(p,camera.position))),close)
  const bias=lerp(Math.atan2(sway,reach+7),turn(look,heading(camera.position,p)),close)
- const fov=54+12*rush+3.8*a.burst+3.4*low*rush+(cinema?3*a.dive:0)
+ const fov=a.swing?56+16*ease((h.v.length()-9)/25)+3.4*a.burst+2.1*low:54+12*rush+3.8*a.burst+3.4*low*rush+(cinema?3*a.dive:0)
  camera.fov=lerp(camera.fov,fov,blend(7,dt))
  camera.rotation.set(-pitch,look+bias,-a.bank*(cinema?.116:.034),'YXZ')
  camera.updateProjectionMatrix();camera.updateMatrixWorld();sky.position.copy(camera.position)
 }
 const skyCasts=[]
 function resetAir(){
+ silkOff()
  if(air.active)switchBook(false)
  for(const spec of skyBook)spec.art.clear()
  skyArt.clear();skyCasts.length=0;air.cd.fill(0)
@@ -64792,8 +65021,11 @@ function flyToggle(){
  const h=player
  if(air.active){
   air.landing=!air.landing
-  if(air.landing){breakLock();castId=null;lens.manual=0;lens.inputPitch=0;air.bend=0;air.surge=0;air.flare=0}
-  nice($('#fly').firstChild,air.landing?'取消降落 ':'降落 ')
+  if(air.landing){
+   silkOff();flightLabels(true);breakLock();castId=null
+   lens.manual=lens.inputPitch=air.bend=air.surge=air.flare=0
+  }
+  nice($('#fly').firstChild,air.landing?'取消归航 ':'归航 ')
   return
  }
  if(h.casting){h.casting=false;WarAudio.cancel()}
@@ -64811,6 +65043,7 @@ function kickAir(){
  const h=player
  if(air.landing||h.stacks<1||air.kick>.24)return
  h.stacks--;h.safe=max(h.safe,.33)
+ if(air.swing){zipLine(h,air);return}
  air.speed=min(28,air.speed+11);air.burst=1;air.kick=.46
  h.vy=max(air.dive>.5?-5:3.2,h.vy+1.4)
  wind.cue('ready');fx.burst('dash',h.p,.85)
@@ -64831,6 +65064,7 @@ function fireSky(){
  air.cd[spellIndex]=spec.cooldown
  h.dest.copy(p);h.release=1;air.flash=.28
  if(spec.id==='tempest'){
+  if(air.swing){sever(true);h.v.addScaledVector(front(air.course),3)}
   h.vy=max(h.vy,12.6);air.surge=.74;air.burst=1;air.speed=min(28,air.speed+3)
   wind.cue('lift',.63)
  }
@@ -64903,11 +65137,12 @@ function airCourse(h,dt,steer,throttle,brake){
  const oldLimit=max(13.65,abs(p.x))
  p.addScaledVector(h.v,dt)
  p.x=clamp(p.x,-oldLimit,oldLimit)
- p.z=clamp(p.z,-86,78)
+ p.z=clamp(p.z,-265,78)
  h.yaw+=turn(h.yaw,a.yaw)*blend(12,dt)
  return dist
 }
 function stepFlight(h,dt){
+ if(air.swing)return stepSwing(h,dt)
  const a=air,p=h.p
  const steer=clamp(+keys.has('KeyD')-keys.has('KeyA')+joystick.x,-1,1)
  const throttle=clamp(+keys.has('KeyW')-keys.has('KeyS')+joystick.z,-1,1)
@@ -64974,7 +65209,7 @@ function stepFlight(h,dt){
   const limit=((a.bridge>0?11.85:2.35)-p.y)/(dt+horizon)
   h.vy=a.bridge>0?max(h.vy,limit):min(h.vy,limit)
  }
- h.vy=clamp(h.vy,-p.y/dt,(19-p.y)/dt)
+ h.vy=clamp(h.vy,-p.y/dt,max(-6,(19-p.y)/dt))
  p.y+=h.vy*dt
  // The ground solver would resolve a car under the landing circle in
  // one large sideways jump. Let the descending plate shatter it first.
@@ -64985,7 +65220,7 @@ function stepFlight(h,dt){
   }
  }
  if(a.landing&&distance<=2.7&&p.y<.08){
-  a.active=a.landing=false;a.flash=0;castId=null;switchBook(false)
+  a.recover=false;a.active=a.landing=false;a.flash=0;castId=null;switchBook(false)
   h.v.clampLength(0,5);h.p.y=h.vy=0;h.grounded=true;h.land=1;h.release=0
   blockPush(h.p,.34,true);rainWake.plume(h.p,.54,.42,44)
   a.amount=a.sail=a.dive=a.bank=a.burst=0
@@ -65007,6 +65242,558 @@ function stepFlight(h,dt){
 }
 
 ;
+// Blood silk • fixed world-space latches. Positions are metres and velocities
+// are m/s. The free trajectory and the tether share the same velocity.
+const silk={hold:0,pending:false}
+const silkNorth=-238,silkSouth=57
+function swingInput(down){
+ if(!down){
+  silk.pending=false;keys.delete('Space')
+  if(air.swing&&!air.landing&&mode==='play'){
+   air.auto=false
+   sever(false)
+  }
+  return
+ }
+ if(mode==='end'||mode==='pause'||portrait.active)return
+ keys.add('Space')
+ if(!air.active){
+  silk.hold=0;silk.pending=true;requestJump()
+ }else if(air.recover&&!air.landing){startSwing(false)}
+ else if(air.swing&&!air.landing){
+  air.auto=false;air.reach=0
+  if(!air.anchor&&!air.bend)throwLine()
+ }
+}
+function swingToggle(){
+ if(air.active){flyToggle();return}
+ startSwing(true)
+}
+function startSwing(auto){
+ if(mode==='end'||mode==='pause'||portrait.active)return
+ silk.pending=false
+ const a=air,h=player
+ if(!a.active)flyToggle()
+ else wind.cue('lift',.57)
+ if(!a.active)return
+ breakLock()
+ skyArt.clear()
+ const sign=cos(look)>=0?1:-1
+ const steer=clamp(-sin(look),-.48,.48)
+ const yaw=(sign<0?PI:0)-sign*steer
+ Object.assign(a,{swing:true,recover:false,auto,landing:false,course:yaw,yaw,age:0,speed:16,rate:0,
+  anchor:null,tether:0,tension:0,launch:0,reach:0,hookAge:0,rope:0,
+  bend:0,chain:0,lastSide:0,low:false,taut:false,sail:0,burst:.64,bridge:0,
+  hookDir:V(0,1,0),flare:0,kick:0})
+ h.v.copy(front(yaw)).multiplyScalar(a.speed)
+ h.vy=max(h.vy,24)
+ lens.manual=lens.inputPitch=0
+ flightLabels(true)
+ throwLine()
+}
+function openGlider(recover){
+ const a=air,h=player
+ silkOff()
+ a.recover=recover;a.speed=min(28,h.v.length());a.burst=.5
+ a.dropped=a.bend=a.rate=0
+ a.yaw=a.course
+ flightLabels(true)
+}
+function silkOff(){
+ const a=air
+ a.swing=a.auto=a.recover=false;a.tension=a.launch=a.tether=0;a.anchor=null
+ silk.hold=0;silk.pending=false
+ threadArt.clear()
+}
+// Pick a window on the nearest street-facing wall. Score distance along
+// the street and favour the outside of the intended turn. No sky hooks.
+function findWindow(h,a,steer,dir){
+ const p=h.p
+ const desired=abs(steer)>.18?Math.sign(steer)*dir:abs(p.x)>5?-Math.sign(p.x):-(a.lastSide||1)
+ const lead=clamp(19+.16*a.speed+max(0,h.vy)*.51,18,34)
+ const wishZ=p.z-dir*lead
+ let best=Infinity,chosen=null
+ for(const b of district.facades){
+  const side=Math.sign(b.x),wall=b.x-side*(b.w/2+.24)
+  if(abs(wall)>23||abs(wall)<12||b.h<p.y+9)continue
+  const z=clamp(wishZ,b.z-b.d*.5+1.12,b.z+b.d*.5-1.12)
+  const ahead=(p.z-z)*dir
+  if(ahead<5||ahead>47)continue
+  const y=min(b.h-1.25,clamp(31+.12*a.speed+2*sin(.071*z)+max(0,p.y-10)*.76,24,50))
+  const score=abs(z-wishZ)+(side===desired?0:20)+max(0,29-y)*.6+.086*abs(wall-p.x)
+  if(score<best){chosen=V(wall,y,z);best=score}
+ }
+ return chosen
+}
+function throwLine(){
+ const a=air,h=player
+ if(!a.swing||a.anchor||a.bend||a.landing||keys.has('KeyX')||a.bridge<0)return
+ const steer=+keys.has('KeyD')-keys.has('KeyA')+joystick.x
+ const dir=h.v.z>0?-1:1
+ const anchor=findWindow(h,a,steer,dir)
+ if(!anchor){a.reach=.06;return}
+ a.anchor=anchor;a.hookAge=0;a.low=false;a.taut=false
+ a.lastSide=Math.sign(anchor.x);a.sign=dir;a.rope=anchor.distanceTo(up(h.p,1.23));a.reach=0
+ a.chain++
+ wind.cue('lash',.89)
+}
+// A manual cut never snaps the velocity onto the forward axis. Early cuts
+// go long and low. On the climb a tight line can loft the rider over traffic.
+function sever(assist){
+ const a=air
+ if(!a.anchor)return
+ a.anchor=null
+ a.launch=1;a.reach=assist?.28:.07
+ a.burst=max(a.burst,.24+.45*a.tension)
+ wind.cue('cut',.6+.32*a.tension)
+}
+function zipLine(h,a){
+ const dir=a.anchor?a.anchor.clone().sub(up(h.p,1.23)).normalize():front(a.course)
+ const dv=max(0,36-a.speed)
+ h.v.addScaledVector(front(a.course),min(7,dv)).addScaledVector(V(dir.x,0,dir.z),4).clampLength(0,36)
+ h.vy=min(22,max(4,h.vy+5+6*dir.y))
+ a.burst=1;a.kick=.48
+ wind.cue('zip',1);fx.burst('dash',h.p,.85)
+}
+// A one-sided rope constraint, with the umbrella resisting movement across
+// the avenue. Remove outward radial motion only. The spool takes up slack as
+// we fall toward the wall, then locks until the rope starts paying out.
+function constrainSilk(h,a,dt){
+ const p=h.p,q=a.anchor
+ a.hookAge+=dt
+ a.hookDir.subVectors(q,up(p,1.23)).normalize()
+ if(a.hookAge<.1){a.rope=q.distanceTo(up(p,1.23));return}
+ const x=p.x-q.x,y=p.y+1.23-q.y,z=p.z-q.z
+ const len=hypot(x,y,z)
+ a.rope=min(a.rope,len)
+ // A brief low-altitude wind-up allows the next arc to regain height.
+ const weight=.23,denom=x*x*weight+y*y+z*z
+ const along=x*h.v.x+y*h.vy+z*h.v.z
+ const reel=4.5*ease((9-p.y)/6)*ease((10-a.sign*z)/9)+8*ease(a.kick/.45)
+ const impulse=max(0,(along+len*reel)/denom)
+ if(impulse>0){
+  h.v.x-=x*weight*impulse;h.v.z-=z*impulse;h.vy-=y*impulse
+  const shift=(len-a.rope)*len/denom
+  p.x-=x*weight*shift;p.z-=z*shift;p.y-=y*shift
+  if(!a.taut&&a.hookAge>.14){
+   a.taut=true;wind.cue('taut',.8)
+  }
+ }
+ const load=clamp(impulse*len/(48*dt))
+ a.tension=lerp(a.tension,load,blend(14,dt))
+ const past=-a.sign*z
+ if(!a.low&&past>=0){
+  a.low=true;a.burst=max(a.burst,.52)
+  if(p.y<4.2)rainWake.plume(p,.73,.54,30,h.v.clone().normalize())
+ }
+ // At cruising speed, cut on a rising tangent. A short catch never
+ // deadlocks if the player brakes under a sill.
+ if((past>clamp(19.4-.53*(p.y-4),11,18)&&h.vy>6)||past>19||a.hookAge>2.9)sever(true)
+}
+// The two ends of this demo street have no adjoining playable blocks.
+// Bank through an open, semicircular return instead of hitting a boundary.
+function swingTurn(h,a,dt){
+ const p=h.p
+ if(!a.bend){
+  if(!(p.z<silkNorth&&h.v.z<0||p.z>silkSouth&&h.v.z>0))return false
+  a.bend=h.v.z<0?1:-1
+  a.turnSign=(Math.sign(p.x)||1)*a.bend
+  a.exitYaw=a.course+turn(a.course,a.bend>0?0:PI)+a.turnSign*PI
+  a.turnRadius=clamp(5.6+abs(p.x)*.48,5.6,10.4)
+  sever(true);h.vy=max(h.vy,9)
+ }
+ const left=(a.exitYaw-a.course)*a.turnSign
+ const speed=lerp(a.speed,18,blend(6,dt))
+ a.course+=a.turnSign*min(left,dt*min(3.5,speed/a.turnRadius))
+ h.v.copy(front(a.course)).multiplyScalar(speed)
+ h.vy=lerp(h.vy,clamp((10-p.y)*2,-3,10),blend(4,dt))
+ if(left<.08){a.bend=0;a.reach=0}
+ return true
+}
+function swingDeck(h,a,dt){
+ const p=h.p,gap=abs(p.z-48)
+ if(gap>26||(p.z<39&&h.v.z<0&&!a.bend)){a.bridge=0;return}
+ if(!a.bridge){
+  a.bridge=p.y>7.6||p.y+max(0,h.vy)*.35>9.8?1:-1
+  if(a.bridge<0)sever(true)
+ }
+ // Even high-speed dives pass below the train or above its roof, and
+ // never cast a line upward through the track.
+ const horizon=max(0,(gap-6)/37)
+ if(a.bridge<0)h.vy=min(h.vy,(2.2-p.y)/(dt+horizon))
+ else h.vy=max(h.vy,(12.1-p.y)/(dt+horizon))
+}
+function stepSwing(h,dt){
+ const a=air,p=h.p
+ const steer=clamp(+keys.has('KeyD')-keys.has('KeyA')+joystick.x,-1,1)
+ const throttle=clamp(+keys.has('KeyW')-keys.has('KeyS')+joystick.z,-1,1)
+ const dive=keys.has('KeyX'),held=a.auto||keys.has('Space')
+ const prevCourse=a.course
+ a.age+=dt;a.amount=lerp(a.amount,1,blend(12,dt))
+ for(const k of ['reach','kick','flash','surge','flare','skid'])a[k]=max(0,a[k]-dt)
+ a.burst=max(0,a.burst-1.69*dt);a.launch=max(0,a.launch-1.72*dt)
+ a.dive=lerp(a.dive,dive?1:0,blend(9,dt))
+ if(dive||!held)sever(false)
+ const turning=swingTurn(h,a,dt)
+ if(!turning){
+  const dir=h.v.z>0?-1:1
+  if(!a.anchor&&held&&!dive&&a.reach<=0&&(h.vy<1.3||p.y<3))throwLine()
+  // Gravity plus a modest tangential pump. Downhill acceleration comes
+  // from the drop, not from an animation curve or an imposed travel time.
+  h.vy=max(dive?-34:-27,h.vy-dt*(dive?52:28))
+  const drive=(a.anchor?7.8:1.6)+max(0,throttle)*5.7+min(0,throttle)*19+(dive?7:0)
+  const drag=.0077*h.v.z*h.v.z
+  h.v.z=-dir*clamp(abs(h.v.z)+dt*(drive-drag),9,36)
+  const influence=clamp(-sin(look)*.95,-.78,.78)
+  const lateral=abs(steer)<.1&&lens.manual>0&&throttle>0?influence:dir*steer
+  const bias=a.anchor?clamp((a.anchor.x-p.x)*.18,-4.4,4.4):0
+  const vx=lateral*12+bias-(abs(lateral)<.18?.65:.15)*p.x
+  h.v.x=lerp(h.v.x,vx,blend(2.85,dt))
+  if(abs(p.x)>8.9){
+   const wall=Math.sign(p.x),t=ease((abs(p.x)-8.9)/4.5)
+   h.v.x=wall*lerp(h.v.x*wall,min(-2,h.v.x*wall),blend(16*t,dt))
+  }
+ }
+ const oldLimit=max(abs(p.x),13.35)
+ p.addScaledVector(h.v,dt)
+ swingDeck(h,a,dt)
+ p.y+=h.vy*dt
+ p.x=clamp(p.x,-oldLimit,oldLimit)
+ if(a.anchor)constrainSilk(h,a,dt)
+ else a.tension*=exp(-11*dt)
+ // Obstacles and track clearance take precedence over the cable.
+ if(a.bridge>0&&abs(p.z-48)<6&&p.y<12.1){p.y=12.1;h.vy=max(0,h.vy)}
+ if(p.y>24){p.y=24;h.vy=min(0,h.vy)}
+ if(p.y<1.4&&h.vy<0){
+  if(!held&&!a.bend&&p.z>-31&&p.z<19){
+   silkOff();flyToggle();return
+  }
+  // Catch the boot on a single sigil before hitting the road. Outside
+  // the combat district glide to a stop until the next throw or recall.
+  if(!held&&!a.bend){
+   h.vy=0;openGlider(true)
+   wind.cue('crunch',.48);rainWake.plume(p,.52,.48,42)
+   return
+  }
+  if(!a.skid){wind.cue('crunch',.48);a.skid=.38;a.burst=max(a.burst,.55)}
+  p.y=1.4;h.vy=dive||a.bridge<0?0:a.anchor?3.8:10.8
+  if(!a.anchor)a.reach=0
+ }
+ if(p.y<2.5){
+  for(const o of props)if(o.hp>0&&!o.carried&&p.y<o.h+.7&&flat(p,o)<2.25)smash(o,p)
+  if(a.ride<=0){rainWake.plume(p,.38,.24,12,h.v.clone().normalize());a.ride=.083}
+  a.ride-=dt
+ }
+ a.tether=lerp(a.tether,a.anchor?1:0,blend(a.anchor?23:13,dt))
+ a.speed=h.v.length()
+ if(!turning)a.course+=turn(a.course,Math.atan2(-h.v.x,-h.v.z))
+ a.rate=lerp(a.rate,clamp(turn(prevCourse,a.course)/dt,-4,4),blend(7,dt))
+ a.yaw=a.course
+ const bank=clamp(-a.rate*.16+(a.anchor?a.sign*a.lastSide*(.11+.15*a.tension):0),-.65,.65)
+ a.bank=lerp(a.bank,bank,blend(8,dt))
+ h.yaw+=turn(h.yaw,a.course)*blend(12,dt)
+ h.dest.copy(target(dt))
+}
+
+;
+// The scarlet thread. A single strip batch carries the heart, two twisted
+// filaments, a recoiling end and a pair of short wakes. All lengths are metres.
+const threadArt=(()=>{
+ const root=new T.Group()
+ root.name='Scarlet thread';root.visible=false;scene.add(root)
+ const smooth=x=>{x=clamp(x);return x*x*(3-2*x)}
+ const red=new T.Color(0xff5571),pearl=new T.Color(0xffede0)
+ const upAxis=V(0,1,0),normal=V(0,0,1),axis=V(),across=V(),lift=V(),point=V(),tip=V()
+
+ function ribbons(){
+  const n=1024,g=new T.BufferGeometry(),idx=new T.BufferAttribute(new Uint16Array(n*6),1)
+  const attribute=(key,size)=>{
+   const b=new T.BufferAttribute(new Float32Array(n*2*size),size).setUsage(T.DynamicDrawUsage)
+   g.setAttribute(key,b)
+   return b
+  }
+  const pos=attribute('position',3),dir=attribute('tangentLine',3),ink=attribute('ink',4)
+  g.setIndex(idx.setUsage(T.DynamicDrawUsage))
+  // Extrude in view space. Even in a distant shot the pearl core covers
+  // at least one pixel. The same world curve works in the reflected pass.
+  const mat=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,side:T.DoubleSide,
+   vertexShader:`
+    attribute vec3 tangentLine;
+    attribute vec4 ink;
+    varying vec4 vInk;
+    void main(){
+     vec4 eye=modelViewMatrix*vec4(position,1.);
+     vec3 slope=mat3(modelViewMatrix)*tangentLine;
+     vec2 d=slope.xy*(-eye.z)+slope.z*eye.xy;
+     vec2 edge=vec2(-d.y,d.x)*inversesqrt(max(dot(d,d),.0000001));
+     float halfWidth=max(abs(ink.x),-eye.z*(ink.w < .5 ? .0044 : .0014));
+     eye.xy+=edge*sign(ink.x)*halfWidth;
+     vInk=vec4(sign(ink.x),ink.y,ink.z*smoothstep(.55,1.68,-eye.z),ink.w);
+     gl_Position=projectionMatrix*eye;
+    }`,
+   fragmentShader:`
+    varying vec4 vInk;
+    void main(){
+     float u=abs(vInk.x),p=vInk.y,a=vInk.z;
+     vec3 wine=vec3(.18,.001,.018);
+     vec3 ruby=vec3(1.28,.008,.05);
+     vec3 col;
+     if(vInk.w<.5){
+      float glint=1.-smoothstep(.048,.17+.06*p,u);
+      col=mix(ruby,wine,smoothstep(.16,.40,u));
+      col=mix(col,vec3(1.85,1.16,1.03)*(1.+p*.58),glint);
+      float edge=1.-smoothstep(.36,.55,u);
+      col=mix(ruby,col,edge);
+      a*=edge+.17*(1.-edge)*(1.-smoothstep(.46,1.,u));
+     }else if(vInk.w<1.5){
+      col=mix(wine,ruby,clamp(.58+.3*vInk.x+.49*p,0.,1.));
+      a*=1.-smoothstep(.51,1.,u);
+     }else{
+      col=mix(ruby,vec3(1.65,.33,.28),p*(1.-smoothstep(.01,.27,u)));
+      a*=(1.-smoothstep(.1,1.,u))*(.36+.64*(1.-smoothstep(.0,.32,u)));
+     }
+     gl_FragColor=vec4(col,a);
+     #include <colorspace_fragment>
+    }`
+  })
+  mat.forceSinglePass=true
+  const mesh=new T.Mesh(g,mat)
+  mesh.frustumCulled=false;mesh.renderOrder=6;root.add(mesh)
+  let rows=0,used=0
+  function knot(first,p,width,pulse,alpha,type){
+   const i=rows++*2
+   for(let b=0;b<2;b++){
+    pos.setXYZ(i+b,p.x,p.y,p.z)
+    ink.setXYZW(i+b,b?width:-width,pulse,alpha,type)
+   }
+   if(first){dir.setXYZ(i,0,0,0);dir.setXYZ(i+1,0,0,0);return}
+   const dx=p.x-pos.getX(i-2),dy=p.y-pos.getY(i-2),dz=p.z-pos.getZ(i-2)
+   // Average the incoming and outgoing tangent for a seamless bend.
+   for(let k=0;k<2;k++){
+    dir.setXYZ(i+k,dx,dy,dz)
+    const j=i+k-2
+    dir.setXYZ(j,dx+dir.getX(j),dy+dir.getY(j),dz+dir.getZ(j))
+   }
+   idx.array[used++]=i-2;idx.array[used++]=i-1;idx.array[used++]=i
+   idx.array[used++]=i;idx.array[used++]=i-1;idx.array[used++]=i+1
+  }
+  function start(){rows=used=0}
+  function finish(){
+   g.setDrawRange(0,used)
+   mesh.visible=used>0
+   if(!used)return
+   for(const b of [pos,dir,ink,idx]){
+    b.clearUpdateRanges();b.addUpdateRange(0,b===idx?used:rows*2*b.itemSize);b.needsUpdate=true
+   }
+  }
+  return {start,knot,finish}
+ }
+ const lines=ribbons()
+ // Cut-glass droplets, including the sharpened leading end of the cast.
+ const drops=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({fog:false}),64)
+ const matrix=new T.Matrix4(),q=new T.Quaternion(),scale=V(),direction=V()
+ const bits=Array.from({length:48},()=>({p:V(),v:V(),life:0}))
+ let next=0
+ drops.frustumCulled=false;drops.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ drops.count=0;root.add(drops)
+ function bead(p,d,w,l,c){
+  q.setFromUnitVectors(upAxis,direction.copy(d).normalize())
+  matrix.compose(p,q,scale.set(w,l,w))
+  drops.setMatrixAt(drops.count,matrix);drops.setColorAt(drops.count++,c)
+ }
+ const ruby=new T.Color(0xe00229),cherry=new T.Color(0x870727)
+ function spray(from,to,n){
+  for(let i=0;i<n;i++){
+   const b=bits[next++%bits.length],u=(i+.36)/n,s=next*2.4
+   b.p.lerpVectors(from,to,u)
+   b.v.set(2.4*sin(s),1.2+2.7*cos(s*3.7),2.4*cos(s)).addScaledVector(axis,-2.9)
+   b.life=.24+.15*u
+  }
+ }
+ function glints(dt){
+  for(let i=0;i<bits.length;i++){
+   const b=bits[i]
+   if(b.life<=0)continue
+   b.life-=dt;b.v.y-=13*dt;b.p.addScaledVector(b.v,dt)
+   if(b.life<=0||b.p.y<.02)continue
+   const w=(.021+.008*(i%3))*smooth(b.life/.19)
+   bead(b.p,b.v,w,3*w,i%5===0?red:i%2?ruby:cherry)
+  }
+  if(drops.count){drops.instanceMatrix.needsUpdate=drops.instanceColor.needsUpdate=true}
+ }
+ // One engraved, pierced rose repeated only at the launch point, the
+ // gripping hand and on the facade. Leave the centre free of solid ink.
+ function rose(){
+  const c=document.createElement('canvas');c.width=c.height=512
+  const g=c.getContext('2d')
+  g.translate(256,256)
+  const line=(w,color,...coords)=>{
+   g.beginPath();g.moveTo(coords[0],coords[1])
+   for(let i=2;i<coords.length;i+=2)g.lineTo(coords[i],coords[i+1])
+   g.lineWidth=w;g.strokeStyle=color;g.stroke()
+  }
+  const ring=(r,w,color,arc=TAU)=>{
+   g.beginPath();g.arc(0,0,r,0,arc);g.lineWidth=w;g.strokeStyle=color;g.stroke()
+  }
+  const white='#ffe3c7',pink='#ff244b',dark='#650423'
+  ring(181,15,dark);ring(181,8,pink);ring(178,2,white)
+  ring(110,7,pink);ring(108,2,white)
+  for(let i=0;i<8;i++){
+   ring(201,4,pink,.65)
+   for(let j=0;j<6;j++){
+    g.rotate(PI/24)
+    line(4,pink,188,0,197,0)
+   }
+   const len=i%2?206:249
+   line(13,dark,49,0,132,-27,len,0,132,27,49,0)
+   line(7,pink,49,0,132,-27,len,0,132,27,49,0)
+   line(4,white,86,0,138,-6,len-24,0,138,6,86,0)
+   g.rotate(PI/8)
+   line(6,pink,84,0,136,-13,153,0,136,13,84,0)
+   g.rotate(-PI/8)
+  }
+  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
+  const geo=new T.PlaneGeometry()
+  return ()=>{
+   const mat=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,fog:false,side:T.DoubleSide})
+   mat.forceSinglePass=true;mat.color.multiplyScalar(1.65)
+   const m=new T.Mesh(geo,mat)
+   m.visible=false;m.renderOrder=5;root.add(m)
+   return m
+  }
+ }
+ const seal=rose(),stamp=seal(),palm=seal(),wall=seal()
+ const zAxis=V(0,0,1)
+ function mark(m,at,n,size,spin,alpha){
+  m.visible=alpha>.01
+  if(!m.visible)return
+  m.position.copy(at)
+  m.quaternion.setFromUnitVectors(zAxis,n);m.rotateZ(spin)
+  m.scale.setScalar(size);m.material.opacity=alpha
+ }
+
+ // Curl away from the straight line only where there is slack. Tension
+ // sends one white pulse from the attachment back to the caster's hand.
+ function strand(from,to,t,pull,slack,opacity,pulse,recoil=false){
+  axis.subVectors(to,from)
+  const length=axis.length()
+  if(length<.04)return
+  axis.multiplyScalar(1/length)
+  across.crossVectors(axis,abs(axis.y)>.98?zAxis:upAxis).normalize()
+  lift.crossVectors(across,axis)
+  const n=min(100,24+Math.floor(length*2.1)),sag=min(1.12,length*.054)*slack
+  for(let i=0;i<(recoil?1:3);i++){
+   for(let j=0;j<=n;j++){
+    const u=j/n,k=sin(PI*u),f=u*(1-u)*4
+    const curl=sin(u*9-t*13)*sag*.29*k
+    const hit=max(0,1-abs(pulse-u)*8)
+    const hot=hit*hit+.28*pull
+    point.lerpVectors(from,to,u).addScaledVector(across,curl)
+    point.y-=sag*f
+    if(i){
+     const angle=t*3+u*min(22,length*.69)+i*PI
+     const radius=(.03+(.092+.13*slack)*k)*(1-.57*pull)
+     point.addScaledVector(across,radius*sin(angle)*k).addScaledVector(lift,radius*cos(angle)*k)
+    }
+    const w=i?.019*(1-.65*u):(.048-.014*u+.01*hot)*(recoil?.72:1)
+    lines.knot(!j,point,w,hot,opacity*(i?.81*k:1),i?1:0)
+   }
+  }
+ }
+ // Sample real motion rather than drawing straight speed lines in screen
+ // space. Pause and very fast displays must not consume the history.
+ const history=Array.from({length:48},()=>({at:0,p:V(),right:V()}))
+ let count=0,index=0
+ function trails(t,h,a){
+  const rush=smooth((a.speed-9)/13),flow=clamp(.67*rush+.34*a.burst+.16*(a.launch||0))
+  const last=history[index]
+  if(count&&(last.p.distanceToSquared(h.p)>20||t-last.at>.2||t<last.at))count=0
+  if(!count||t-last.at>=1/100){index=(index+1)%history.length;count=min(count+1,history.length)}
+  const entry=history[index]
+  entry.at=t;entry.p.copy(h.p)
+  entry.right.set(cos(h.yaw)*cos(a.bank),-sin(a.bank),-sin(h.yaw)*cos(a.bank))
+  if(flow<.025||count<2)return
+  for(let s=-1;s<=1;s+=2)for(let j=0;j<count;j++){
+   const sample=history[(index-j+history.length)%history.length]
+   const u=clamp((t-sample.at)/(.16+.086*flow))
+   point.copy(sample.p).addScaledVector(sample.right,s*(.49+u*.27))
+   point.y+=.49+.13*sin(u*4+s)+.23*a.dive
+   lines.knot(!j,point,.049*(1-.77*u),.67*flow,.83*flow*(1-u)*smooth(u*6),2)
+   if(u>=1)break
+  }
+ }
+ const origin=V(),sever=V(),reel=V()
+ let prev=null,cut=1,first=true,impact=false,taut=false,lastKick=0,pulse=1,flash=1,grip=1
+ function clear(){
+  root.visible=wall.visible=stamp.visible=palm.visible=false
+  prev=null;first=true;impact=taut=false;count=lastKick=drops.count=0
+  cut=pulse=flash=grip=1
+  for(const b of bits)b.life=0
+ }
+ function draw(dt,t,h,a){
+  const hook=a.swing?a.anchor:null
+  if(!a.swing&&!root.visible)return
+  root.visible=true;lines.start();drops.count=0
+  stamp.visible=wall.visible=palm.visible=false
+  cut+=dt;pulse+=dt;flash+=dt;grip+=dt
+  if(first&&a.swing){
+   first=false
+   if(a.age<.35){origin.copy(h.p);origin.y=max(.078,h.p.y-.11);flash=a.age}
+  }
+  if(flash<.35){
+   const f=flash/.35
+   mark(stamp,origin,upAxis,1.14+1.33*smooth(f),f*.54,.93*(1-smooth((f-.18)*1.22)))
+  }
+  if(prev!==hook){
+   if(prev){
+    sever.copy(tip);cut=0
+    axis.subVectors(tip,h.hand).normalize()
+    spray(tip,h.hand,15)
+   }
+   prev=hook;impact=taut=false;pulse=1
+  }
+  if(cut<.175){
+   const u=cut/.175
+   reel.lerpVectors(sever,h.hand,u*(1.55-.55*u))
+   strand(h.hand,reel,t,0,1.16,.93*(1-u*u),u,true)
+   bead(reel,axis,.039*(1-u),.16*(1-u),ruby)
+  }
+  if(a.swing&&a.kick>lastKick)pulse=grip=0
+  if(hook){
+   const age=a.hookAge,reach=clamp(age/.1),pull=clamp(a.tension)
+   tip.lerpVectors(h.hand,hook,reach)
+   axis.subVectors(tip,h.hand).normalize()
+   if(reach===1&&!impact){impact=true;pulse=0;spray(tip,tip,8)}
+   if(!taut&&(a.taut||pull>.42)){
+    taut=true
+    if(pulse>.16)pulse=0
+   }
+   const spark=1-smooth(pulse/.25)
+   const slack=(1-pull)*.31+.49*(1-smooth(age/.18))
+   strand(h.hand,tip,t,pull,slack,1,1-pulse/.235)
+   bead(tip,axis,.058+.046*spark,reach<1?.29:.11,pearl)
+   if(impact){
+    normal.set(-Math.sign(hook.x)||1,0,0)
+    point.copy(hook).addScaledVector(normal,.05)
+    mark(wall,point,normal,1.02+.64*spark,t*.61,.73+.26*spark)
+   }
+  }
+  if(grip<.24){
+   if(!hook)axis.set(-sin(h.yaw),.14,-cos(h.yaw)).normalize()
+   point.copy(h.hand).addScaledVector(axis,.14)
+   const u=smooth(grip/.24)
+   mark(palm,point,axis,.38+.3*u,grip*7,.89*(1-u))
+  }
+  lastKick=a.kick||0
+  if(a.swing)trails(t,h,a)
+  glints(dt);lines.finish()
+  if(!a.swing&&cut>.45&&flash>.35)clear()
+ }
+ return {draw,clear}
+})()
+
+;
 function keyMotion(){
  movement.set(0,0,0)
  const horizontal=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+joystick.x
@@ -65018,6 +65805,7 @@ let castId=null,stickId=null
 function clearInput(){
  if(document.pointerLockElement===canvas)document.exitPointerLock()
  lens.drag=null;lens.steer=0;lens.lookSpeed=0;lens.manual=lens.recenter=0
+ silk.pending=false
  keys.clear();movement.set(0,0,0);joystick.set(0,0,0);castId=stickId=null
  $('#stick i').style.transform=''
  player.jumpBuffer=player.coil=0
@@ -65036,7 +65824,7 @@ function fullscreen(){
  action?.catch(()=>message('当前窗口不支持全屏',1.4))
 }
 addEventListener('fullscreenchange',()=>$('#full').firstChild.textContent=document.fullscreenElement?'退出全屏 ':'全屏 ')
-$('#fly').onclick=()=>{flyToggle();$('#fly').blur()}
+$('#fly').onclick=()=>{swingToggle();$('#fly').blur()}
 $('#view').onclick=toggleView;$('#sound').onclick=soundToggle;$('#full').onclick=fullscreen;$('#pause').onclick=pause;$('#resume').onclick=pause;$('#retry').onclick=restart
 addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return
@@ -65052,9 +65840,10 @@ addEventListener('keydown',e=>{
  if(mode==='pause'||mode==='end')return
  if(/^(Key[WASDX]|Arrow)/.test(k)){if(!k.startsWith('Arrow')&&k!=='KeyX')begin();keys.add(k);keyMotion()}
  if(/^(Digit|Numpad)[1-4]$/.test(k)){selectSpell(Number(k.slice(-1))-1);return}
- if(k==='KeyG')flyToggle()
+ if(k==='KeyG')swingToggle()
+ if(k==='KeyU'){if(air.swing)openGlider(false);else flyToggle()}
  if(k==='KeyB'){rig.finish.enabled=!rig.finish.enabled;message(rig.finish.enabled?'角色 · 像素绘':'角色 · 原材质')}
- if(k==='Space'){if(air.active)keys.add(k);else requestJump()}
+ if(k==='Space')swingInput(true)
  if(k==='ShiftLeft'||k==='ShiftRight')dash()
  if(k==='Tab')changeTarget(1)
  if(k==='KeyQ')toggleTarget()
@@ -65062,7 +65851,7 @@ addEventListener('keydown',e=>{
  if(k==='KeyZ')toggleMouse()
  if(k==='KeyJ'||k==='KeyE')holdCast(k)
 })
-addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyJ'||e.code==='KeyE')endCast(e.code)})
+addEventListener('keyup',e=>{if(e.code==='Space')swingInput(false);else keys.delete(e.code);if(e.code==='KeyJ'||e.code==='KeyE')endCast(e.code)})
 function holdCast(id){
  if(castId!==null||portrait.active||mode==='pause'||mode==='end')return
  castId=id;startSpell()
@@ -65114,10 +65903,10 @@ for(const [id,key] of [['#jump','Space'],['#plunge','KeyX']]){
  const b=$(id)
  b.onpointerdown=e=>{
   e.preventDefault();b.setPointerCapture(e.pointerId)
-  if(air.active)keys.add(key)
-  else if(key==='Space')requestJump()
+  if(key==='Space')swingInput(true)
+  else if(air.active)keys.add(key)
  }
- b.onlostpointercapture=()=>keys.delete(key)
+ b.onlostpointercapture=()=>key==='Space'?swingInput(false):keys.delete(key)
 }
 function stick(e){
  if(e.pointerId!==stickId)return
@@ -65145,12 +65934,17 @@ function renderFrame(dt,realDt=dt){
  const spec=air.active?spellBook[spellIndex]:storm?.spec||spellBook[spellIndex]
  const h=player,cast=h.casting,level=h.charge>=1?2:h.charge>.37?1:0
  const dir=h.dest.clone().sub(up(h.p,1.2)).normalize()
- rig.root.position.copy(h.p);rig.root.rotation.set(-.27*air.dive+.095*air.sail,h.yaw,-air.bank,'YXZ')
+ rig.root.position.copy(h.p);rig.root.rotation.set(
+  air.swing?.27*air.tether+.12*air.tension-.066*air.launch-.28*air.dive:-.27*air.dive+.095*air.sail,
+  h.yaw,-air.bank,'YXZ')
+ const hook=air.swing?air.hookDir.clone().applyQuaternion(rig.root.quaternion.clone().invert()):null
  const right=side(h.yaw),ahead=front(h.yaw),vx=h.moveX,vz=h.moveZ
  const x=right.x*vx+right.z*vz,z=ahead.x*vx+ahead.z*vz
  const pace=air.active?0:clamp(h.mps/locomotionLimit(x,z,h.walk)),inv=pace/(h.mps||1)
  const strafe=x*inv,forward=z*inv
  rig.update(dt,{time,charge:cast?h.charge:0,casting:cast,forward,strafe,speed:air.active?clamp(h.mps/24):pace,
+  swing:air.swing?air.amount:0,tether:air.tether,tension:air.tension,launch:air.launch,
+  hookX:hook?.x,hookY:hook?.y,hookZ:hook?.z,
   flight:air.amount,bank:air.bank,dive:air.dive,sail:air.sail,burst:air.burst,
   mps:h.mps,walk:h.walk,lookAhead:h.lookAhead,
   mx:h.dash>0?right.dot(h.dashDir):strafe,mz:h.dash>0?ahead.dot(h.dashDir):forward,
@@ -65162,13 +65956,16 @@ function renderFrame(dt,realDt=dt){
  flashLight.intensity*=exp(-dt*8)
  const power=storm?storm.scale*ease(storm.elapsed/.83)*ease(storm.time/.65):0
  // Keep the warm sunlight on the hero. Shadow falls under the vortex only.
+ const shadowZ=h.p.z-clamp(h.p.z,-23,17)
+ sun.position.z=-72+shadowZ;sun.target.position.z=-7+shadowZ
  sun.intensity=2.12-power*.64;rim.intensity=.74+power*.26
  district.update(dt,time);drawFoes(dt,time);rubble(dt);animateWind(dt,time,h.tip)
  if(storm)storm.spec.art?.draw(storm,dt,time)
  for(const a of skyCasts)a.spec.art.draw(a,dt,time)
  fx.update(dt,time,{hero:h.p,tip:h.tip,hand:h.hand,charge:h.charge,casting:cast,release:h.release,element:spec.element,target:h.dest,dir,radius:1+3*h.charge,level})
  framing(realDt)
- skyArt.draw(dt,time,h,air)
+ if(!air.swing)skyArt.draw(dt,time,h,air)
+ threadArt.draw(dt,time,h,air)
  rainWake.draw(dt,time);drawHud(dt);weather.draw(time,power)
 }
 function tick(raw){
@@ -65200,6 +65997,7 @@ function frame(now){
 reset()
 renderFrame(1/60)
 if(location.hash==='#flight')flyToggle()
+if(location.hash==='#swing')swingToggle()
 if(location.hash==='#portrait')portrait.turntable()
 if(location.hash==='#cast')portrait.cast()
 if(location.hash==='#idle')portrait.idle()

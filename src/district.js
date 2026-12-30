@@ -2,10 +2,13 @@
 // world coordinates. All the surrounding buildings share one window atlas.
 function createDistrict(scene) {
   const T=THREE, blocks=[], PI=Math.PI, signs=[-1,1]
-  const streetExtensions=[]
+  const streetExtensions=[],facades=[]
+  // Stop the swing lane at -265. Keep another 100 m of perspective and
+  // real buildings in front of the rider as they approach the turnaround.
+  const northEnd=-367
   // Parking pockets are outside the flyable strip and between the fixed
   // shelters, lamp posts and railway footings.
-  const bays=[[-67,-77,53.5,69],[-66,-76.7,53,68]]
+  const bays=[[-67,-77,53.5,69,-110,-164,-209,-254],[-66,-76.7,53,68,-128,-182,-224,-263]]
   let seed=31936
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const rand=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)]
@@ -110,7 +113,7 @@ function createDistrict(scene) {
     // lane-dash periods give a 20.8 m section of the same 80 m atlas.
     // The wet shader still samples its ripples and puddles in world space.
     for(const dir of signs){
-      const end=dir<0?100:98,half=14.04,repeat=4*5.2
+      const end=dir<0?-northEnd-7:98,half=14.04,repeat=4*5.2
       const xyz=[],uv=[],indices=[]
       for(let d=40;d<end;d+=repeat){
         const j=xyz.length/3
@@ -132,7 +135,7 @@ function createDistrict(scene) {
       // and environment captures. No water feedback in the mirror pass.
       m.add(ext);streetExtensions.push(ext)
     }
-    box(0,-.12,0,380,.2,380,0x343b43)
+    box(0,-.12,-110,380,.2,600,0x343b43)
     for(const a of signs)for(const b of signs){
       // The top of the pavers stays below spell decals and character shadows.
       box(a*57,-.074,-7+b*53,86,.18,86,0x282f34)
@@ -152,16 +155,28 @@ function createDistrict(scene) {
       box(a*14.67,.032,-7+b*12.24,.5,.009,3.16,0x8b6240)
       box(a*16.24,.032,-7+b*10.67,3.16,.009,.5,0x8b6240)
     }
+    // North pavement begins exactly at the last tile (-104). Long
+    // slabs keep this extension cheap, with lowered bays for parked cars.
+    for(const s of signs){
+      const back=-104,run=back-northEnd
+      box(s*57,-.074,back-run*.5,86,.18,run,0x282f34)
+      for(let end=back,i=0;end>northEnd;end-=3,i++){
+        const d=Math.min(3,end-northEnd),z=end-d*.5
+        const pocket=bays[s<0?0:1].some(at=>Math.abs(z-at)<3)
+        box(s*(pocket?18.5:17),.019,z,pocket?2.98:5.98,.026,d-.028,i%3?0x555b61:0x505860,pavers)
+        box(s*(pocket?17.12:14.12),.014,z,.26,.068,d-.028,0x787d81,pavers)
+      }
+    }
     for(const a of signs)for(let i=0;i<11;i++){
       if(!i){
-        const end=a<0?-107:91
+        const end=a<0?northEnd:91
         for(const b of signs){
           box(b*.18,-.015,end+a*11,.12,.012,22,0x946630)
           box(b*80,.002,-7+a*.18,80,.012,.12,0x946630)
         }
       }
       for(const b of signs)for(let lane=1;lane<=2;lane++){
-        if(i<4)box(b*4.1*lane,-.015,(a<0?-107:91)+a*(2+i*5.2),.16,.008,2.7,0x899196)
+        if(i<4)box(b*4.1*lane,-.015,(a<0?northEnd:91)+a*(2+i*5.2),.16,.008,2.7,0x899196)
         box(a*(42+i*5.2),.002,-7+b*4.1*lane,2.7,.008,.16,0x899196)
       }
     }
@@ -248,6 +263,11 @@ function createDistrict(scene) {
   const iron=0x1a232b,steel=0x3e4851
   function tower(x,z,w,d,h,k,near=true){
     const frame=[0x34414c,0x252e38,0x2e3e49,0x433d3b][k]
+    // A single source of truth for the hook surfaces and the rendered
+    // frontage. Setbacks, end caps and the rear skyline are not anchors.
+    const frontage=Math.abs(x)-w/2
+    const streetFacing=frontage>=16&&frontage<=21
+    if(streetFacing)facades.push({x,z,w,d,h})
     const entry=near?5.4:0,rows=Math.max(1,Math.round((h-entry)/3.48)),pitch=(h-entry)/rows
     box(x,(h+entry)/2,z,w,h-entry,d,iron)
     if(near){
@@ -257,9 +277,10 @@ function createDistrict(scene) {
     }
     for(const s of signs){
       if(s*z<0||Math.abs(z)<22)side(x,z+s*(d/2+.045),w,s>0?0:PI)
+      else if(streetFacing)side(x,z+s*(d/2+.045),w,s>0?0:PI,false)
       if(s*x<0||Math.abs(x)<23)side(x+s*(w/2+.045),z,d,s*PI/2)
     }
-    function side(cx,cz,span,a){
+    function side(cx,cz,span,a,detailed=near){
       const columns=Math.round(span/1.96)
       const u0=(k%2)*.5+.001,v0=.5-(k>>1)*.5+.008
       const step=span/columns
@@ -267,7 +288,7 @@ function createDistrict(scene) {
         const count=Math.min(24,rows-j)
         quad(cx,entry+j*pitch,cz,span,count*pitch,a,u0,v0,u0+Math.min(.498,columns*.03125),v0+count*42/2048-.001)
       }
-      if(!near)return
+      if(!detailed)return
       function detail(dx,y,dz,width,height,depth,c,batch=trim){
         box(cx+Math.cos(a)*dx+Math.sin(a)*dz,y,cz-Math.sin(a)*dx+Math.cos(a)*dz,width,height,depth,c,batch,a)
       }
@@ -335,33 +356,51 @@ function createDistrict(scene) {
   ])tower(...p)
   for(const s of signs){
     for(let i=-4;i<=4;i++){
-      if(i)tower(i*22,s*106,rand(16,21),rand(16,24),rand(41,114),pick([0,1,2,3]),false)
+      if(i)tower(i*22+(s<0?7*Math.sign(i):0),s*106,rand(16,21),rand(16,24),rand(41,114),pick([0,1,2,3]),false)
       if(i)tower(s*98,i*23-7,rand(16,25),rand(16,22),rand(25,104),pick([0,1,2]),false)
     }
     for(const q of signs){
       tower(s*48,q*62,19,29,rand(60,115),2,false)
       tower(s*78,q*29-7,15,24,rand(49,86),1,false)
-      tower(s*23,q*133,23,25,rand(36,66),0,false)
+      tower(s*(q<0?30:23),q*133,23,25,rand(36,66),0,false)
     }
-    tower(s*9.5,-153,13,19,rand(22,32),1,false)
+    tower(s*11,northEnd,17,19,rand(22,32),1,false)
     tower(s*129,3,20,14,36,2,false)
     tower(s*147,-16,21,16,28,1,false)
   }
+  // Secondary blocks share the two window atlases and retain their side
+  // faces for the return trip. The original junction keeps its own seed.
+  const originalSeed=seed
+  seed=240101
+  for(const s of signs){
+    for(let edge=-147,i=0;edge>-350;i++){
+      const w=rand(17,23),d=rand(18,27),z=edge-d*.5
+      const wall=rand(17.9,20.1),k=(i*3+(s>0?1:0))%4
+      const h=i%4===1?rand(86,119):rand(47,82)
+      tower(s*(wall+w*.5),z,w,d,h,k,false)
+      tower(s*58,z-2,22,d+.5,rand(60,134),(k+1)%4,false)
+      edge-=d+(i%3===1?5.4:1.4)
+    }
+    tower(s*56,-133,24,22,rand(77,103),1,false)
+  }
+  tower(0,northEnd-9,23,24,77,2,false)
+  seed=originalSeed
+  tower(0,98,18,19,40,1,false)
   flush(finish({map:map(skin,8),emissiveMap:map(glow,8),emissive:0xffffff,
     emissiveIntensity:2.35,roughness:.31,metalness:.28,envMapIntensity:.41},.155))
   // A second landmark identifies the return route when the camera turns.
   const navy=0x18222e
-  tower(0,98,18,19,40,1,false)
   box(0,41,98,15,2,16,steel)
   box(0,44,98,11,4,12,navy)
   box(0,47,98,6,2,8,steel)
   box(0,53,98,.45,11,.45,steel)
   box(0,58.56,98,.25,.25,.25,0xff4a2c,lamps)
   const posters=sheet(2048,1024)
-  function ad(id,x,y,z,w,h,a=0){
+  function ad(id,x,y,z,w,h,a=0,twoSided=false){
     const u=(id%4)*.25,v=.5-(id>>2)*.5
     box(x-Math.sin(a)*.105,y+h/2,z-Math.cos(a)*.105,w+.11,h+.11,.19,0x101a22,metal,a)
     quad(x,y,z,w,h,a,u+.002,v+.003,u+.248,v+.497)
+    if(twoSided)quad(x-Math.sin(a)*.21,y,z-Math.cos(a)*.21,w,h,a+PI,u+.002,v+.003,u+.248,v+.497)
   }
   for(const [i,title] of ['','PARK AV','N Y O O V A','WEST  42 ST','SUBWAY','R  A  I  N','B O O K S','HARBOR'].entries()){
     const g=posters
@@ -407,7 +446,7 @@ function createDistrict(scene) {
   ad(4,-19.34,4.62,-26,5.66,.78,PI/2)
   const blade=(id,s,wall,y,z,w,h,reverse=false)=>{
     const x=s*(wall-.38-w/2)
-    ad(id,x,y,z,w,h,reverse?PI:0)
+    ad(id,x,y,z,w,h,reverse?PI:0,true)
     for(const v of [.14,.84])box(s*(wall-.23),y+h*v,z+(reverse?.14:-.14),.87,.17,.14,steel,metal)
   }
   blade(7,-1,18.5,7.6,-45.4,3.1,5.5)
@@ -461,7 +500,7 @@ function createDistrict(scene) {
   function obstacle(x,z,w,d,h){
     if(Math.abs(x)<19&&z>=-33&&z<=21)blocks.push({x,z,w,d,h})
   }
-  function lamp(x,z,signal){
+  function lamp(x,z,signal,reach=1){
     const dir=-Math.sign(x)
     box(x,.36,z,.32,.72,.32,iron,stone)
     box(x,.11,z,.44,.16,.44,steel,metal)
@@ -471,7 +510,7 @@ function createDistrict(scene) {
     // Segmented swan neck, with each link meeting the previous one.
     let px=x,py=6.13
     for(let j=1;j<=9;j++){
-      const t=j/9,xx=x+dir*(.8*t+2.62*t*t),yy=6.13+3.22*t-1.68*t*t
+      const t=j/9,xx=x+dir*reach*(.8*t+2.62*t*t),yy=6.13+3.22*t-1.68*t*t
       metal.push([(px+xx)/2,(py+yy)/2,z,Math.hypot(xx-px,yy-py)+.038,.103,.105,iron,0,Math.atan2(yy-py,xx-px)])
       px=xx;py=yy
     }
@@ -518,7 +557,7 @@ function createDistrict(scene) {
   // Low, stepped saloons use the existing instancing pools. Keep both
   // lights physically attached even when seen from the opposite direction.
   function sedan(x,z,dir,index,parked){
-    const y=parked?.016:z< -107||z>91?-.02:0
+    const y=parked?.016:z<northEnd||z>91?-.02:0
     const paint=[0x28455f,0xdca42a,0xd3d7cf,0x862f2c][index%4],window=0x122432
     const part=(u,v,t,w,h,d,c,b=metal)=>box(x+u,y+v,z+t*dir,w,h,d,c,b)
     part(0,.005,0,1.69,.008,3.93,0x10171d,trim)
@@ -574,9 +613,9 @@ function createDistrict(scene) {
       box(s*x,7.09,z+(z>0?-1.27:1.27),.41,.09,.95,0xffe8ca,lamps)
       lightHeads.push([s*x,7.09,z+(z>0?-1.27:1.27)])
     }
-    // Only put cars in traffic lanes beyond the flight limits [-86,78].
+    // Only put cars in traffic lanes beyond the flight limits [-265,78].
     for(const [i,z] of bays[s<0?0:1].entries())sedan(s*15.02,z,-s,i+(s>0?1:0),true)
-    for(const [i,z] of [-95,-104,-115,83.6].entries())
+    for(const [i,z] of [-278,-294,-311,83.6].entries())
       sedan(s*[10.1,6.1,2.05,10.1][i],z+(s>0?1.34:0),-s,i+(s>0?3:1),false)
     for(const z of [-81,-73,-49,37,64,76]){
       const x=s*15.7
@@ -587,6 +626,39 @@ function createDistrict(scene) {
         box(x+r*Math.cos(a),y,z+r*Math.sin(a),rand(.32,.81),rand(.34,.92),rand(.41,.79),pick([0x20302a,0x273c2d,0x354833,0x34463c]))
       }
     }
+  }
+  // Side-on parallax for the fast stretch. Only the street face needs
+  // extruded ribs, light strips and canopies. Nothing spans the flight lane.
+  for(const {x,z,w,d,h} of facades){
+    if(z> -90)continue
+    const s=Math.sign(x),wall=Math.abs(x)-w/2,face=s*(wall-.16)
+    const k=(Math.round(-z/23)+(s>0?1:0))%4
+    const light=[0xffcc88,0x8fc6fa,0xe47862,0xeed9ac][k]
+    const frame=[0x34414c,0x252e38,0x443936,0x425362][k]
+    const cols=Math.round(d/1.96),pitch=h/Math.round(h/3.48)
+    for(let j=0;j<=cols;j+=2){
+      const edge=z+(j/cols-.5)*(d-.24)
+      box(face,h/2,edge,.32,h,j%4?.12:.31,frame,metal)
+      if(!(j%4))box(s*(wall-.33),1.9,edge,.067,3.54,.086,light,lit)
+    }
+    for(let floor=1;floor*pitch<h-.5;floor+=floor<8?1:4){
+      const level=pitch*floor
+      box(face,level,z,.34,floor%4?.2:.52,d,frame,metal)
+      if(floor===4||floor===8&&k===1)
+        box(s*(wall-.35),level-.15,z,.07,.086,d-.1,light,lit)
+    }
+    const lobby=z+s*d*.15
+    box(s*(wall-.83),3.83,lobby,2.17,.37,d*.57,iron,metal)
+    box(s*(wall-1.91),3.78,lobby,.066,.085,d*.55,light,lit)
+    ad([2,6,4,2][k],s*(wall-.51),4.29,lobby,6.4,1.11,-s*PI/2)
+    if(k!==3){
+      const at=z-s*d*.26,base=7.2+2*k,width=Math.min(2.7,wall-15)
+      blade(k===1?5:7,s,wall,base,at,width,5.7)
+    }
+  }
+  for(const s of signs){
+    for(let z=-101;z> -336;z-=17)lamp(s*16.5,z,false,.56)
+    for(const z of [-116,-150,-190,-232,-275])hydrant(s*15.1,z+s)
   }
   flush(new T.MeshBasicMaterial({map:map(posters,8),color:new T.Color(2.22,2.22,2.22)}))
   batch(stone,false,true);batch(trim);batch(lit,true);batch(lamps,true);batch(interior,true)
@@ -664,5 +736,5 @@ function createDistrict(scene) {
     express.visible=Math.abs(express.position.x)<42
   }
   update(0,0)
-  return {blocks,update,streetExtensions}
+  return {blocks,facades,update,streetExtensions}
 }

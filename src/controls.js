@@ -9,6 +9,7 @@ let castId=null,stickId=null
 function clearInput(){
  if(document.pointerLockElement===canvas)document.exitPointerLock()
  lens.drag=null;lens.steer=0;lens.lookSpeed=0;lens.manual=lens.recenter=0
+ silk.pending=false
  keys.clear();movement.set(0,0,0);joystick.set(0,0,0);castId=stickId=null
  $('#stick i').style.transform=''
  player.jumpBuffer=player.coil=0
@@ -27,7 +28,7 @@ function fullscreen(){
  action?.catch(()=>message('当前窗口不支持全屏',1.4))
 }
 addEventListener('fullscreenchange',()=>$('#full').firstChild.textContent=document.fullscreenElement?'退出全屏 ':'全屏 ')
-$('#fly').onclick=()=>{flyToggle();$('#fly').blur()}
+$('#fly').onclick=()=>{swingToggle();$('#fly').blur()}
 $('#view').onclick=toggleView;$('#sound').onclick=soundToggle;$('#full').onclick=fullscreen;$('#pause').onclick=pause;$('#resume').onclick=pause;$('#retry').onclick=restart
 addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return
@@ -43,9 +44,10 @@ addEventListener('keydown',e=>{
  if(mode==='pause'||mode==='end')return
  if(/^(Key[WASDX]|Arrow)/.test(k)){if(!k.startsWith('Arrow')&&k!=='KeyX')begin();keys.add(k);keyMotion()}
  if(/^(Digit|Numpad)[1-4]$/.test(k)){selectSpell(Number(k.slice(-1))-1);return}
- if(k==='KeyG')flyToggle()
+ if(k==='KeyG')swingToggle()
+ if(k==='KeyU'){if(air.swing)openGlider(false);else flyToggle()}
  if(k==='KeyB'){rig.finish.enabled=!rig.finish.enabled;message(rig.finish.enabled?'角色 · 像素绘':'角色 · 原材质')}
- if(k==='Space'){if(air.active)keys.add(k);else requestJump()}
+ if(k==='Space')swingInput(true)
  if(k==='ShiftLeft'||k==='ShiftRight')dash()
  if(k==='Tab')changeTarget(1)
  if(k==='KeyQ')toggleTarget()
@@ -53,7 +55,7 @@ addEventListener('keydown',e=>{
  if(k==='KeyZ')toggleMouse()
  if(k==='KeyJ'||k==='KeyE')holdCast(k)
 })
-addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyJ'||e.code==='KeyE')endCast(e.code)})
+addEventListener('keyup',e=>{if(e.code==='Space')swingInput(false);else keys.delete(e.code);if(e.code==='KeyJ'||e.code==='KeyE')endCast(e.code)})
 function holdCast(id){
  if(castId!==null||portrait.active||mode==='pause'||mode==='end')return
  castId=id;startSpell()
@@ -105,10 +107,10 @@ for(const [id,key] of [['#jump','Space'],['#plunge','KeyX']]){
  const b=$(id)
  b.onpointerdown=e=>{
   e.preventDefault();b.setPointerCapture(e.pointerId)
-  if(air.active)keys.add(key)
-  else if(key==='Space')requestJump()
+  if(key==='Space')swingInput(true)
+  else if(air.active)keys.add(key)
  }
- b.onlostpointercapture=()=>keys.delete(key)
+ b.onlostpointercapture=()=>key==='Space'?swingInput(false):keys.delete(key)
 }
 function stick(e){
  if(e.pointerId!==stickId)return
@@ -136,12 +138,17 @@ function renderFrame(dt,realDt=dt){
  const spec=air.active?spellBook[spellIndex]:storm?.spec||spellBook[spellIndex]
  const h=player,cast=h.casting,level=h.charge>=1?2:h.charge>.37?1:0
  const dir=h.dest.clone().sub(up(h.p,1.2)).normalize()
- rig.root.position.copy(h.p);rig.root.rotation.set(-.27*air.dive+.095*air.sail,h.yaw,-air.bank,'YXZ')
+ rig.root.position.copy(h.p);rig.root.rotation.set(
+  air.swing?.27*air.tether+.12*air.tension-.066*air.launch-.28*air.dive:-.27*air.dive+.095*air.sail,
+  h.yaw,-air.bank,'YXZ')
+ const hook=air.swing?air.hookDir.clone().applyQuaternion(rig.root.quaternion.clone().invert()):null
  const right=side(h.yaw),ahead=front(h.yaw),vx=h.moveX,vz=h.moveZ
  const x=right.x*vx+right.z*vz,z=ahead.x*vx+ahead.z*vz
  const pace=air.active?0:clamp(h.mps/locomotionLimit(x,z,h.walk)),inv=pace/(h.mps||1)
  const strafe=x*inv,forward=z*inv
  rig.update(dt,{time,charge:cast?h.charge:0,casting:cast,forward,strafe,speed:air.active?clamp(h.mps/24):pace,
+  swing:air.swing?air.amount:0,tether:air.tether,tension:air.tension,launch:air.launch,
+  hookX:hook?.x,hookY:hook?.y,hookZ:hook?.z,
   flight:air.amount,bank:air.bank,dive:air.dive,sail:air.sail,burst:air.burst,
   mps:h.mps,walk:h.walk,lookAhead:h.lookAhead,
   mx:h.dash>0?right.dot(h.dashDir):strafe,mz:h.dash>0?ahead.dot(h.dashDir):forward,
@@ -153,13 +160,16 @@ function renderFrame(dt,realDt=dt){
  flashLight.intensity*=exp(-dt*8)
  const power=storm?storm.scale*ease(storm.elapsed/.83)*ease(storm.time/.65):0
  // Keep the warm sunlight on the hero. Shadow falls under the vortex only.
+ const shadowZ=h.p.z-clamp(h.p.z,-23,17)
+ sun.position.z=-72+shadowZ;sun.target.position.z=-7+shadowZ
  sun.intensity=2.12-power*.64;rim.intensity=.74+power*.26
  district.update(dt,time);drawFoes(dt,time);rubble(dt);animateWind(dt,time,h.tip)
  if(storm)storm.spec.art?.draw(storm,dt,time)
  for(const a of skyCasts)a.spec.art.draw(a,dt,time)
  fx.update(dt,time,{hero:h.p,tip:h.tip,hand:h.hand,charge:h.charge,casting:cast,release:h.release,element:spec.element,target:h.dest,dir,radius:1+3*h.charge,level})
  framing(realDt)
- skyArt.draw(dt,time,h,air)
+ if(!air.swing)skyArt.draw(dt,time,h,air)
+ threadArt.draw(dt,time,h,air)
  rainWake.draw(dt,time);drawHud(dt);weather.draw(time,power)
 }
 function tick(raw){
@@ -191,6 +201,7 @@ function frame(now){
 reset()
 renderFrame(1/60)
 if(location.hash==='#flight')flyToggle()
+if(location.hash==='#swing')swingToggle()
 if(location.hash==='#portrait')portrait.turntable()
 if(location.hash==='#cast')portrait.cast()
 if(location.hash==='#idle')portrait.idle()

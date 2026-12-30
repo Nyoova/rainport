@@ -1,10 +1,28 @@
 # 织法之书 · 雨港浮咏
 
-[进入雨港](https://nyoova.github.io/rainport/) · [直接试飞](https://nyoova.github.io/rainport/#flight) · [身法演示](https://nyoova.github.io/rainport/#motion) · [持伞施法](https://nyoova.github.io/rainport/#cast)
+[进入雨港](https://nyoova.github.io/rainport/) · [血线连荡](https://nyoova.github.io/rainport/#swing) · [御风试飞](https://nyoova.github.io/rainport/#flight) · [身法演示](https://nyoova.github.io/rainport/#motion) · [持伞施法](https://nyoova.github.io/rainport/#cast)
+
+## 血线摆荡
+
+从街口起跑，按住 **空格**。左手将血线钉进前方楼面。下落时拉紧的线把你带过弧底，开始往上荡时松手，再朝另一侧楼房按住空格。想看连续动作可以直接按 **G**。
+
+| 操作 | 效果 |
+| --- | --- |
+| 轻点空格 / 长按空格 | 地面跳跃 / 起跳挂线，持续按住自动接力 |
+| 松开空格 | 按当前的速度和方向飞出。弧底放手适合贴街快冲，扬起时放手飞得更高 |
+| A、D | 横向控制，下一次出线时优先选择左楼或右楼 |
+| W、S | 加速、减速 |
+| Shift 或轻点右键 | 消耗一格瞬步，急收血线。脱线时向前冲刺 |
+| X | 断线俯冲，保持空格并松开 X 可重新挂楼 |
+| 1–4、左键 / J | 选择和释放空战法术 |
+| G | 地面自动连荡，空中自动归航。手动按空格可接管自动连荡 |
+| U | 切换到撑伞御风 |
+
+触屏长按跳跃键牵线，松开抛出。点右上角的血线按钮也可自动连荡。空中通道沿雨港主街延伸，街道尽头辅助回转，高架附近根据高度分流。脱线后如果落到战斗区域外，会撑伞接住，按住空格可再起。
 
 ## 踏阵御风
 
-按 **G** 蹬出法阵。按住 W 加速，穿过路口的青色风柱。到高处按住 X 俯冲，低空松开 X，立刻按空格撑伞，能把下降速度换成一次拉升。连续压弯时用 Shift 蹬阵补速。没有时间限制。击败末波后可以继续飞，降落再结算。
+按 **U** 蹬出法阵。按住 W 加速，穿过路口的青色风柱。到高处按住 X 俯冲，低空松开 X，立刻按空格撑伞，能把下降速度换成一次拉升。连续压弯时用 Shift 蹬阵补速。没有时间限制。击败末波后可以继续飞，降落再结算。
 
 | 操作 | 飞行中 |
 | --- | --- |
@@ -55,7 +73,7 @@
 | 3 | 陨石雨来临 | 沿不同轨迹轰击街区，最后一颗巨岩压场 |
 | 4 | 冰之激流 | 从手边推进冰浪，冻结并击碎目标周围的冰晶 |
 
-WASD 按镜头方向移动，按住 X 慢走，空格跳跃，Shift 或轻点鼠标右键瞬步。左键或 J 吟唱，空中和瞬步期间都可以保持吟唱。C 切换演出与战斗镜头，Esc 暂停。
+WASD 按镜头方向移动，按住 X 慢走，轻点空格跳跃，Shift 或轻点鼠标右键瞬步。左键或 J 吟唱，空中和瞬步期间都可以保持吟唱。C 切换演出与战斗镜头，Esc 暂停。
 
 - **自由行动**　右键拖动环视，Z 开关鼠标跟随，R 把镜头转到角色背后。跑动时角色转向前进方向。浅色菱形提示当前能自动瞄准的敌人。
 - **绕敌移动**　Q 或中键锁定与解锁，Tab 或滚轮换目标。金色外环表示已经锁定，可以面朝敌人侧移和倒退。用右键拖动可接管镜头并解除锁定。
@@ -69,7 +87,7 @@ V 进入角色展示间。G 持伞，X 试演身法，空格试演施法，B 切
 
 ## 离线验证
 
-安装 Playwright 和 Microsoft Edge 后，运行 `node src/motion-check.cjs`、`node src/focus-check.cjs`、`node src/camera-check.cjs`、`node src/arsenal-check.cjs`、`node src/flight-check.cjs`。将 `--render` 传给最后一项可保存飞行截帧。可用 RAIN_QA 指定已有的截图输出目录。运行 `node src/arsenal-check.cjs --bench` 可对比固定种子下的绘制调用和三角面数量。软件渲染计时仅适合同机比较。
+安装 Playwright 和 Microsoft Edge 后，运行 `node src/motion-check.cjs`、`node src/focus-check.cjs`、`node src/camera-check.cjs`、`node src/arsenal-check.cjs`、`node src/swing-check.cjs` 和 `node src/flight-check.cjs`。将 `--render` 传给最后两项中的任意一项可保存飞行截帧。可用 RAIN_QA 指定已有的截图输出目录。运行 `node src/arsenal-check.cjs --bench` 可对比固定种子下的绘制调用和三角面数量。软件渲染计时仅适合同机比较。
 
 ## 说明
 
