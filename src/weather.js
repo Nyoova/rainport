@@ -87,6 +87,7 @@ const weather=(()=>{
    #include <opaque_fragment>`)
  }
  street.material=water
+ for(const road of district.streetExtensions||[])road.material=water
  for(const [b,r,m] of [[streets,.34,.46],[army,.38,.67],[ruins,.54,.32],[char,.61,.17],[ash,.47,.3]]){
   b.mesh.material=new T.MeshStandardMaterial({roughness:r,metalness:m,flatShading:true})
  }
@@ -134,9 +135,10 @@ const weather=(()=>{
  }`})
  const film=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{
   viewColor:{value:color.texture},depthMap:{value:color.depthTexture},bloom:{value:glow.texture},veil:{value:scatter.texture},
-  pixel:{value:new T.Vector2()},pop:{value:0}
+  pixel:{value:new T.Vector2()},cellSize:{value:1},rush:{value:0},pop:{value:0}
  },vertexShader:vs,fragmentShader:`
-  uniform sampler2D viewColor,depthMap,bloom,veil;uniform vec2 pixel;uniform float pop;
+  ${celCode}
+  uniform sampler2D depthMap,bloom,veil;uniform float rush,pop;
   varying vec2 uv0;
   float depthAt(vec2 p){return 28./(400.-texture2D(depthMap,p).x*399.93);}
   float ao(float d){
@@ -163,7 +165,15 @@ const weather=(()=>{
    vec3 b=texture2D(bloom,uv0).rgb,l=texture2D(veil,uv0).rgb;
    vec3 fringe=(texture2D(viewColor,uv0+pixel).rgb+texture2D(viewColor,uv0-pixel).rgb+texture2D(viewColor,uv0+vec2(pixel.x,-pixel.y)).rgb+texture2D(viewColor,uv0+vec2(-pixel.x,pixel.y)).rgb)*.25;
    col+=clamp(col-fringe,-.11,.11)*mix(.13,-.46,smoothstep(23.,65.,distance));
-   col=col*ao(distance)+.23*b+.28*l;
+   vec4 heroine=paintCel(uv0);
+   // Short directional exposure at the periphery of a fast pass.
+   vec2 ray=uv0-vec2(.50,.54);
+   float streak=smoothstep(.25,.63,length(ray))*rush;
+   if(streak>.01){
+    vec2 flow=ray*.029*streak;
+    col=mix(col,(texture2D(viewColor,uv0-flow).rgb+texture2D(viewColor,uv0-flow*.5).rgb)*.5,.58*streak);
+   }
+   col=mix(col*ao(distance),heroine.rgb,heroine.a)+(.23*b+.28*l)*(1.-.74*heroine.a);
    float g=dot(col,vec3(.21,.72,.07));col=mix(vec3(g),col,1.05);
    col=max(col,vec3(0.));
    col=roll(max(vec3(0.),col*vec3(1.06,1.06,1.028)-.006)+pop*.045);
@@ -234,6 +244,8 @@ const weather=(()=>{
   }finally{renderer.shadowMap.autoUpdate=true}
   blur(color,high,1,0,1);blur(high,glow,0,1);blur(glow,aura,1.7,0);blur(aura,scatter,0,1.7)
   plane.material=film;film.uniforms.pop.value=slam
+  film.uniforms.cellSize.value=max(1,Math.round(h/517))
+  film.uniforms.rush.value=air.active?clamp((player.v.length()-9)/19+.3*air.burst):0
   renderer.setRenderTarget(null);renderer.render(screen,ortho)
  }
  return {draw}

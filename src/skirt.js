@@ -311,6 +311,7 @@ function makeSkirt(api,hips){
   let yawLast,twist=0,omega=0,swirl=0,oldPush=0,kneeEase=0,lastLand=0
   const bounded=(x,r)=>max(-r,min(r,x))
   function clothStep({walk=0,dt=0,t=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,
+    flight=0,bank=0,dive=0,sail=0,burst=0,
     wind=0,gait=0,cycle=0,direction=0,fold=0,study=false,axis,grip,spin=0,
     mx=lean,mz=direction,turn:pivotTurn=0,pivot=0,start=0,brake=0,coil=0,land=0,jump=0,vy=0}){
     const yaw=(hips.parent?.parent?.rotation.y||0)+hips.rotation.y
@@ -328,7 +329,7 @@ function makeSkirt(api,hips){
     // Project the moving canopy's pressure centre onto the waist plane.
     const px=(grip?.x||0)+53*(axis?.x||0),pz=(grip?.z||0)+53*(axis?.z||0)
     const range=max(18,hypot(px,pz)),wx=px/range,wz=pz/range
-    const gust=bounded(spin,18),burst=max(0,push-oldPush)
+    const gust=bounded(spin,18),castImpulse=max(0,push-oldPush)
     const impact=max(0,land-lastLand)
     oldPush=push;lastLand=land
     swirl=(swirl+seconds*(2.7+charge*3.1+.4*gust))%(2*PI)
@@ -336,16 +337,18 @@ function makeSkirt(api,hips){
     // Rising air cups the skirt on descent. On contact the waist stops
     // first; the ring carries the remaining momentum through the pleats.
     const flare=.45+hover*3.3+drive*1.7+dash*3.1+charge*3.8+push*7.5+
-      jump*(4.3-3.2*bounded(vy/8,1))+2.3*coil+3.6*land+2*abs(pivotTurn)
+      jump*(4.3-3.2*bounded(vy/8,1))+2.3*coil+3.6*land+2*abs(pivotTurn)+
+      flight*(1.2+3.3*dive+1.3*burst-.64*sail)
     for(const p of hoop){
       const local=p.s*wx+p.c*wz
       const wake=mz*p.c-mx*p.s
       const gusts=cos(3*p.a-swirl)*(.18+.52*drive+1.65*casting+.58*push)
       p.target=flare+(4.9*drive+3.8*dash+1.7*start-4.5*brake)*wake+.75*wind*p.s+
+        flight*((3.1*dive+3.6*burst)*p.c-3.7*bank*p.s+(.57+1.45*dive)*sin(3*p.a-8*t))+
         2.1*pivotTurn*sin(p.a-pivot)+jump*(1.4*p.s+2*p.c)+
         gait*(1.24*sin(cycle)*p.s-1.6*cos(2*cycle)*p.b[3])+
         casting*(2.6*local+1.5*sin(2*p.a-swirl*.76))+gusts+push*(6.8*p.c+3.5*p.s)
-      p.velocity+=burst*(47+19*local)+impact*(53-13*wake)
+      p.velocity+=castImpulse*(47+19*local)+impact*(53-13*wake)
     }
     // Semi-implicit substeps. Update every velocity before advancing
     // positions so pressure propagates evenly either way round the hoop.
@@ -445,15 +448,21 @@ function makeSkirt(api,hips){
     const {still=0,tilt=0,poise=0,push=0,mx=lean,mz=direction,turn=0,pivot=0,slide=dash,
       jump=0,vy=0,asc=1,land=0,coil=0,start=0,brake=0}=state
     const shift=abs(turn),across=abs(mx),fall=ease((5-vy)/11)
+    const {flight=0,dive=0,bank=0,sail=0,burst=0}=state
+    const mounted=ease(flight/.86)
     // Silk sways a fraction of a beat later than the planted pelvis.
     bell.rotation.set(-.024*still-.08*push+.062*hover-.092*drive*mz-.082*jump*(1-.57*fall)-.04*land,
       -.085*poise*tilt-.07*turn-.04*slide*mx,
       -.046*still+.072*poise*tilt+.18*push+.04*mx*(slide+brake)-.04*turn)
+    if(flight){
+      bell.rotation.x=mix(bell.rotation.x,-.084-.028*dive-.056*burst+.056*sail,flight)
+      bell.rotation.z=mix(bell.rotation.z,-.127*bank+.049*push,flight)
+    }
     inverse.copy(hips.quaternion).invert()
     // Reach down during descent, before the collision root touches down.
     // Keep the first stride compact until the pelvis takes the load.
     const liftOff=jump*ease(asc/mix(.38,1.12,fall))
-    const air=clamp(liftOff+hover)
+    const air=clamp(liftOff+hover)*(1-mounted)
     const moving=gait*(1-shift)*(1-.85*land)*(1-.7*coil)
     const {walk=0,mps=gait*7.8,dt=0,t:now=0,study=false}=state
     const reset=study||dt>.13||previousCycle===null||now<previousTime
@@ -519,10 +528,19 @@ function makeSkirt(api,hips){
       const turning=shift>.07&&gait<.24
       const release=mix((abs(angleInStride)-contactArc-.285-.054*walk)/.21,(lift-.73)/1.6,transition)
       const weight=1-ease(release)
-      const free=state.grounded===false||study||air>.025||slide>.03||reset
+      const free=state.grounded===false||study||air>.025||slide>.03||reset||flight>0
       anchor(patch,x,z,yaw,(turning||gait>.045||land>.1)?weight:0,!free&&state.grounded!==undefined,dt,max(gait>.2?shift:0,state.change||0))
       lift=max(lift,patch.raise)
       yaw+=patch.da
+      // These anchors belong to the rotating magic circle, not the street.
+      // Weight transfers through the pelvis. The sole centres never skate
+      // when the umbrella opens, the rider leans, or the cast recoils.
+      if(mounted){
+        x=mix(x,side*13,mounted)
+        z=mix(z,trailing?25:-23,mounted)
+        yaw=mix(yaw,trailing?.49:.034,mounted)
+        lift*=1-mounted;pitch*=1-mounted
+      }
       // Roll from the tapered heel onto the forefoot without dragging the
       // contacting corner. The heel ends at voxel 6, not the shoe counter.
       const pivotZ=pitch<0?-12.22:3.38

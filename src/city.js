@@ -404,9 +404,9 @@ function drawFoes(dt,time){
   }
   if(warning&&!dead){
    const lit=1-e.warn/e.windup
-   e.mark.visible=true;e.mark.position.set(e.aim.x,.068,e.aim.z)
+   e.mark.visible=true;e.mark.position.set(e.aim.x,max(.068,e.aim.y),e.aim.z)
    e.mark.scale.setScalar(2*e.area);e.mark.material.opacity=.68+.28*lit
-   e.inner.visible=true;e.inner.position.set(e.aim.x,.082,e.aim.z);e.inner.scale.setScalar(2*e.area*lit)
+   e.inner.visible=true;e.inner.position.set(e.aim.x,max(.082,e.aim.y+.014),e.aim.z);e.inner.scale.setScalar(2*e.area*lit)
   }else e.mark.visible=e.inner.visible=false
  }
  army.end();optics.end()

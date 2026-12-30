@@ -1,5 +1,36 @@
 # 织法之书 · 雨港浮咏
 
+[进入雨港](https://nyoova.github.io/rainport/) · [直接试飞](https://nyoova.github.io/rainport/#flight) · [身法演示](https://nyoova.github.io/rainport/#motion) · [持伞施法](https://nyoova.github.io/rainport/#cast)
+
+## 踏阵御风
+
+按 **G** 蹬出法阵。按住 W 加速，穿过路口的青色风柱。到高处按住 X 俯冲，低空松开 X，立刻按空格撑伞，能把下降速度换成一次拉升。连续压弯时用 Shift 蹬阵补速。没有时间限制。击败末波后可以继续飞，降落再结算。
+
+| 操作 | 飞行中 |
+| --- | --- |
+| W / S | 加速 / 减速悬停 |
+| A / D | 左右压弯，先转法阵再改变航迹 |
+| X / 空格 | 收伞俯冲 / 打开伞面捕风 |
+| Shift 或右键轻点 | 蹬阵冲刺，与地面瞬步共用两格充能 |
+| G | 自动返回战斗街口降落，再按一次可取消 |
+| Q / R | 锁住目标 / 解除锁定并看向航迹 |
+| B | 在像素绘和原材质之间切换 |
+
+空战四式各自冷却。数字键选中之后按左键或 J 直接施放，飞行时无需站定吟唱。降落后回到起飞前选中的地面法术。
+
+| 数字键 | 法术 | 用途 |
+| --- | --- | --- |
+| 1 | 逐风月刃 | 按住连射，弧线追击巡逻机 |
+| 2 | 雷霆裂网 | 向前方散射三股雷，再跳向附近敌人 |
+| 3 | 烬羽俯冲 | 沿出手时的航线投下九次轰炸，转弯后轰炸带仍会铺完 |
+| 4 | 天穹风印 | 在目标处卷起风暴，把自己送上高空 |
+
+试飞区域沿雨港主干道展开，航道南北长约 164 米。靠近街尾会自动压弯折返，接近高架时根据进场的高度和垂直速度选择钻桥或越过车顶。俯冲后尽快撑伞才能抓住拉升时机。高速下穿越风柱会有冲量，横风会让航迹轻微偏移。
+
+## 像素绘
+
+角色材质在三维光照中分别处理皮肤、头发、眼睛、丝绒和伞面。借用不透明物体的 Alpha 通道标记角色覆盖范围，在合成时只对角色取样像素格和描边。两种材质使用同一套体素网格与骨架。V 进入角色展示间，G 取伞，Z 查看脸部，B 对照两种材质。
+
 ## 持伞动作怎么调
 
 从 [Epic 的 Game Animation Sample](https://dev.epicgames.com/documentation/unreal-engine/game-animation-sample-project-in-unreal-engine) 借鉴轨迹、角色朝向和脚步衔接的处理思路。这里用程序驱动体素骨架，没有引入 UE 或动作捕捉数据库。
@@ -13,7 +44,7 @@
 
 主视角和角色展示间保留原始网格。只有水面倒影与投影使用简化外形，继续跟随原骨架动画。调镜头前的性能对照使用种子 233、960 × 540、四种法术共 12 个采样帧，平均每帧提交的三角面从 233 万降为 155 万。SwiftShader 同机软件渲染的帧耗时中位数从 1038 毫秒降到 960 毫秒，仅用于比较两版开销，不能据此推断显卡帧率。
 
-[进入雨港](https://nyoova.github.io/rainport/) · [身法演示](https://nyoova.github.io/rainport/#motion) · [持伞施法](https://nyoova.github.io/rainport/#cast)
+## 地面战斗
 
 一段第三人称体素动作实验。雨中的街区有三道封锁线，最后由天线术士守关。长按吟唱、松开施法，短按可以快速打断敌人。法术持续期间再次按下，可以提前发动终结。
 
@@ -38,7 +69,7 @@ V 进入角色展示间。G 持伞，X 试演身法，空格试演施法，B 切
 
 ## 离线验证
 
-安装 Playwright 和 Microsoft Edge 后，运行 `node src/motion-check.cjs`、`node src/focus-check.cjs`、`node src/camera-check.cjs`、`node src/arsenal-check.cjs`。可用 RAIN_QA 指定已有的截图输出目录。运行 `node src/arsenal-check.cjs --bench` 可对比固定种子下的绘制调用和三角面数量。软件渲染计时仅适合同机比较。
+安装 Playwright 和 Microsoft Edge 后，运行 `node src/motion-check.cjs`、`node src/focus-check.cjs`、`node src/camera-check.cjs`、`node src/arsenal-check.cjs`、`node src/flight-check.cjs`。将 `--render` 传给最后一项可保存飞行截帧。可用 RAIN_QA 指定已有的截图输出目录。运行 `node src/arsenal-check.cjs --bench` 可对比固定种子下的绘制调用和三角面数量。软件渲染计时仅适合同机比较。
 
 ## 说明
 

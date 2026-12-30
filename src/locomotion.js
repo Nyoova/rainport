@@ -85,28 +85,70 @@ function weaverMotion(T){
   basis.copy(body.matrixWorld).invert().multiply(shaft.matrixWorld)
   socket.set(0,-11.7,0).applyMatrix4(basis)
   across.set(0,1,0).transformDirection(basis)
+  grip(left,k,-1)
+ }
+ function grip(arm,k,sign){
   // The thumb lies on the handle axis. Solve the wrist, then the elbow
   // circle with an outward and downward pole so the two cuffs separate.
-  dir.subVectors(left.upper.position,socket).normalize()
+  knuckle.z=sign>0?-2:-1.84
+  dir.subVectors(arm.upper.position,socket).normalize()
   side.crossVectors(across,dir).normalize()
   dir.crossVectors(side,across).normalize()
   palm.setFromRotationMatrix(basis.makeBasis(across,dir,side))
   target.copy(knuckle).applyQuaternion(palm).negate().add(socket)
-  line.subVectors(target,left.upper.position)
+  line.subVectors(target,arm.upper.position)
   const distance=min(42.39,max(.3,line.length()))
   line.normalize()
   const along=(21.3*21.3-21.1*21.1+distance*distance)/(2*distance)
-  pole.set(-.87,-1,.22)
+  pole.set(sign*.87,-1,.22)
   pole.addScaledVector(line,-pole.dot(line)).normalize()
   elbow.copy(line).multiplyScalar(along).addScaledVector(pole,Math.sqrt(max(0,21.3*21.3-along*along)))
   bicep.setFromUnitVectors(down,u.copy(elbow).normalize())
   forearm.setFromUnitVectors(down,w.copy(line).multiplyScalar(distance).sub(elbow).normalize())
   wrist.copy(forearm).invert().multiply(palm)
   forearm.premultiply(palm.copy(bicep).invert())
-  left.upper.quaternion.slerp(bicep,k)
-  left.lower.quaternion.slerp(forearm,k)
-  left.wrist.quaternion.slerp(wrist,k)
-  left.fingers.rotation.x=mix(left.fingers.rotation.x,1.28,k)
+  arm.upper.quaternion.slerp(bicep,k)
+  arm.lower.quaternion.slerp(forearm,k)
+  arm.wrist.quaternion.slerp(wrist,k)
+  arm.fingers.rotation.x=mix(arm.fingers.rotation.x,1.28,k)
  }
- return {sample,upper,support}
+ // The root already includes the board's pitch and bank. Load the rear
+ // foot into a dive, then let the arms reach up as the ribs catch air.
+ function ride(m,hips,body,head,breath,push,look){
+  const {flight:k,bank,dive,sail,glide,shot}=m
+  hips.position.lerp(target.set(1.1+3.6*bank,102.3-11*dive-12.6*glide-4*shot+1.3*sail+.53*breath,
+   1.1+5.4*dive-3.3*glide-1.7*sail+1.5*push),k)
+  blendArm(hips,-.021-.115*dive-.064*glide+.037*sail,.38-.21*dive-.17*shot-.1*bank,.045-.056*bank,k)
+  blendArm(body,-.026-.486*dive-.227*glide+.211*sail+.043*shot+.055*push+.012*breath,
+   -.411+.219*dive-.031*shot+.18*bank,.025+.104*bank-.071*push-.068*sail,k)
+  // Look out along the flight line, independent of the grip. The upper
+  // neck absorbs most of the crouch, but only part of the banking angle.
+  blendArm(head,.017+.627*dive+.213*glide-.161*sail-.018*shot,
+   .031+.21*shot-.099*bank+.27*look,.25*bank-.036+.013*breath,k)
+ }
+ const aim=v()
+ function steer(m,hips,body,left,right,axis,breath,push){
+  const {flight:k,bank,dive,sail,glide,shot}=m
+  // Sweep out round the shoulder before laying the folded canopy aft.
+  // This keeps the crook outside the ribs in either transition direction.
+  const arc=sin(PI*dive)
+  aim.set(.264+.061*dive+.167*sail+.22*shot-.095*bank+.44*arc,
+   1-.791*dive-.157*glide,.227+.836*dive-.948*glide+.178*shot).normalize()
+  axis.lerp(aim,k).normalize()
+  // The parasol axis lives in the mount frame. Transform it back into
+  // shoulder space before turning the palm and solving the leading elbow.
+  across.copy(axis).applyQuaternion(rotation.copy(hips.quaternion).multiply(body.quaternion).invert())
+  socket.set(7.8+17*dive+24*sail+23*shot-1.3*glide+1.6*bank+18.5*arc,
+   24.7-22*dive+31*sail+12.7*glide-2.7*shot+1.2*breath+1.5*push,
+   -22.6+57.1*dive+14*sail+14*shot-13.5*glide+1.4*push)
+  grip(right,k,1)
+  // The left hand steers against the wind. It releases first to balance
+  // a dive or a climb, and reaches out through the shot on cast.
+  const guide=sat(1.9*(sail+dive+shot)),extend=shot*(.42+.58*push)
+  blendArm(left.upper,1.065+1.1*dive+.37*extend,-.18+.64*dive+.5*shot,-.75+1.33*dive+.39*shot,k*guide)
+  blendArm(left.lower,.39+.78*shot*(1-push)-.21*extend,-.13,.08,k*guide)
+  blendArm(left.wrist,.19-.26*push,-.24+.44*shot,.24+.26*dive,k*guide)
+  left.fingers.rotation.x=mix(left.fingers.rotation.x,.043-.2*push,k*guide)
+ }
+ return {sample,upper,support,ride,steer}
 }

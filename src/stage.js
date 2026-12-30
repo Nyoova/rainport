@@ -14,12 +14,27 @@ let W=0,H=0,quality=1,aspect=1
 function resize(){
  W=innerWidth;H=innerHeight;aspect=W/H
  camera.aspect=aspect;camera.updateProjectionMatrix()
- renderer.setPixelRatio(min(max(devicePixelRatio,1),2))
+ renderer.setPixelRatio(min(max(devicePixelRatio,1),2)*quality)
  renderer.setSize(W,H,false)
  document.body.style.setProperty('--k',min(W/1380,H/795,1.45))
 }
 resize()
 addEventListener('resize',resize)
+// Spend fewer pixels on the reflected city on high-DPI panels if the
+// frame budget is consistently missed. Do not react to one shader upload.
+let sampleTime=0,sampleFrames=0,spare=0
+function frameBudget(dt){
+ if(portrait.active||mode!=='play'||document.hidden){sampleTime=sampleFrames=spare=0;return}
+ sampleTime+=dt;sampleFrames++
+ if(sampleTime<1.45)return
+ const mean=sampleTime/sampleFrames
+ sampleTime=sampleFrames=0
+ const dpr=min(max(devicePixelRatio,1),2)
+ const minScale=min(1,max(.68/dpr,640/(H*dpr)))
+ spare=mean<.0195?spare+1:0
+ const next=mean>.031?max(minScale,quality*.84):spare>=4?min(1,quality/.84):quality
+ if(abs(next-quality)>.004){quality=next;spare=0;resize()}
+}
 scene.fog=new T.FogExp2(0x9cb3c8,.0117)
 const sun=new T.DirectionalLight(0xffead0,2.12)
 sun.position.set(-25,44,-72)

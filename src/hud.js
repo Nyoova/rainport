@@ -37,8 +37,47 @@ const spellKeys=spellBook.map((spec,i)=>{
  $('#skill').appendChild(btn)
  return btn
 })
+const groundIcons=spellKeys.map(b=>b.innerHTML)
+const airGauge=$('#airspeed')
+function switchBook(on){
+ if(on){air.groundSlot=spellIndex;spellIndex=air.airSlot;spellBook=skyBook}
+ else{air.airSlot=spellIndex;spellIndex=air.groundSlot;spellBook=groundBook}
+ game.classList.toggle('flying',on)
+ airGauge.hidden=!on
+ nice($('#fly').firstChild,on?'降落 ':'御风 ')
+ nice($('#jump'),on?'撑伞':'跳跃');nice($('#evade'),on?'蹬阵':'瞬步')
+ nice(UI.bars.lastChild,on?' 蹬阵':' 瞬步')
+ UI.guide.innerHTML=on?'<span><kbd>W</kbd>加速</span><span><kbd>A D</kbd>转向</span><span><kbd>S</kbd>悬停</span><span><kbd>X</kbd>俯冲</span><span><kbd>空格</kbd>撑伞</span><span><kbd>左键</kbd>施法</span>':normalHint
+ spellKeys.forEach((b,i)=>{
+  const spec=spellBook[i],hue=spellTint(spec)
+  b.style.setProperty('--hue',hue);b.style.setProperty('--glaze',hue+'62')
+  b.disabled=false;b.classList.remove('executing')
+  b.title=(i+1)+'　'+spec.name+' · '+(spec.hint||spec.finisher)
+  b.setAttribute('aria-label',spec.name)
+  b.innerHTML=on?'<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="currentColor" stroke-dasharray="1 4" opacity=".65"/>'+spec.icon+'</svg><small></small><kbd>'+(i+1)+'</kbd>':groundIcons[i]
+ })
+ lastSpellState=''
+}
+function airBar(h){
+ const spec=skyBook[spellIndex]
+ const v=h.v.length()
+ const status=air.landing?'归航':air.age<.45?'踏阵':air.bend?'回旋':air.surge>0?'借风升空':air.flare>0?'拉升':air.updraft>.27?'上升气流':v<3?'悬停':h.p.y<2.15?'贴地掠行':air.dive>.4?'俯冲':air.sail>.42?'乘风':'滑翔'
+ nice(airGauge.querySelector('b'),String(Math.round(v*3.6)))
+ nice(airGauge.querySelector('em'),status)
+ nice(airGauge.querySelector('small'),'高度 '+h.p.y.toFixed(1)+' m　'+(air.landing?'G 取消降落':(air.updraft>.18?'按空格借风上升':air.dropped>1?'松开 X 再撑伞':'穿过青色风柱')))
+ airGauge.querySelector('i').style.setProperty('--speed',clamp(v/28)*100+'%')
+ nice($('#spell'),spec.name);nice(UI.actions,spec.hint);nice($('#chant'),spellIndex?'施法':'连射')
+ $('#chant').style.setProperty('--castHue',spellTint(spec))
+ spellKeys.forEach((b,i)=>{
+  const cd=air.cd[i]
+  b.setAttribute('aria-pressed',String(i===spellIndex))
+  b.classList.toggle('executing',cd>0)
+  nice(b.querySelector('small'),cd>0?cd.toFixed(1):'')
+ })
+}
 let lastSpellState=''
 function actionBar(h,full){
+ if(air.active)return airBar(h)
  const next=spellBook[spellIndex],live=storm?.spec||next
  const queued=live.id!==next.id,finishing=storm&&storm.time<=.61
  const state=spellIndex+'/'+live.id+'/'+(storm?2:h.casting?1:0)
@@ -121,12 +160,12 @@ function drawHud(dt){
   nice(UI.combo.lastElementChild,damage.toLocaleString()+' 伤害')
  }
  UI.damage.style.opacity=clamp(h.hurt*.73+whiteout*.29)
- const busy=h.casting||!!storm
+ const busy=!air.active&&(h.casting||!!storm)
  UI.read.style.opacity=busy?1:0
  actionBar(h,full)
  UI.charge.style.width=100*(storm?clamp(storm.time/storm.life):h.charge)+'%'
  UI.guide.style.opacity=busy?0:elapsed>17?.52:1
- const focus=locked&&!locked.dead&&(!storm||forced)?locked:null
+ const focus=locked&&!locked.dead&&(air.active||!storm||forced)?locked:null
  const heroScreen=projected(h.p,1.24)
  for(const e of foes){
   const at=projected(e.p,e.kind==='drone'?.86:2.33*e.size)
@@ -158,8 +197,8 @@ function pause(){
  WarAudio.scene(false);music.pause()
  $('#panel').hidden=false;$('#resume').hidden=false
  nice($('h2'),'暂停')
- $('article p').innerHTML='按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>Q 或中键锁定及解锁，Tab 或滚轮换敌，R 回正，Z 切换鼠标跟随。'
- nice($('#stats'),'右键拖动或方向键环视　 ·　 C 切换镜头　 ·　 M 声音　 ·　 F 全屏')
+ $('article p').innerHTML=air.active?'G 降落，W 加速，S 悬停，A / D 压弯，Shift 蹬阵冲刺。<br>按住 X 收伞俯冲，松开后马上按空格撑伞，用速度换高度。<br>穿过青色气流借风上升。飞过高架时，可从桥下掠过或从车顶越过。<br>1–4 换空战法术，左键或 J 施放。第 1 式可按住连射。<br>Q 锁定，拖动右键环视，R 回正。':'G 御风起飞。按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>Q 或中键锁定及解锁，Tab 或滚轮换敌，R 回正，Z 切换鼠标跟随。'
+ nice($('#stats'),'右键拖动或方向键环视　 ·　 C 切换镜头　 ·　 B 切换角色材质　 ·　 M 声音　 ·　 F 全屏')
 }
 function finish(won){
  if(mode==='end')return

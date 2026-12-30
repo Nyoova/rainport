@@ -27,6 +27,7 @@ function fullscreen(){
  action?.catch(()=>message('当前窗口不支持全屏',1.4))
 }
 addEventListener('fullscreenchange',()=>$('#full').firstChild.textContent=document.fullscreenElement?'退出全屏 ':'全屏 ')
+$('#fly').onclick=()=>{flyToggle();$('#fly').blur()}
 $('#view').onclick=toggleView;$('#sound').onclick=soundToggle;$('#full').onclick=fullscreen;$('#pause').onclick=pause;$('#resume').onclick=pause;$('#retry').onclick=restart
 addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return
@@ -42,7 +43,9 @@ addEventListener('keydown',e=>{
  if(mode==='pause'||mode==='end')return
  if(/^(Key[WASDX]|Arrow)/.test(k)){if(!k.startsWith('Arrow')&&k!=='KeyX')begin();keys.add(k);keyMotion()}
  if(/^(Digit|Numpad)[1-4]$/.test(k)){selectSpell(Number(k.slice(-1))-1);return}
- if(k==='Space')requestJump()
+ if(k==='KeyG')flyToggle()
+ if(k==='KeyB'){rig.finish.enabled=!rig.finish.enabled;message(rig.finish.enabled?'角色 · 像素绘':'角色 · 原材质')}
+ if(k==='Space'){if(air.active)keys.add(k);else requestJump()}
  if(k==='ShiftLeft'||k==='ShiftRight')dash()
  if(k==='Tab')changeTarget(1)
  if(k==='KeyQ')toggleTarget()
@@ -98,7 +101,15 @@ $('#chant').onpointerdown=e=>{
 }
 $('#swap').onclick=toggleTarget
 $('#evade').onpointerdown=()=>dash()
-$('#jump').onpointerdown=e=>{e.preventDefault();requestJump()}
+for(const [id,key] of [['#jump','Space'],['#plunge','KeyX']]){
+ const b=$(id)
+ b.onpointerdown=e=>{
+  e.preventDefault();b.setPointerCapture(e.pointerId)
+  if(air.active)keys.add(key)
+  else if(key==='Space')requestJump()
+ }
+ b.onlostpointercapture=()=>keys.delete(key)
+}
 function stick(e){
  if(e.pointerId!==stickId)return
  const b=$('#stick').getBoundingClientRect()
@@ -122,35 +133,38 @@ function leave(){if(portrait.active)portrait.toggle();if(mode==='play')pause();e
 addEventListener('blur',leave);addEventListener('pagehide',leave)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()})
 function renderFrame(dt,realDt=dt){
- const spec=storm?.spec||spellBook[spellIndex]
+ const spec=air.active?spellBook[spellIndex]:storm?.spec||spellBook[spellIndex]
  const h=player,cast=h.casting,level=h.charge>=1?2:h.charge>.37?1:0
  const dir=h.dest.clone().sub(up(h.p,1.2)).normalize()
- rig.root.position.copy(h.p);rig.root.rotation.y=h.yaw
+ rig.root.position.copy(h.p);rig.root.rotation.set(-.27*air.dive+.095*air.sail,h.yaw,-air.bank,'YXZ')
  const right=side(h.yaw),ahead=front(h.yaw),vx=h.moveX,vz=h.moveZ
  const x=right.x*vx+right.z*vz,z=ahead.x*vx+ahead.z*vz
- const pace=clamp(h.mps/locomotionLimit(x,z,h.walk)),inv=pace/(h.mps||1)
+ const pace=air.active?0:clamp(h.mps/locomotionLimit(x,z,h.walk)),inv=pace/(h.mps||1)
  const strafe=x*inv,forward=z*inv
- rig.update(dt,{time,charge:cast?h.charge:0,casting:cast,forward,strafe,speed:pace,
+ rig.update(dt,{time,charge:cast?h.charge:0,casting:cast,forward,strafe,speed:air.active?clamp(h.mps/24):pace,
+  flight:air.amount,bank:air.bank,dive:air.dive,sail:air.sail,burst:air.burst,
   mps:h.mps,walk:h.walk,lookAhead:h.lookAhead,
   mx:h.dash>0?right.dot(h.dashDir):strafe,mz:h.dash>0?ahead.dot(h.dashDir):forward,
   jump:h.jump,vy:h.vy,land:h.land,coil:h.coil,grounded:h.grounded,air:!h.jump&&h.floating>.13,
   release:h.release,dash:h.dash/.32,hurt:h.hurt,aim:cast?1:0,pitch:cast?.45*h.charge:0,element:spec.element,dead:h.hp<=0})
  rig.root.updateMatrixWorld(true);rig.tip.getWorldPosition(h.tip);rig.hand.getWorldPosition(h.hand)
- heroShade.position.set(h.p.x,.067,h.p.z);heroShade.scale.setScalar(1.6+h.p.y*.55);heroShade.material.opacity=.78-.2*h.p.y
+ heroShade.position.set(h.p.x,.067,h.p.z);heroShade.scale.setScalar(1.6+h.p.y*.55);heroShade.material.opacity=max(.03,.78-.2*h.p.y)
  handLight.position.copy(h.tip);handLight.color.setHex(cast?spec.color:0xffbe9c);handLight.intensity=cast?2.3+4.2*h.charge:.12
  flashLight.intensity*=exp(-dt*8)
  const power=storm?storm.scale*ease(storm.elapsed/.83)*ease(storm.time/.65):0
  // Keep the warm sunlight on the hero. Shadow falls under the vortex only.
  sun.intensity=2.12-power*.64;rim.intensity=.74+power*.26
  district.update(dt,time);drawFoes(dt,time);rubble(dt);animateWind(dt,time,h.tip)
- if(storm)spec.art?.draw(storm,dt,time)
+ if(storm)storm.spec.art?.draw(storm,dt,time)
+ for(const a of skyCasts)a.spec.art.draw(a,dt,time)
  fx.update(dt,time,{hero:h.p,tip:h.tip,hand:h.hand,charge:h.charge,casting:cast,release:h.release,element:spec.element,target:h.dest,dir,radius:1+3*h.charge,level})
  framing(realDt)
+ skyArt.draw(dt,time,h,air)
  rainWake.draw(dt,time);drawHud(dt);weather.draw(time,power)
 }
 function tick(raw){
  const frozen=mode==='pause'||mode==='end'||portrait.active
- wind.update(WarAudio.context,{charge:player.casting?player.charge:0,strength:storm?.id==='wind'?storm.scale*ease(storm.elapsed/.43)*ease(storm.time/.42):0,gust:max(player.dash/.32,player.v.length()*.052),muted,pause:frozen})
+ wind.update(WarAudio.context,{charge:player.casting?player.charge:0,strength:storm?.id==='wind'?storm.scale*ease(storm.elapsed/.43)*ease(storm.time/.42):0,gust:air.active?clamp(player.v.length()*.033+air.burst*.26+air.dive*.21):max(player.dash/.32,player.v.length()*.052),muted,pause:frozen})
  if(portrait.active){portrait.draw(raw);return}
  if(frozen)return
  halt=max(0,halt-raw);slow=max(0,slow-raw)
@@ -170,11 +184,13 @@ function tick(raw){
 let last=performance.now()
 function frame(now){
  const raw=clamp((now-last)/1000,.001,.083);last=now
+ frameBudget(raw)
  tick(raw)
  requestAnimationFrame(frame)
 }
 reset()
 renderFrame(1/60)
+if(location.hash==='#flight')flyToggle()
 if(location.hash==='#portrait')portrait.turntable()
 if(location.hash==='#cast')portrait.cast()
 if(location.hash==='#idle')portrait.idle()

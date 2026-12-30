@@ -78,13 +78,14 @@ function adjustHeading(dt,h){
  const zone=explicit?0:forced?.035:.12
  let diff=0
  if(lens.recenter>0)diff=turn(look,lens.centerYaw)
+ else if(air.active&&!forced&&!manual)diff=turn(look,air.course+air.rate*.068)
  else if(aim&&d>1.2&&(forced||abs(face)<.9)){
    const rate=forced?ease((d-1.2)/2.2):ease((d-1.55)/3.6)
    diff=rate*Math.sign(face)*max(0,abs(face)-zone)
  }
  lens.recenter=max(0,lens.recenter-dt)
- const maxSpeed=explicit?5.2:forced?3.35:1.4
- const goal=clamp((explicit?9:forced?6.4:3.35)*diff,-maxSpeed,maxSpeed)
+ const maxSpeed=explicit?5.2:air.active?4.5:forced?3.35:1.4
+ const goal=clamp((explicit?9:air.active?10.4:forced?6.4:3.35)*diff,-maxSpeed,maxSpeed)
  const steering=lens.steer*blend(52,dt)
  lens.steer-=steering
  lens.lookSpeed=manual||!diff?0:lerp(lens.lookSpeed,goal,blend(explicit?23:14,dt))
@@ -199,6 +200,7 @@ function guardCamera(pivot,pos,right,sway,dt){
 function framing(dt){
  const h=player,p=h.p,a=storm
  const {pressure,manual,lateral}=adjustHeading(dt,h)
+ if(air.active)return flightCamera(h,dt,manual)
  const walk=clamp(h.v.length()/5.4)
  if(!a)lens.dismissed=null
  if(a&&(movement.lengthSq()>.025||h.dash>0||manual||forced&&a.elapsed>.25))lens.dismissed=a

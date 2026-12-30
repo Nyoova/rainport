@@ -477,6 +477,7 @@ function makeLocks(api,head){
     if(r<2.75+radius)p.addScaledVector(d,2.75+radius-r)
   }
   return function pose({t=0,dt=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,wind=0,fold=raise,
+    flight=0,dive=0,bank=0,sail=0,burst=0,
     gait=0,cycle=0,direction=0,study=false,axis,grip,spin=0,canopy=1,poise=0,jump=0,fall=0,land=0,mx=lean,mz=direction,slide=0}={}){
     // Counterturn the bases so looking up doesn't sweep a tail through the gown.
     inv.copy(head.quaternion).invert()
@@ -518,6 +519,14 @@ function makeLocks(api,head){
         goal.x+=s*(f*(10*charge+12*push+5*breeze*sin(wave))-23*mx*drive-19*mx*slide-26*turn+3*wind+6.8*poise*sin(t*2.38-2.3*u))
         goal.y+=s*(lift+14*drive+11*dash+gait*4*sin(cycle*2-4*u))
         goal.z+=s*(6*breeze*cos(wave)+14*drive+26*mz*drive+24*mz*slide+9*jump+16*charge+40*push+poise*(11+7*cos(t*2.38-1.9*u))+25*f*turn)
+        if(flight){
+          // Let the ends stream behind the board while the first spans
+          // stay attached to the bows. As the canopy opens they fall aft.
+          const pressure=flight*s,flutter=sin(t*6.23-8.1*u+.58*f)
+          goal.x+=pressure*(-36*bank+f*(5+7*dive)+(2+5*burst)*flutter)
+          goal.y+=pressure*(5+36*dive+19*burst-18*sail+4*flutter)
+          goal.z+=pressure*(18+38*dive+32*burst-9*sail)
+        }
         a.v.z+=gust*105*s;a.v.y+=gust*84*s
       }
       tail.ready=true
@@ -564,7 +573,7 @@ function makeLocks(api,head){
       }
     }
     for(const {knot,f} of ties){
-      knot.rotation.set(.018*sin(t*3.13+f)+.089*drive+.174*dash+.065*push,.034*wind,
+      knot.rotation.set(.018*sin(t*3.13+f)+.089*drive+.174*dash+.065*push+flight*(.12*dive+.085*burst),.034*wind,
         -.021*f*cos(t*2.82)+.042*lean-.058*f*charge)
     }
     const blinkTime=t%6.27

@@ -21,6 +21,7 @@ function clearEnemy(e){
  dropMesh(e.shade);dropMesh(e.inner);dropMesh(e.mark);e.tag.remove()
 }
 function reset(){
+ resetAir()
  for(const e of foes)clearEnemy(e)
  foes.length=hits.length=0
  $('#numbers').replaceChildren();$('#panel').hidden=true
@@ -109,7 +110,7 @@ function target(dt=0){
  }
  if(stageClear){breakLock();locked=null}
  else locked=forced||preferredTarget(false)
- if(locked)return ground(locked.p)
+ if(locked)return air.active?aimHeight(locked):ground(locked.p)
  // When the composition contains no suitable enemy the ground point
  // follows the view. Never cast at a foe behind the player's back.
  return ground(player.p).addScaledVector(front(look),clamp(14-lens.pitchOffset*19,4.5,24))
@@ -117,6 +118,7 @@ function target(dt=0){
 function startSpell(){
  begin()
  if(mode!=='play'||player.casting)return
+ if(air.active){fireSky();return}
  if(storm){
   if(storm.elapsed>.55&&storm.time>.62){storm.time=.59;storm.timerMax=.59;WarAudio.proc('repel',0)}
   return
@@ -209,6 +211,7 @@ function turnPlayer(h,dt){
 }
 function dash(){
  begin()
+ if(air.active&&mode==='play'){kickAir();return}
  const h=player
  if(mode!=='play'||h.dash>.01||h.stacks<1)return
  keyMotion()
@@ -252,7 +255,7 @@ function strike(e){
   WarAudio.element('fire',0,true)
  }
  // Jumping clears low strikes. The boss lightning fills the column.
- if(flat(player.p,q)<=e.area&&player.safe<=0&&(boss||!player.jump||player.p.y<.88)){
+ if(flat(player.p,q)<=e.area&&player.safe<=0&&(boss||(air.active?abs(player.p.y-q.y)<1.8:!player.jump||player.p.y<.88))){
   const amount=boss?25:e.kind==='guard'?16:9
   player.hp=max(0,player.hp-amount);player.hurt=1;player.safe=.61;rattle(.4);WarAudio.hurt(0,amount)
   if(!player.hp)finish(false)
@@ -266,7 +269,7 @@ function enemyStep(e,dt){
  const boss=e.kind==='boss',guard=e.kind==='guard',drone=e.kind==='drone',gun=e.kind==='gun'
  const d=flat(e.p,player.p),a=heading(e.p,player.p)
  e.yaw+=turn(e.yaw,a)*blend(7,dt)
- if(drone)e.p.y=2.86+sin(time*1.9+e.phase)*.33
+ if(drone)e.p.y=lerp(e.p.y,2.86+sin(time*1.9+e.phase)*.33+(air.active?max(0,player.p.y-2.3):0),blend(3.5,dt))
  if(mode!=='play')return
  e.phase+=dt*6
  if(e.force.lengthSq()>.01){e.p.addScaledVector(e.force,dt);e.force.multiplyScalar(exp(-dt*5))}
@@ -278,17 +281,27 @@ function enemyStep(e,dt){
  }
  const reach=boss?14:guard?2.3:gun?19:drone?12:8
  const go=d>reach?1:d<reach*.6?-.44:0
- const speed=guard?4.3:drone?3.5:boss?2.1:2.45
+ const chase=drone&&(air.active||e.p.z<-32||e.p.z>20)
+ const speed=guard?4.3:chase?lerp(5.5,17,ease((d-11)/21)):drone?3.5:boss?2.1:2.45
  e.walk=abs(go);e.p.addScaledVector(front(a),dt*speed*go)
  if(!guard)e.p.addScaledVector(side(a),dt*sin(time*.95+e.max+e.phase*.05+e.p.z*.2)*1.2)
  for(const other of foes)if(other!==e&&!other.dead&&!other.carried){
   const dist=flat(e.p,other.p)
   if(dist<2.3)e.p.addScaledVector(front(heading(other.p,e.p)),dt*(2.3-dist)*2.5)
  }
- blockPush(e.p,.36*e.size)
+ if(chase){
+  // A patrol drone can follow a rider past the cordon. When the rider
+  // lands it flies back into combat instead of snapping to the boundary.
+  e.p.x=clamp(e.p.x,-13.5,13.5);e.p.z=clamp(e.p.z,-86,78)
+  if(abs(e.p.z-48)<6)e.p.y=e.p.y>7?max(e.p.y,11.7):min(5.2,e.p.y)
+ }else blockPush(e.p,.36*e.size)
  e.cd-=dt
  if(e.cd<=0&&d<(guard?3.6:boss?40:32)&&foes.filter(x=>x.warn>0).length<3){
   e.aim.copy(ground(player.p))
+  if(air.active&&!guard&&!boss){
+   e.aim.addScaledVector(player.v,drone?.47:.32)
+   e.aim.y=max(.06,player.p.y+player.vy*.23)
+  }
   e.area=boss?4.9:guard?3.6:drone?2.18:1.9
   e.warn=e.windup=boss?1.28:guard?.86:1.02
   e.cd=boss?1.3:range(2,4.45);WarAudio.warning(!guard,0)
@@ -307,6 +320,13 @@ function step(dt){
   h.charge=min(1,h.charge+dt/2.12)
   if(h.charge>=1&&prev<1){wind.cue('ready');WarAudio.proc('ward',0)}
  }
+ if(air.active)stepFlight(h,dt)
+ else groundTravel(h,dt)
+ stepSkyCasts(dt)
+ updateBattle(dt)
+}
+function groundTravel(h,dt){
+ lens.flightPitch=undefined
  const raw=movement.length(),localX=side(h.yaw).dot(movement),localZ=front(h.yaw).dot(movement)
  const slowStep=keys.has('KeyX')?1:raw<.001?0:1-ease((raw-.42)/.43)
  h.walk=lerp(h.walk,slowStep,blend(13,dt))
@@ -328,6 +348,8 @@ function step(dt){
  const aim=target(dt)
  h.dest.lerp(storm&&!forced?storm.p:aim,blend(14,dt))
  turnPlayer(h,dt)
+}
+function updateBattle(dt){
  if(storm){
   storm.elapsed+=dt;storm.time-=dt
   advanceSpell(storm,dt)
@@ -343,7 +365,10 @@ function step(dt){
   if(stage!==2)message('封锁线突破',1.25)
  }
  if(stageClear&&(countdown-=dt)<=0){
-  if(stage===2)finish(true)
+  if(stage===2){
+   if(!air.active)finish(true)
+   else if(countdown>-1) {message('封锁解除　·　可继续飞行，降落后结算',3);countdown=-2}
+  }
   else {stage++;spawn()}
  }
 }

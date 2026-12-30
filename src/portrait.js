@@ -46,7 +46,7 @@ const portrait=(()=>{
   $('#castPose').setAttribute('aria-pressed',orbit.perform)
   $('#castPose').textContent=orbit.perform?'停止试演':'试演施法'
   $('#stylePose').setAttribute('aria-pressed',rig.finish.enabled)
-  $('#stylePose').textContent=rig.finish.enabled?'赛璐璐':'原材质'
+  $('#stylePose').textContent=rig.finish.enabled?'像素绘':'原材质'
   $('#stylePose').disabled=orbit.plain
   $('#props').textContent=orbit.tool?'收起道具':'持伞'
   $('#detail').textContent=orbit.size<1.4?'全身':'面部'
@@ -159,7 +159,8 @@ const portrait=(()=>{
   cam.top=span;cam.bottom=-span;cam.left=-span*aspect;cam.right=span*aspect
   cam.position.set(-6*sin(yaw)*cos(pitch),height+6*sin(pitch),-6*cos(yaw)*cos(pitch))
   cam.lookAt(0,height,0);cam.updateProjectionMatrix()
-  renderer.setRenderTarget(null);renderer.render(studio,cam)
+  if(rig.finish.enabled&&!orbit.plain)studioCel(studio,cam,span*2)
+  else{renderer.setRenderTarget(null);renderer.render(studio,cam)}
  }
  return {get active(){return orbit.active},toggle,draw,motion(){toggle();turnTo(-.55);movementPose(true)},idle(){toggle();turnTo(-.28);equipment()},cast(){toggle();turnTo(-.36);playPose(true)},turntable(){toggle();detail();spin(true)}}
 })()
