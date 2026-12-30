@@ -60975,7 +60975,19 @@ function diskMap(style){
  if(style==='soft'){
   g.addColorStop(0,'#170d24bd');g.addColorStop(.44,'#1a132695');g.addColorStop(.8,'#1a122135');g.addColorStop(1,'#19132900')
  }else{
-  g.addColorStop(0,'#f50a1c38');g.addColorStop(.9,'#fa192865');g.addColorStop(.94,'#fa192892');g.addColorStop(.95,'#ff212100')
+  if(style==='tracer'){
+   // Air warnings often overlap the rider. Keep their centre transparent
+   // and reserve the shrinking rim for the incoming shot.
+   g.addColorStop(0,'#ff241600');g.addColorStop(.78,'#ff241600')
+   g.addColorStop(.945,'#ff301b70');g.addColorStop(.96,'#ff301b00')
+   for(let j=0;j<4;j++){
+    ctx.rotate(PI*.5);ctx.fillStyle='#ffe0ac'
+    ctx.beginPath();ctx.moveTo(-7,113);ctx.lineTo(0,95);ctx.lineTo(7,113);ctx.fill()
+   }
+   ctx.setLineDash([38,9.9])
+  }else{
+   g.addColorStop(0,'#f50a1c38');g.addColorStop(.9,'#fa192865');g.addColorStop(.94,'#fa192892');g.addColorStop(.95,'#ff212100')
+  }
   ctx.strokeStyle='#ff421e';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,122,0,TAU);ctx.stroke()
   ctx.strokeStyle='#ffb371';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,118,0,TAU);ctx.stroke()
   for(let i=0;i<16;i++){ctx.rotate(TAU/16);ctx.fillStyle='#ff6443';ctx.fillRect(-2,105,4,13)}
@@ -60983,7 +60995,7 @@ function diskMap(style){
  ctx.fillStyle=g;ctx.fillRect(-128,-128,256,256)
  const m=new T.CanvasTexture(canvas);m.colorSpace=T.SRGBColorSpace;return m
 }
-const softMap=diskMap('soft'),warningMap=diskMap('danger')
+const softMap=diskMap('soft'),warningMap=diskMap('danger'),tracerMap=diskMap('tracer')
 function floorMark(map){
  const m=new T.Mesh(diskGeom,new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}))
  m.rotation.x=-PI*.5;scene.add(m);return m
@@ -61398,6 +61410,7 @@ function drawFoes(dt,time){
   }
   if(warning&&!dead){
    const lit=1-e.warn/e.windup
+   e.mark.material.map=e.inner.material.map=e.aim.y>.1?tracerMap:warningMap
    e.mark.visible=true;e.mark.position.set(e.aim.x,max(.068,e.aim.y),e.aim.z)
    e.mark.scale.setScalar(2*e.area);e.mark.material.opacity=.68+.28*lit
    e.inner.visible=true;e.inner.position.set(e.aim.x,max(.082,e.aim.y+.014),e.aim.z);e.inner.scale.setScalar(2*e.area*lit)
@@ -64748,14 +64761,19 @@ function flightCamera(h,dt,manual){
  if(abs(pos.z-48)<4.3&&a.bridge>0)pos.y=max(11.6,pos.y)
  // The air route continues past the original 52-metre arena. Near a
  // facade retract along the camera arm. Retain vertical aim on closeups.
- let room=cameraLimit(pos.x-pivot.x,(p.z<-60?15.4:18.1)-Math.sign(pos.x-pivot.x)*pivot.x,.46)
+ // The sidewalk extends past the air lane. Starting there must not
+ // collapse an otherwise clear, nearly parallel camera arm to zero.
+ const limit=19.25-1.25*ease((-38-p.z)/7)-2.6*ease((-58-p.z)/9)-1.25*ease((p.z-42)/9)
+ let room=cameraLimit(pos.x-pivot.x,limit-Math.sign(pos.x-pivot.x)*pivot.x,.46)
  for(const wall of cameraWalls)room=min(room,cameraHit(pivot,pos,wall,.4))
  lens.safeDistance=min(room,lerp(lens.safeDistance,room,blend(8,dt)))
  lens.eye.lerpVectors(pivot,pos,lens.safeDistance)
  camera.position.copy(lens.eye)
  camera.position.y+=shake*.028*sin(time*124)
- const pitch=armTilt-.092+Math.atan2(pos.y-(pivot.y+length*sin(armTilt)),length+3)*.74
- const bias=Math.atan2(sway,reach+7)
+ const basePitch=armTilt-.092+Math.atan2(pos.y-(pivot.y+length*sin(armTilt)),length+3)*.74
+ const close=1-ease((lens.safeDistance-.36)/.44)
+ const pitch=lerp(basePitch,Math.atan2(camera.position.y-p.y-1.18,max(.01,flat(p,camera.position))),close)
+ const bias=lerp(Math.atan2(sway,reach+7),turn(look,heading(camera.position,p)),close)
  const fov=54+12*rush+3.8*a.burst+3.4*low*rush+(cinema?3*a.dive:0)
  camera.fov=lerp(camera.fov,fov,blend(7,dt))
  camera.rotation.set(-pitch,look+bias,-a.bank*(cinema?.116:.034),'YXZ')
@@ -64857,10 +64875,13 @@ function airCourse(h,dt,steer,throttle,brake){
  a.rate=lerp(a.rate,yawVel,blend(a.bend?12:8,dt))
  a.yaw+=a.rate*dt
  if(!a.landing&&danger>0&&outward>-.24){
-  const along=cos(a.course)* (a.bend?-1:1)
+  // If the rider is already carving across the lane, assist that turn
+  // to the next tangent instead of straightening against the held key.
+  const committed=!a.bend&&abs(steer)>.26&&outward>.62
+  const along=committed?-wall*steer:cos(a.course)*(a.bend?-1:1)
   const tangent=(along>=0?0:PI)
   const correction=tangent+wall*(along>=0?1:-1)*(.14+.56*danger)
-  const limit=dt*4.6*danger
+  const limit=dt*(committed?2.3:4.6)*danger
   a.yaw+=clamp(turn(a.yaw,correction),-limit,limit)
   if(a.bend&&danger>.85&&outward>.32)a.bend=0
  }
@@ -64873,6 +64894,12 @@ function airCourse(h,dt,steer,throttle,brake){
  const course=front(a.course)
  h.v.copy(course).multiplyScalar(a.speed).addScaledVector(a.wind,a.landing?0:(.35+.44*a.sail)*(1-.75*brake))
  if(abs(p.x)>11.3&&Math.sign(h.v.x)===wall)h.v.x*=clamp((13.6-abs(p.x))/2.3)
+ // Pull a takeoff from the sidewalk into open air, including while
+ // braking. Use sideways velocity, never a position snap.
+ if(abs(p.x)>13.3&&!a.landing){
+  const inward=min(6.2,(abs(p.x)-13.3)*3.2)*ease(a.age/.24)
+  h.v.x=wall*min(-inward,h.v.x*wall)
+ }
  const oldLimit=max(13.65,abs(p.x))
  p.addScaledVector(h.v,dt)
  p.x=clamp(p.x,-oldLimit,oldLimit)
@@ -64924,20 +64951,38 @@ function stepFlight(h,dt){
  // Reserve a flight corridor around the elevated railway and train.
  // Low passes stay below the deck. A high approach clears the roofs.
  const gap=abs(p.z-48)
- if(gap<24&&!a.bridge)a.bridge=p.y+h.vy*.3>6.4?1:-1
+ const approaching=(p.z-48)*h.v.z<0
  if(gap>25)a.bridge=0
- if(a.bridge){
-  const band=ease((24-gap)/17)
-  if(a.bridge<0)desired=min(desired,lerp(15,(2.15-p.y)*4.1,band))
-  else desired=max(desired,lerp(-13,(12.35-p.y)*4.1,band))
+ if(gap<=25&&(!a.bridge||gap>18&&approaching)){
+  // Read the rider's intent again until the last safe point. Hysteresis
+  // allows changing lanes while the deck is still a long way ahead.
+  const arrival=p.y+clamp(h.vy*.27,-2.25,2.25)+(sail?2.4:dive?-2.4:0)
+  const timeLeft=(gap-6)/30
+  if(!a.bridge)a.bridge=arrival>6.55?1:-1
+  if(arrival>7.3&&p.y+timeLeft*14>=11.85)a.bridge=1
+  if(arrival<5.9&&p.y-timeLeft*14<=2.35)a.bridge=-1
  }
  desired=min(desired,(19-p.y)*3)
  h.vy=lerp(h.vy,desired,blend(a.age<.42||a.flare>0?1.15:dive?4.8:3.25,dt))
- p.y=clamp(p.y+h.vy*dt,0,19)
- if(gap<22){
-  const safety=ease((22-gap)/14)
-  if(a.bridge<0)p.y=min(lerp(19,2.52,safety),p.y)
-  else p.y=max(11.65*safety,p.y)
+ // Spend the remaining vertical clearance at a bounded speed. Reserve
+ // room for a late kick at 28 m/s plus tailwind. Constrain velocity, so
+ // the animation, camera and dive energy all see the same displacement.
+ if(a.bridge){
+  // Let a turn back toward the bridge stay in the same lane until
+  // there is enough room to change again, even during a hover.
+  const horizon=max(0,(gap-6)/30)
+  const limit=((a.bridge>0?11.85:2.35)-p.y)/(dt+horizon)
+  h.vy=a.bridge>0?max(h.vy,limit):min(h.vy,limit)
+ }
+ h.vy=clamp(h.vy,-p.y/dt,(19-p.y)/dt)
+ p.y+=h.vy*dt
+ // The ground solver would resolve a car under the landing circle in
+ // one large sideways jump. Let the descending plate shatter it first.
+ if(a.landing&&p.y<2.1){
+  for(const o of props){
+   if(o.hp<=0||o.carried||p.y>o.h+.25)continue
+   if(abs(p.x-o.x)<o.w*.5+.48&&abs(p.z-o.z)<o.d*.5+.48)smash(o,p)
+  }
  }
  if(a.landing&&distance<=2.7&&p.y<.08){
   a.active=a.landing=false;a.flash=0;castId=null;switchBook(false)

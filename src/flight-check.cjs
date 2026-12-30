@@ -19,6 +19,20 @@ function instrumentation(measure){
  weather.draw=(...params)=>{if(paint){draw(...params);renders++}}
  window.requestAnimationFrame=callback=>{window.arsenalTick=callback}
  const pixel=new Uint8Array(4)
+ window.edgeSpawn=([x,yaw,z=12,age=0])=>{
+  paint=false;clearInput();reset()
+  player.p.x=x;player.p.z=z;time=age;player.yaw=look=yaw;initCamera()
+  renderFrame(1/60)
+ }
+ window.carDescent=()=>{
+  const car=props.find(o=>o.kind==='car'&&o.z<0&&abs(o.x)<10)
+  if(!car)throw Error('No landing obstacle')
+  flyToggle()
+  player.p.set(car.x,1.93,car.z);player.vy=-2
+  air.age=2.25;air.speed=1.1
+  lens.at.copy(player.p)
+  flyToggle()
+ }
  window.advanceSpell=([n,show])=>{
   let sample=null
   for(let i=0;i<n;i++){
@@ -57,7 +71,7 @@ function instrumentation(measure){
     })
    }
   }
-  return {fly:air.active,bridge:air.bridge,height:player.p.y,x:player.p.x,z:player.p.z,up:air.updraft,rate:air.rate,vy:player.vy,speed:player.v.length(),angle:air.bank,bend:air.bend,flightCasts:skyCasts.map(a=>a.id),image:show?window.rawFrame:null,steps,renders,sample,mode,damage,kills,broken,casts,index:spellIndex,
+  return {course:air.course,boom:camera.position.distanceTo(up(player.p,1.25)),fly:air.active,bridge:air.bridge,height:player.p.y,x:player.p.x,z:player.p.z,up:air.updraft,rate:air.rate,vy:player.vy,speed:player.v.length(),angle:air.bank,bend:air.bend,flightCasts:skyCasts.map(a=>a.id),image:show?window.rawFrame:null,steps,renders,sample,mode,damage,kills,broken,casts,index:spellIndex,
    chosen:spellBook[spellIndex].id,casting:player.casting,charge:player.charge,
    selectedHUD:document.querySelector('.spellKey[aria-pressed="true"]')?.getAttribute('aria-keyshortcuts'),
    carried:foes.filter(e=>e.carried).length+props.filter(e=>e.carried).length,
@@ -154,6 +168,56 @@ async function main(){
   await kb.press('Digit4');await kb.press('KeyJ');await shot(6)
   assert.ok(state.active&&state.flightCasts[0]==='tempest')
   await shot(59);assert.ok(!state.active&&!state.flightCasts.length)
+  // The ground sidewalk runs beyond the air lane. Test departures while
+  // braking immediately, with the boom parallel and normal to both walls.
+  for(const sign of [1,-1]){
+   for(const yaw of [0,sign*Math.PI/2]){
+    await page.evaluate(args=>window.edgeSpawn(args),[sign*18.6,yaw])
+    await kb.press('KeyG');await kb.down('KeyS')
+    await shot(13);assert.ok(state.boom>2.5,'near-wall launch boom '+state.boom)
+    await shot(52,sign===1&&yaw===0?'sidewalk':'')
+    assert.ok(state.boom>3.2&&Math.abs(state.x)<14,'recovered from wall')
+    await kb.up('KeyS')
+   }
+  }
+  for(const early of ['Space','KeyX']){
+   await page.evaluate(args=>window.edgeSpawn(args),[0,-Math.PI,12.506,.2])
+   await kb.press('KeyG');await kb.down('KeyW')
+   if(early==='KeyX')await kb.down('Space')
+   await shot(21)
+   if(early==='KeyX')await kb.up('Space')
+   await kb.down(early);await kb.press('Shift')
+   let worst=0,drift=0,deck=0
+   for(let j=0;j<40;j++){
+    const prev=state
+    await shot(1)
+    const actual=(state.height-prev.height)*24
+    worst=Math.max(worst,Math.abs(actual))
+    drift=Math.max(drift,Math.abs(actual-state.vy))
+    if(Math.abs(state.z-48)<5)deck=state.height
+   }
+   console.log('Rail',early,'deck altitude',deck.toFixed(2),'peak m/s',worst.toFixed(2),'velocity delta',drift.toFixed(2))
+   assert.ok(deck>0&&worst<18&&drift<3,'discontinuous railway crossing')
+   await kb.up('KeyW');await kb.up(early)
+  }
+  for(const sign of [1,-1]){
+   await page.evaluate(args=>window.edgeSpawn(args),[0,0])
+   const k=sign>0?'KeyD':'KeyA'
+   await kb.press('KeyG');await kb.down('KeyW');await kb.down(k)
+   await shot(40)
+   console.log('Carve',k,state.course.toFixed(2))
+   assert.ok(state.course*sign<-1.65,'counter-steered away from held key')
+   await kb.up('KeyW');await kb.up(k)
+  }
+  await page.evaluate(args=>window.edgeSpawn(args),[0,0])
+  await page.evaluate(()=>window.carDescent())
+  await shot(1)
+  for(let i=0;i<48&&state.fly;i++){
+   const prev=state
+   await shot(1)
+   assert.ok(Math.hypot(state.x-prev.x,state.z-prev.z)<.42,'landing popped sideways')
+  }
+  assert.ok(!state.fly&&state.broken>=1&&state.height===0)
   console.log('PASS',state.steps,'frames')
  }finally{await browser.close()}
 }

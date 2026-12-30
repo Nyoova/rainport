@@ -404,6 +404,7 @@ function drawFoes(dt,time){
   }
   if(warning&&!dead){
    const lit=1-e.warn/e.windup
+   e.mark.material.map=e.inner.material.map=e.aim.y>.1?tracerMap:warningMap
    e.mark.visible=true;e.mark.position.set(e.aim.x,max(.068,e.aim.y),e.aim.z)
    e.mark.scale.setScalar(2*e.area);e.mark.material.opacity=.68+.28*lit
    e.inner.visible=true;e.inner.position.set(e.aim.x,max(.082,e.aim.y+.014),e.aim.z);e.inner.scale.setScalar(2*e.area*lit)

@@ -108,7 +108,19 @@ function diskMap(style){
  if(style==='soft'){
   g.addColorStop(0,'#170d24bd');g.addColorStop(.44,'#1a132695');g.addColorStop(.8,'#1a122135');g.addColorStop(1,'#19132900')
  }else{
-  g.addColorStop(0,'#f50a1c38');g.addColorStop(.9,'#fa192865');g.addColorStop(.94,'#fa192892');g.addColorStop(.95,'#ff212100')
+  if(style==='tracer'){
+   // Air warnings often overlap the rider. Keep their centre transparent
+   // and reserve the shrinking rim for the incoming shot.
+   g.addColorStop(0,'#ff241600');g.addColorStop(.78,'#ff241600')
+   g.addColorStop(.945,'#ff301b70');g.addColorStop(.96,'#ff301b00')
+   for(let j=0;j<4;j++){
+    ctx.rotate(PI*.5);ctx.fillStyle='#ffe0ac'
+    ctx.beginPath();ctx.moveTo(-7,113);ctx.lineTo(0,95);ctx.lineTo(7,113);ctx.fill()
+   }
+   ctx.setLineDash([38,9.9])
+  }else{
+   g.addColorStop(0,'#f50a1c38');g.addColorStop(.9,'#fa192865');g.addColorStop(.94,'#fa192892');g.addColorStop(.95,'#ff212100')
+  }
   ctx.strokeStyle='#ff421e';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,122,0,TAU);ctx.stroke()
   ctx.strokeStyle='#ffb371';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,118,0,TAU);ctx.stroke()
   for(let i=0;i<16;i++){ctx.rotate(TAU/16);ctx.fillStyle='#ff6443';ctx.fillRect(-2,105,4,13)}
@@ -116,7 +128,7 @@ function diskMap(style){
  ctx.fillStyle=g;ctx.fillRect(-128,-128,256,256)
  const m=new T.CanvasTexture(canvas);m.colorSpace=T.SRGBColorSpace;return m
 }
-const softMap=diskMap('soft'),warningMap=diskMap('danger')
+const softMap=diskMap('soft'),warningMap=diskMap('danger'),tracerMap=diskMap('tracer')
 function floorMark(map){
  const m=new T.Mesh(diskGeom,new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}))
  m.rotation.x=-PI*.5;scene.add(m);return m
