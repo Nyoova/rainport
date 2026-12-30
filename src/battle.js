@@ -51,39 +51,68 @@ function spawn(){
  locked=foes.find(e=>!e.dead)
  if(stage){message(stage===1?'防暴部队抵达':'天线术士降临',1.7);player.hp=min(120,player.hp+32)}
 }
-function target(){
- if(storm)return storm.p
- if(!forced&&(!player.casting||lens.manual>0)&&!stageClear){
-  // Keep an acquired target while it is visible. During a free orbit the
-  // best target under the camera can take over as it comes into view.
-  const score=e=>{
-   if(!e||e.dead)return 100
-   const {d,ang}=heroThreat(e)
-   const off=abs(ang)
-   return off*4.2+min(35,d)*.056+(d<2.1?1.45:0)-(e.kind==='boss'?1.2:0)-(e.warn>0?.22:0)
-  }
-  if(!locked||locked.dead||lens.manual>0||abs(heroThreat(locked).ang)>.93){
-   let best=score(locked)-(lens.manual>0?.49:1.07)
-   for(const e of foes)if(!e.dead&&score(e)<best){best=score(e);locked=e}
-  }
+// The brass diamond is a soft suggestion. Only the player can ask for
+// orbit movement. A spell in flight never owns either the next lock or input.
+function aimHeight(e){return up(e.p,e.kind==='drone'?0:1.28*e.size)}
+function canAim(e,wide=false){
+ if(!e||e.dead||e.carried)return false
+ const {d,ang}=heroThreat(e)
+ if(d>35||abs(ang)>(wide?1.32:.76))return false
+ const at=aimHeight(e),point=at.clone().project(camera)
+ if(point.z<0||point.z>1||abs(point.x)>(wide?1:.91)||abs(point.y)>1)return false
+ return !cameraOccluded(camera.position,at)
+}
+function preferredTarget(wide){
+ let best=null,rank=Infinity
+ for(const e of foes){
+  if(!canAim(e,wide))continue
+  const {d,ang}=heroThreat(e)
+  const score=abs(ang)*3.8+min(32,d)*.048+(d<1.15?.8:0)-(e.kind==='boss'?.61:0)
+    -(e.warn>0?.16:0)-(locked===e?(player.casting?.61:.27):0)
+  if(score<rank){best=e;rank=score}
  }
- if(forced&&!forced.dead)locked=forced
- if(!locked||locked.dead||(!player.casting&&flat(player.p,locked.p)>31&&!forced)){
-  const living=foes.filter(e=>!e.dead)
-  const score=e=>flat(player.p,e.p)*.36+abs(turn(look,heading(player.p,e.p)))*6-(e.kind==='boss'?8:0)
-  locked=living.sort((a,b)=>score(a)-score(b))[0]
- }
- if(locked&&!locked.dead)return ground(locked.p)
- return ground(player.p).addScaledVector(front(look),13)
+ return best
+}
+function breakLock(){
+ forced=null;lens.swap=lens.obscured=lens.lookSpeed=0
+}
+function setFocus(e){
+ if(!e){breakLock();return}
+ locked=forced=e
+ lens.manual=lens.steer=lens.obscured=lens.recenter=0;lens.swap=.57
+ lens.inputPitch=0;lens.lookSpeed=0
+ SFX.play('select')
+}
+function toggleTarget(){
+ begin()
+ if(mode!=='play')return
+ if(forced){breakLock();return}
+ const e=preferredTarget(true)
+ if(e)setFocus(e)
+ else centerView()
 }
 function changeTarget(sign=1){
  begin()
- if(mode!=='play'||storm)return
- const a=foes.filter(e=>!e.dead).sort((a,b)=>turn(look,heading(player.p,b.p))-turn(look,heading(player.p,a.p)))
- if(!a.length)return
- locked=forced=a[(a.indexOf(locked)+sign+a.length)%a.length]
- lens.manual=0;lens.swap=.9
- SFX.play('select')
+ if(mode!=='play')return
+ const a=foes.filter(e=>canAim(e,true)).sort((a,b)=>turn(look,heading(player.p,b.p))-turn(look,heading(player.p,a.p)))
+ if(!a.length){centerView();return}
+ const idx=a.indexOf(forced||locked)
+ setFocus(idx<0?preferredTarget(true):a[(idx+sign+a.length)%a.length])
+}
+function target(dt=0){
+ if(forced){
+  if(forced.dead||forced.carried||flat(forced.p,player.p)>39)breakLock()
+  else{
+   lens.obscured=cameraOccluded(camera.position,aimHeight(forced))?lens.obscured+dt:0
+   if(lens.obscured>.58)breakLock()
+  }
+ }
+ if(stageClear){breakLock();locked=null}
+ else locked=forced||preferredTarget(false)
+ if(locked)return ground(locked.p)
+ // When the composition contains no suitable enemy the ground point
+ // follows the view. Never cast at a foe behind the player's back.
+ return ground(player.p).addScaledVector(front(look),clamp(14-lens.pitchOffset*19,4.5,24))
 }
 function startSpell(){
  begin()
@@ -99,9 +128,10 @@ function startSpell(){
 }
 function releaseSpell(){
  if(!player.casting||mode!=='play')return
+ const p=target()
  player.casting=false;player.release=1
  const q=player.charge,level=q>=.999?2:q>=.37?1:0,life=[2.25,3.9,6.15][level]
- const p=ground(player.dest)
+ player.dest.copy(p)
  p.x=clamp(p.x,-18,18);p.z=clamp(p.z,-31,19)
  const scale=[.39,.68,1][level]
  const spec=spellBook[spellIndex],dir=ground(p).sub(ground(player.p))
@@ -157,24 +187,33 @@ function updateLift(h,dt){
 // Elliptical speed limits keep a diagonal input from stretching the stride.
 function locomotionLimit(x,z,walk){
  const inv=1/(hypot(x,z)||1),sideways=x*inv,along=z*inv
- const walkRate=1/(hypot(sideways/1.2,along/(z<0?1.4:1.85))||1)
+ const walkRate=1/(hypot(sideways/1.2,along/(z<0?1.4:1.48))||1)
  const runRate=1/(hypot(sideways/4.1,along/(z<0?3.6:5.4))||1)
  return lerp(runRate,walkRate,walk)
 }
 function turnPlayer(h,dt){
- const free=lens.manual>0&&!h.casting&&!storm&&(!forced||forced.dead)
- const offscreen=!locked||locked.dead||abs(heroThreat(locked).ang)>1.02
- const facing=(free&&offscreen)||flat(h.p,h.dest)<=1.5?look:heading(h.p,h.dest)
+ const active=h.casting||h.release>.38||!!forced
+ const moving=movement.lengthSq()>.006
+ let facing=h.yaw
+ if(active){
+  const point=forced?forced.p:storm&&h.release>.38?storm.p:h.dest
+  if(flat(h.p,point)>1.12)facing=heading(h.p,point)
+  else if(!forced)facing=look
+ }else if(moving)facing=Math.atan2(-movement.x,-movement.z)
+ else if(h.dash>0)facing=Math.atan2(-h.dashDir.x,-h.dashDir.z)
  const delta=turn(h.yaw,facing)
- h.lookAhead=lerp(h.lookAhead,clamp(delta,-.9,.9),blend(17,dt))
- h.yaw+=clamp(delta*blend(11,dt),-8.5*dt,8.5*dt)
+ const twist=clamp(delta,-.99,.99)
+ h.lookAhead=lerp(h.lookAhead,twist,blend(19,dt))
+ const limit=(active?9.8:h.jump?7.9:12.3)*dt
+ h.yaw+=clamp(delta*blend(active?13:16,dt),-limit,limit)
 }
 function dash(){
  begin()
  const h=player
  if(mode!=='play'||h.dash>.01||h.stacks<1)return
- const move=movement.lengthSq()>.1?movement:side(look)
- h.dashDir.copy(move);h.dash=.32;h.safe=.47;h.stacks--
+ keyMotion()
+ const move=movement.lengthSq()>.002?movement:forced?front(look).negate():front(h.yaw)
+ h.dashDir.copy(move).normalize();h.dash=.32;h.safe=.47;h.stacks--
  h.v.multiplyScalar(.3)
  fx.burst('dash',h.p,1.22);WarAudio.cast({form:'dash'},0)
  if(foes.some(e=>e.warn>0&&e.warn<.33&&flat(e.aim,h.p)<e.area+.6)){
@@ -269,10 +308,10 @@ function step(dt){
   if(h.charge>=1&&prev<1){wind.cue('ready');WarAudio.proc('ward',0)}
  }
  const raw=movement.length(),localX=side(h.yaw).dot(movement),localZ=front(h.yaw).dot(movement)
- const slowStep=keys.has('KeyX')||(raw>.001&&raw<.58)
- h.walk=lerp(h.walk,slowStep?1:0,blend(13,dt))
- const speedLimit=locomotionLimit(localX,localZ,slowStep?1:0)
- const input=raw<.001?0:slowStep?min(1,raw*2):raw
+ const slowStep=keys.has('KeyX')?1:raw<.001?0:1-ease((raw-.42)/.43)
+ h.walk=lerp(h.walk,slowStep,blend(13,dt))
+ const speedLimit=locomotionLimit(localX,localZ,slowStep)
+ const input=raw<.001?0:lerp(raw,min(1,raw*2),slowStep)
  const desired=movement.clone().multiplyScalar(input*speedLimit*(h.casting?.84:1)/(raw||1))
  const reversing=h.v.dot(desired)<-.05
  // Brake first. Steering through zero in one long frame would instantly
@@ -286,7 +325,8 @@ function step(dt){
  }else h.p.addScaledVector(h.v,dt)
  updateLift(h,dt)
  blockPush(h.p,.34,true)
- h.dest.lerp(target(),blend(11,dt))
+ const aim=target(dt)
+ h.dest.lerp(storm&&!forced?storm.p:aim,blend(14,dt))
  turnPlayer(h,dt)
  if(storm){
   storm.elapsed+=dt;storm.time-=dt

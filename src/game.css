@@ -114,6 +114,10 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
  #touch #chant{border-color:var(--castHue,#ffe7b8);box-shadow:inset 0 0 3vh #40255566}
  #touch button:active{background:#7650a5d9;border-color:#ffefc6}
 }
+#target.held{border-color:#fff0b8;box-shadow:0 0 0 2px #531a36,0 0 12px #ffce639c}
+#target.held:after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid #ffdf91;border-left-color:transparent;border-right-color:transparent;filter:drop-shadow(0 2px 2px #1f0d14)}
+@media (pointer:coarse){#mouseView{display:none}}
+@media(max-aspect-ratio:4/3){#rightTop{gap:10px}#rightTop #mouseView{display:none}}
 @media(pointer:coarse) and (max-aspect-ratio:7/5){
  #actions{left:46%;--gem:88px}
 }

@@ -60,7 +60,7 @@ function actionBar(h,full){
  nice($('#chant'),storm?live.finisher:h.casting?'松开':'吟唱')
 }
 UI.bars.innerHTML='<i><b></b></i><i><b></b></i> <kbd>Shift</kbd> 瞬步'
-const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>X</kbd>慢走</span><span><kbd>空格</kbd>跳跃</span><span><kbd>左键</kbd>吟唱</span><span><kbd>右键拖动</kbd>环视</span><span><kbd>Tab</kbd>换锁</span>'
+const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>跳跃</span><span><kbd>左键</kbd>吟唱</span><span><kbd>右键拖动</kbd>环视</span><span><kbd>Q</kbd>锁定</span><span><kbd>R</kbd>回正</span>'
 UI.guide.innerHTML=normalHint
 const stars=Array.from(document.querySelectorAll('#blinks b'))
 const tmp=V()
@@ -126,7 +126,7 @@ function drawHud(dt){
  actionBar(h,full)
  UI.charge.style.width=100*(storm?clamp(storm.time/storm.life):h.charge)+'%'
  UI.guide.style.opacity=busy?0:elapsed>17?.52:1
- const focus=locked&&!locked.dead&&!storm?locked:null
+ const focus=locked&&!locked.dead&&(!storm||forced)?locked:null
  const heroScreen=projected(h.p,1.24)
  for(const e of foes){
   const at=projected(e.p,e.kind==='drone'?.86:2.33*e.size)
@@ -139,7 +139,9 @@ function drawHud(dt){
  }
  const aim=focus?projected(focus.p,(focus.kind==='drone'?0:1.25)*focus.size):null
  locate(UI.target,aim)
- UI.target.style.opacity=h.casting?.84:.54
+ UI.target.classList.toggle('held',!!forced)
+ UI.target.style.opacity=forced?1:h.casting?.84:.43
+ nice($('#swap'),forced?'解锁':'锁定')
  threatArrows()
  for(let i=hits.length-1;i>=0;i--){
   const v=hits[i],q=projected(v.p)
@@ -156,7 +158,7 @@ function pause(){
  WarAudio.scene(false);music.pause()
  $('#panel').hidden=false;$('#resume').hidden=false
  nice($('h2'),'暂停')
- $('article p').innerHTML='按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃，Tab 换锁。Shift 或轻点右键瞬步可保留吟唱。'
+ $('article p').innerHTML='按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>Q 或中键锁定及解锁，Tab 或滚轮换敌，R 回正，Z 切换鼠标跟随。'
  nice($('#stats'),'右键拖动或方向键环视　 ·　 C 切换镜头　 ·　 M 声音　 ·　 F 全屏')
 }
 function finish(won){

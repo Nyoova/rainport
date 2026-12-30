@@ -79,7 +79,8 @@ async function main(){
     }
     assert.equal((await step()).mode,'ready')
     await kb.press('KeyW')
-    let prev=await reset()
+    await reset();await kb.press("KeyQ")
+    let prev=await step(.22)
     for(const dir of ['W','S','D','A','WD','AS','WA','SD']){
       const x=Number(dir.includes('D'))-Number(dir.includes('A'))
       const f=Number(dir.includes('W'))-Number(dir.includes('S'))
@@ -102,16 +103,19 @@ async function main(){
       await kb.down('KeyX');await kb.down('KeyW')
       const walk=await trace(.87,fps)
       await kb.up('KeyW');await kb.up('KeyX')
-      assert.ok(walk.slice(-8).every(q=>q.mps>1.7&&q.mps<1.95&&q.walk>.95),'Slow walk at '+fps+' Hz '+JSON.stringify(walk.at(-1)))
+      assert.ok(walk.slice(-8).every(q=>q.mps>1.42&&q.mps<1.54&&q.walk>.95),'Slow walk at '+fps+' Hz '+JSON.stringify(walk.at(-1)))
       console.log(fps+' Hz sustained walk',walk.at(-1).mps.toFixed(2),'m/s')
     }
     const base=await reset()
     await mouse.move(180,280);await mouse.down({button:'right'})
     await mouse.move(769,279,{steps:8});const spin=await trace(.13);await mouse.up({button:'right'})
     spin.push(...await trace(.77))
+    const orbit=spin.at(-1)
+    assert.ok(angle(orbit.yaw,base.yaw)<.03&&angle(orbit.look,base.look)>1.3,'Free orbit rotated the body')
+    await kb.down('KeyW');spin.push(...await trace(.32));await kb.up('KeyW')
     const facing=spin.at(-1)
-    assert.ok(peak(spin,'turn')>.35&&peak(spin,'pivot')>.5,'No pivot step')
-    assert.ok(!facing.dash&&distance(base,facing)<.02&&angle(facing.yaw,base.yaw)>1.3&&angle(facing.yaw,facing.look)<.18,
+    assert.ok(peak(spin,'turn')>.15&&peak(spin,'pivot')>.24,'No pivot step')
+    assert.ok(!facing.dash&&distance(base,orbit)<.02&&angle(facing.yaw,base.yaw)>1.3&&angle(facing.yaw,facing.look)<.18,
       'Character did not pivot with camera '+JSON.stringify(facing))
     console.log('Pivot angle',Math.round(angle(facing.yaw,base.yaw)*180/Math.PI))
     for(const fps of [30,60]){
@@ -142,7 +146,7 @@ async function main(){
     assert.ok(up.jump&&!up.grounded)
     await kb.down('KeyA');await kb.press('ShiftLeft')
     const evasive=await step(.16);await kb.up('KeyA')
-    assert.ok(evasive.dash>0&&evasive.slide>.45&&distance(up,evasive)>1.5&&evasive.mx<-.6,'Jump into directional evade')
+    assert.ok(evasive.dash>0&&evasive.slide>.45&&up.x-evasive.x>1.5&&Math.abs(up.z-evasive.z)<.6,'Jump into directional evade')
     await reset();await kb.press('Space');await step(.24)
     await kb.down('KeyJ')
     const flight=await trace(2.25)

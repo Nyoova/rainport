@@ -310,7 +310,7 @@ function makeSkirt(api,hips){
   const modes=new Float64Array(9),kneePoint=new T.Vector3()
   let yawLast,twist=0,omega=0,swirl=0,oldPush=0,kneeEase=0,lastLand=0
   const bounded=(x,r)=>max(-r,min(r,x))
-  function clothStep({dt=0,t=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,
+  function clothStep({walk=0,dt=0,t=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,
     wind=0,gait=0,cycle=0,direction=0,fold=0,study=false,axis,grip,spin=0,
     mx=lean,mz=direction,turn:pivotTurn=0,pivot=0,start=0,brake=0,coil=0,land=0,jump=0,vy=0}){
     const yaw=(hips.parent?.parent?.rotation.y||0)+hips.rotation.y
@@ -391,7 +391,7 @@ function makeSkirt(api,hips){
     }
     // Ease into the next knee lift just before the stride reaches it.
     const stride=max(0,cos(2*(cycle+.47-.72*direction)))
-    const anticipate=gait*(2.5+abs(direction)*(6+7*stride))+jump*8+coil*3
+    const anticipate=gait*(2.5+abs(direction)*(6+7*stride))*(1-.54*walk)+jump*8+coil*3
     kneeEase=max(min(31,contact),mix(kneeEase,anticipate,1-Math.exp(-seconds*(anticipate>kneeEase?18:7))))
     modes[8]=kneeEase
     for(const {mesh,x} of panels){
@@ -446,7 +446,7 @@ function makeSkirt(api,hips){
       jump=0,vy=0,asc=1,land=0,coil=0,start=0,brake=0}=state
     const shift=abs(turn),across=abs(mx),fall=ease((5-vy)/11)
     // Silk sways a fraction of a beat later than the planted pelvis.
-    bell.rotation.set(-.024*still-.11*push+.062*hover+.064*jump*(1-2*fall)-.04*land,
+    bell.rotation.set(-.024*still-.08*push+.062*hover-.092*drive*mz-.082*jump*(1-.57*fall)-.04*land,
       -.085*poise*tilt-.07*turn-.04*slide*mx,
       -.046*still+.072*poise*tilt+.18*push+.04*mx*(slide+brake)-.04*turn)
     inverse.copy(hips.quaternion).invert()
@@ -486,13 +486,14 @@ function makeSkirt(api,hips){
       const heel=ease((-progression-.59)/.41)
       const toe=ease((progression-.21)/.79)
       const acrossStep=side*mx
-      const width=7.1+across*(5.9+5.4*(1-walk))
+      const narrow=walk*max(0,mz)**3
+      const width=7.1-1.95*narrow+across*(5.9+5.4*(1-walk))
       let x=side*mix(5.55,width,moving)+reach*mx*(1-shift)*(1-slide)
       let z=side*.59+moving*10.75*acrossStep*ease((.8-abs(mz))/.52)-reach*mz*(1-shift)*(1-slide)
-      let lift=moving*mix(10,6.1,walk)*swing
-      let pitch=moving*(.215*heel-.68*toe-.32*swing)
+      let lift=moving*mix(12.2,6.4+1.6*sin(PI*(u-.38)),walk)*swing
+      let pitch=moving*((.215-.062*narrow)*heel-.68*toe-(.32+.17*narrow)*swing)
       let yaw=mix(hips.rotation.y-.027*side,-.34*mx-.067*side,moving)
-      x=side*max(mix(5.9,-4.3-11*walk,ease((abs(z)-4)/9)),x*side)
+      x=side*max(mix(5.9-1.15*narrow,-4.3-11*walk,ease((abs(z)-4)/9)),x*side)
       // The inside foot steps clear while the support boot pivots on its toe.
       const angle=pivot+offset,rock=ease((.04-cos(angle))/1.04)
       const twist=-turn*sin(angle)
@@ -516,7 +517,7 @@ function makeSkirt(api,hips){
       x+=side*(3.3*land+1.7*coil+1.1*brake)
       z+=side*(4.7*brake-3.8*start-3.4*land)*mz
       const turning=shift>.07&&gait<.24
-      const release=mix((abs(angleInStride)-contactArc-.285)/.21,(lift-.73)/1.6,transition)
+      const release=mix((abs(angleInStride)-contactArc-.285-.054*walk)/.21,(lift-.73)/1.6,transition)
       const weight=1-ease(release)
       const free=state.grounded===false||study||air>.025||slide>.03||reset
       anchor(patch,x,z,yaw,(turning||gait>.045||land>.1)?weight:0,!free&&state.grounded!==undefined,dt,max(gait>.2?shift:0,state.change||0))
@@ -547,9 +548,9 @@ function makeSkirt(api,hips){
       const tremor=.057*sin(2.93*t+side)
       // Fold one knee early, then lengthen the leading leg on descent.
       const kneeAir=mix((trailing?-.98:-.38)-.08*drive-tremor,
-        trailing?-1.34+.85*fall:-.67+.43*fall,liftOff)
+        trailing?-1.04+.53*ease((fall-.54)/.46):-.18+.07*fall,liftOff)
       const hipAir=mix((trailing?.69:-.025)-.111*direction+tremor+.086*push,
-        (trailing?.73-.32*fall:-.08+.17*fall)-.074*mz,liftOff)
+        (trailing?.064+.105*fall:.22+.05*fall)-.074*mz,liftOff)
       thigh.rotation.set(mix(hip,hipAir,air),0,
         mix(atan2(dx,h),side*(.019+.053*liftOff)-.19*lean,air),'ZXY')
       shin.rotation.x=mix(knee,kneeAir,air)
@@ -570,7 +571,7 @@ function makeSkirt(api,hips){
       }
       q.setFromEuler(angles.set(pitch,yaw,0,'YXZ'))
       foot.quaternion.copy(hips.quaternion).multiply(thigh.quaternion).multiply(shin.quaternion).invert().multiply(q)
-      foot.quaternion.slerp(q.setFromEuler(angles.set(-.2+.053*wind-.13*liftOff,-.089*side,0,'YXZ')),air)
+      foot.quaternion.slerp(q.setFromEuler(angles.set(-.2+.053*wind-(trailing?.1:.31)*liftOff,-.089*side,0,'YXZ')),air)
       bow.rotation.set(-.16-.18*swing*moving-.12*air+.073*sin(4*t+side),.32*side,-.018*side+.083*wind)
     }
     clothStep(state)

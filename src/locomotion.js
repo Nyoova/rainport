@@ -61,11 +61,15 @@ function weaverMotion(T){
   const across=abs(mx),back=max(0,-mz),swing=sin(cycle+.38)
   // Only the lead hand animates the prop. Its partner reaches a socket
   // on the handle AFTER the entire body pose and parasol tilt are known.
-  blendArm(right.upper,.46+.08*(1-m.walk)-.106*swing,.1*mx,.46+.09*across+.055*back,run)
-  blendArm(right.lower,2.06+.074*swing-.043*cos(2*cycle-.54),.51,-.16,run)
+  // The parasol rests against the shoulder. Keep the elbow close to
+  // the ribs during the passing pose, hands just under the collar.
+  const quiet=m.walk,pendulum=1-.78*quiet
+  blendArm(right.upper,.54-.075*quiet-.069*pendulum*swing,.065*mx,.38-.12*quiet+.05*across+.03*back,run)
+  blendArm(right.lower,2.09+.15*quiet+pendulum*(.05*swing-.026*cos(2*cycle-.54)),.44-.09*quiet,-.13,run)
+  blendArm(right.wrist,-.56,.42,-.12,run)
   const airborne=jump*loose
-  blendArm(right.upper,.93+.23*fall,.05,.67,airborne)
-  blendArm(right.lower,1.68-.08*fall,.19,-.16,airborne)
+  blendArm(right.upper,.72+.095*fall,.04,.35,airborne)
+  blendArm(right.lower,1.94+.04*fall,.32,-.16,airborne)
   blendArm(right.wrist,-.42,.24,.09,airborne)
   const rush=slide*loose
   blendArm(right.upper,.65-.13*mx,.08,.56+.08*mx,rush)

@@ -163,7 +163,7 @@ function createWeaver(){
   // The passing pose and the stride length follow the actual velocity.
   // At a standstill phase is held, never ticked by the idle clock.
   const lateral=1-max(0,mz)**2
-  const tempo=mix(11-.5*lateral,6.6+.9*lateral,walk)
+  const tempo=mix(11-.5*lateral,6.08+1.42*lateral,walk)
   if(action.launch&&speed<.21)cycle=mx<-.2?PI:0
   cycle=(cycle+dt*tempo*sat(mps/(walk>.7?1.1:2.6))*(1-hover)*(1-slide)*(1-jump))%(2*PI)
   const stride=-sin(cycle)*gait
@@ -178,18 +178,18 @@ function createWeaver(){
   const drift=sin(phase*.5-.32)
   frame.rotation.x=1.47*death
   frame.position.y=death*.21
-  const down=gait*mix(3.8+1.75*cos(2*cycle),4.8-2.55*cos(2*cycle),walk)+1.76*brake+.75*start+5*slide+8*coil+9*land+step*(2.3+1.7*cos(2*pivot))
-  hips.position.set(driftX+(1.55+1.4*walk)*cos(cycle-.15)*gait+still*(3.1+.92*sway)+1.47*heel-.81*mx*brake,
+  const down=gait*mix(3.8+1.75*cos(2*cycle),5.65-1.63*cos(2*cycle-.26),walk)+1.76*brake+.75*start+5*slide+8*coil+9*land+step*(2.3+1.7*cos(2*pivot))
+  hips.position.set(driftX+(1.58+.38*walk)*cos(cycle-.15)*gait+still*(3.1+.92*sway)+1.47*heel-.81*mx*brake,
     110-down+.34*breath-still*(1.46+.72*lag),.7*still+driftZ+.56*brake*mz)
-  hips.rotation.set(-.046*run*mz-.067*slide*mz+.024*still-.057*bounce,
-    .33*waist-.32*mx*run+(.155-.056*walk)*stride-.19*turn+.13*heel+.24*vault,
-    .049*still+.015*lag*still-.066*mx*run-.075*slide*mx-.043*gait*cos(cycle-.27),'YXZ')
-  const tipIn=.133*run*mz*(1-.69*walk)+.15*slide*mz+.113*anticipation*mz
-  body.rotation.set(-tipIn+.104*a-.2*push+.19*hurt+.011*breath-.043*poise-.19*bounce+.1*vault*(1-1.4*fall),
-    -.37*waist+.043*lag*poise+.24*a+.23*push+.245*gait*sin(cycle-.31)+.19*mx*run+.27*turn-.13*heel-.12*vault,
-    +.063*gait*cos(cycle-.47)-.082*mx*run+.013*wind-.116*still+.03*tilt*poise+.097*a-.11*push-.18*slide*mx-.105*anticipation*mx+.045*turn,'YXZ')
+  hips.rotation.set(-.046*run*mz*(1-.84*walk)-.067*slide*mz+.024*still-.057*bounce,
+    .33*waist-.32*mx*run+(.15-.032*walk)*stride-.19*turn+.13*heel+.24*vault,
+    .049*still+.015*lag*still-.066*mx*run-.075*slide*mx-(.044-.018*walk)*gait*cos(cycle-.27),'YXZ')
+  const tipIn=.132*run*mz*(1-.94*walk)+.15*slide*mz+.113*anticipation*mz
+  body.rotation.set(-tipIn+.104*a-.115*push+.19*hurt+.011*breath-.043*poise-.19*bounce+.1*vault*(1-1.4*fall),
+    -.37*waist+.043*lag*poise+.24*a+.23*push+(.234-.08*walk)*gait*sin(cycle-.18)+.19*mx*run+.27*turn-.13*heel-.12*vault,
+    +(.059-.026*walk)*gait*cos(cycle-.47)-.082*mx*run+.013*wind-.116*still+.03*tilt*poise+.097*a-.11*push-.18*slide*mx-.105*anticipation*mx+.045*turn,'YXZ')
   head.rotation.set((rest?0:.008)+.085*drawn-.062*push-.76*body.rotation.x-.08*poise+.11*vault*(1-1.8*fall),
-    -.9*(hips.rotation.y+body.rotation.y)-.09*lean+.054*drift*poise+.22*turn+.23*(s.lookAhead||0),
+    -.9*(hips.rotation.y+body.rotation.y)-.09*lean+.054*drift*poise+.29*turn+.29*(s.lookAhead||0),
     .016*breath-.63*body.rotation.z-.049*poise-.086*turn,'YXZ')
   shaft.visible=pet.visible=!rest
   for(const {tail,f,back} of streamers)tail.rotation.set((back?-1:1)*(.038+.024*wind+.13*drive+.115*raise),f*.052*wind,f*.025*breath+.051*lean)
@@ -203,12 +203,15 @@ function createWeaver(){
    right.lower.rotation.set(.094,0,0,'ZXY')
    right.wrist.rotation.set(.025,-.15,-.118)
   }else{
+   // Rest → hand over the heart → unfurl → let the wrist fall. Keep
+   // the charge compact so the line of the casting arm reads at release.
    const lead=sat(.81*raise+.19*drawn),sweep=sin(PI*lead)
-   left.upper.rotation.set(mix(.37+.09*stride+.27*lead,1.51,push),-.69+.56*lead+.23*push,
-    mix(-.51-.64*lead-.45*sweep-.14*drive,-.63,push),'ZXY')
-   left.lower.rotation.set(mix(1.95-.55*lead-.24*drawn+.032*lag,.41,push),.11*lead,.1+.31*lead-.2*push,'ZXY')
-   left.wrist.rotation.set(-.23+.47*a+.31*push,-.48+1.3*lead-1.03*push,.29-.48*a+.07*push)
-   right.upper.rotation.set(.37-.067*stride-.24*a-.71*push,.015+.16*push,.48+.033*sway*still+.38*a+.72*push,'ZXY')
+   const extend=push*push*(3-2*push)
+   left.upper.rotation.set(mix(.37+.06*stride+.16*lead,1.53,extend),-.63-.14*lead+.91*extend,
+    mix(-.46-.15*lead-.22*sweep-.08*drive,-.81,extend),'ZXY')
+   left.lower.rotation.set(mix(1.96+.12*lead+.032*lag,.19,extend),-.47*lead+.39*extend,.1-.4*lead+.32*extend,'ZXY')
+   left.wrist.rotation.set(-.23+.29*a-.13*push+.38*stroke*(1-extend),-.48+.89*lead-.54*push,.29-.46*a+.17*push)
+   right.upper.rotation.set(.37-.067*stride-.17*a-.37*push,.015+.16*push,.48+.033*sway*still+.24*a+.38*push,'ZXY')
    right.lower.rotation.set(2.10+.037*lag*poise-.23*a-.28*push,.54-.34*a-.22*push,-.13+.17*a,'ZXY')
    right.wrist.rotation.set(-.6+.20*a-.14*push,.58-.29*a,-.19+.048*tilt*poise+.24*a+.3*push)
   }
@@ -220,11 +223,11 @@ function createWeaver(){
   // Keep the canopy clear of the head and open to catch a descent.
   const sail=run*carry*(1-.58*walk)
   const gripFlow=1-Math.exp(-dt*13)
-  staffRoll=mix(staffRoll,-.074*stride-.078*anticipation*mx+.093*turn,gripFlow)
-  staffPitch=mix(staffPitch,.041*gait*sin(2*cycle-.77)+.057*anticipation*mz,gripFlow)
-  axis.set(mix(.21+staffRoll+.038*tilt*poise+.33*a+.49*push+sail*(.21-.18*mx)+.16*turn,.035+.07*mx,vault),
-           mix(.98+.024*lag-.44*push-.115*sail-.28*slide,.99,vault),
-           mix(.124+staffPitch+.034*tilt*poise-.08*a+.61*push+sail*(.065+.046*mz)+.27*slide*mz,.28+.1*fall,vault)).normalize()
+  staffRoll=mix(staffRoll,-.053*(1-.77*walk)*stride-.078*anticipation*mx+.093*turn,gripFlow)
+  staffPitch=mix(staffPitch,.026*(1-.78*walk)*gait*sin(2*cycle-.77)+.057*anticipation*mz,gripFlow)
+  axis.set(mix(.21+.08*walk*gait+staffRoll+.038*tilt*poise+.16*a+.12*push+sail*(.21-.18*mx)+.16*turn,.16+.05*mx,vault),
+           mix(.98+.024*lag-.14*push-.115*sail-.28*slide,.99,vault),
+           mix(.124+.108*walk*gait+staffPitch+.034*tilt*poise-.02*a+.23*push+sail*(.065+.046*mz)+.27*slide*mz,.28+.1*fall,vault)).normalize()
   shaft.quaternion.setFromUnitVectors(Y,axis)
   shaft.rotateY(.23+.052*tilt-.58*a+.55*push-.1*drive-.51*turn+.34*vault)
   if(!rest){
@@ -235,7 +238,7 @@ function createWeaver(){
   pet.position.set(-61-4*sin(t*2.34)-15*raise-11*push-17*mx*drive-8*vault,186+5*sin(t*3.17)-24*raise+18*push-25*vault*(1-1.8*fall),6+6*wind+24*drive+21*slide)
   pet.rotation.set(.1*breath,.37*sin(t*1.44)-.58,.14*sin(3*t+.5))
   // Wind pressure follows travel speed, independent of the gait blend.
-  const wake=sat(speed*(1-.64*walk)+slide)
+  const wake=sat(speed*(1-.52*walk)+slide)
   const pose={...action,asc:max(0,root.position.y),t,dt,charge,hover,drive:wake,lean,dash,raise,push,wind,gait,cycle,direction,fold,study:rest,grip:local,axis,spin,still,lag,tilt,poise,canopy}
   skull(pose);hem(pose);umbrella(pose);flutter(pose);finish.charge(.8*charge+push)
   api.castGlow.setRGB(.35*hurt+.013*charge,.033*hurt,.028*hurt+.018*charge)

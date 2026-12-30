@@ -7,7 +7,8 @@ function keyMotion(){
 }
 let castId=null,stickId=null
 function clearInput(){
- lens.drag=null;lens.steer=0;lens.lookSpeed=0
+ if(document.pointerLockElement===canvas)document.exitPointerLock()
+ lens.drag=null;lens.steer=0;lens.lookSpeed=0;lens.manual=lens.recenter=0
  keys.clear();movement.set(0,0,0);joystick.set(0,0,0);castId=stickId=null
  $('#stick i').style.transform=''
  player.jumpBuffer=player.coil=0
@@ -43,29 +44,66 @@ addEventListener('keydown',e=>{
  if(/^(Digit|Numpad)[1-4]$/.test(k)){selectSpell(Number(k.slice(-1))-1);return}
  if(k==='Space')requestJump()
  if(k==='ShiftLeft'||k==='ShiftRight')dash()
- if(k==='Tab'||k==='KeyQ')changeTarget(e.shiftKey?-1:1)
- if(k==='KeyJ'||k==='KeyE')startSpell()
+ if(k==='Tab')changeTarget(1)
+ if(k==='KeyQ')toggleTarget()
+ if(k==='KeyR')centerView()
+ if(k==='KeyZ')toggleMouse()
+ if(k==='KeyJ'||k==='KeyE')holdCast(k)
 })
-addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyJ'||e.code==='KeyE')releaseSpell()})
-function fireInput(e){
- if(mode==='pause'||mode==='end')return
- e.preventDefault()
- if(e.button===2||e.pointerType==='touch'&&e.currentTarget===canvas)return manualStart(e)
- if(e.button===1)return changeTarget()
- if(e.button!==0||castId!==null)return
- castId=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId)
- startSpell()
+addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyJ'||e.code==='KeyE')endCast(e.code)})
+function holdCast(id){
+ if(castId!==null||portrait.active||mode==='pause'||mode==='end')return
+ castId=id;startSpell()
 }
-canvas.onpointerdown=fireInput
-canvas.onpointermove=manualMove
-$('#chant').onpointerdown=fireInput
-$('#swap').onpointerdown=()=>changeTarget()
+function endCast(id,cancel=false){
+ if(castId!==id)return
+ castId=null
+ if(cancel){player.casting=false;player.charge=0;WarAudio.cancel()}
+ else releaseSpell()
+}
+function toggleMouse(){
+ if(portrait.active||mode==='pause'||mode==='end')return
+ if(document.pointerLockElement===canvas){document.exitPointerLock();return}
+ if(!canvas.requestPointerLock){message('当前窗口请用右键拖动环视',2);return}
+ canvas.requestPointerLock()?.catch(()=>message('当前窗口请用右键拖动环视',2))
+}
+$('#mouseView').onclick=toggleMouse
+document.addEventListener('pointerlockchange',()=>{
+ const active=document.pointerLockElement===canvas
+ $('#mouseView').firstChild.textContent=active?'释放鼠标 ':'鼠标跟随 '
+ if(!active){lens.drag=null;endCast('mouse',true)}
+ else if(portrait.active||mode==='pause'||mode==='end')document.exitPointerLock()
+})
+// Mouse events report each button independently, even if a second
+// button joins a gesture. Pointer events own independent touch contacts.
+canvas.addEventListener('mousedown',e=>{
+ if(portrait.active||mode==='pause'||mode==='end')return
+ e.preventDefault()
+ if(e.button===2)manualStart(e)
+ if(e.button===1)toggleTarget()
+ if(e.button===0)holdCast('mouse')
+})
+addEventListener('mousemove',manualMove)
+addEventListener('mouseup',e=>{
+ if(e.button===2)manualEnd(e)
+ if(e.button===0)endCast('mouse')
+})
+canvas.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='mouse'||portrait.active)return
+ e.preventDefault();manualStart(e)
+})
+canvas.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')manualMove(e)})
+$('#chant').onpointerdown=e=>{
+ e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);holdCast(e.pointerId)
+}
+$('#swap').onclick=toggleTarget
 $('#evade').onpointerdown=()=>dash()
 $('#jump').onpointerdown=e=>{e.preventDefault();requestJump()}
 function stick(e){
  if(e.pointerId!==stickId)return
  const b=$('#stick').getBoundingClientRect()
  joystick.set((e.clientX-b.left-b.width*.5)/(.42*b.width),0,(b.top+.5*b.height-e.clientY)/(.42*b.height)).clampLength(0,1)
+ joystick.setLength(clamp((joystick.length()-.13)/.87))
  $('#stick i').style.transform='translate('+joystick.x*80+'%,'+(-joystick.z*80)+'%)'
  keyMotion()
 }
@@ -73,17 +111,17 @@ $('#stick').onpointerdown=e=>{e.preventDefault();begin();stickId=e.pointerId;e.c
 $('#stick').onpointermove=stick
 function upInput(e){
  manualEnd(e)
- if(e.pointerId===castId){castId=null;releaseSpell()}
+ endCast(e.pointerId,e.type!=='pointerup')
  if(e.pointerId===stickId){stickId=null;joystick.set(0,0,0);$('#stick i').style.transform='';keyMotion()}
 }
-addEventListener('pointerup',upInput);addEventListener('pointercancel',upInput)
+addEventListener('pointerup',upInput);addEventListener('pointercancel',upInput);addEventListener('lostpointercapture',upInput)
 addEventListener('contextmenu',e=>e.preventDefault())
 let scrollWait=0
-canvas.onwheel=e=>{if(performance.now()>scrollWait){changeTarget(Math.sign(e.deltaY)||1);scrollWait=performance.now()+200}}
+canvas.onwheel=e=>{e.preventDefault();if(!portrait.active&&performance.now()>scrollWait){changeTarget(Math.sign(e.deltaY)||1);scrollWait=performance.now()+200}}
 function leave(){if(portrait.active)portrait.toggle();if(mode==='play')pause();else clearInput()}
 addEventListener('blur',leave);addEventListener('pagehide',leave)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()})
-function renderFrame(dt){
+function renderFrame(dt,realDt=dt){
  const spec=storm?.spec||spellBook[spellIndex]
  const h=player,cast=h.casting,level=h.charge>=1?2:h.charge>.37?1:0
  const dir=h.dest.clone().sub(up(h.p,1.2)).normalize()
@@ -107,7 +145,7 @@ function renderFrame(dt){
  district.update(dt,time);drawFoes(dt,time);rubble(dt);animateWind(dt,time,h.tip)
  if(storm)spec.art?.draw(storm,dt,time)
  fx.update(dt,time,{hero:h.p,tip:h.tip,hand:h.hand,charge:h.charge,casting:cast,release:h.release,element:spec.element,target:h.dest,dir,radius:1+3*h.charge,level})
- framing(dt)
+ framing(realDt)
  rainWake.draw(dt,time);drawHud(dt);weather.draw(time,power)
 }
 function tick(raw){
@@ -127,7 +165,7 @@ function tick(raw){
   h.moveX=(h.p.x-x)/dt;h.moveZ=(h.p.z-z)/dt
   h.mps=hypot(h.moveX,h.moveZ)
  }
- renderFrame(dt)
+ renderFrame(dt,raw)
 }
 let last=performance.now()
 function frame(now){
