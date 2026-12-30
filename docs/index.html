@@ -58156,17 +58156,19 @@ function makeSkirt(api,hips){
   // The foot plants at a world-space point, so an abrupt yaw change does
   // not rotate both boots with the pelvis. Release the pin for a genuine
   // step, a teleport, or an unreachable target. Never correct the game root.
-  function anchor(p,x,z,yaw,weight,valid,dt){
+  // Start the toe-off arc this frame. Waiting one frame lets the foot
+  // travel with the root while its sole is still flat on the street.
+  function liftPatch(p,dt){
+    p.arc=max(0,p.arc-dt/.115)
+    p.raise=4.8*sin(PI*p.arc)
+    const fade=ease(p.arc)
+    p.dx=p.sx*fade;p.dz=p.sz*fade;p.da=p.sa*fade
+  }
+  function anchor(p,x,z,yaw,weight,valid,dt,change){
     if(!valid||!root){p.held=false;p.dx=p.dz=p.da=p.arc=p.raise=0;return}
     const theta=root.rotation.y,c=cos(theta),s=sin(theta)
     p.raise=0
-    if(p.arc>0){
-      p.arc=max(0,p.arc-dt/.115)
-      p.raise=4.8*sin(PI*p.arc)
-      const fade=ease(p.arc)
-      p.dx=p.sx*fade;p.dz=p.sz*fade;p.da=p.sa*fade
-      return
-    }
+    if(p.arc>0)return liftPatch(p,dt)
     if(weight>0){
       if(!p.held){
         p.x=root.position.x+unit*(x*c+z*s)
@@ -58176,7 +58178,7 @@ function makeSkirt(api,hips){
       const dx=(p.x-root.position.x)/unit,dz=(p.z-root.position.z)/unit
       const rx=c*dx-s*dz-x,rz=s*dx+c*dz-z
       const a=p.yaw-yaw-theta,da=atan2(sin(a),cos(a))
-      if(hypot(rx,rz)<19&&abs(da)<.98){
+      if(hypot(rx,rz)<19+10*change&&abs(da)<.98){
         p.dx=rx*weight;p.dz=rz*weight;p.da=da*weight
         return
       }
@@ -58185,6 +58187,7 @@ function makeSkirt(api,hips){
       p.arc=1;p.sx=p.dx;p.sz=p.dz;p.sa=p.da
     }
     p.held=false
+    if(p.arc>0)return liftPatch(p,dt)
     const decay=Math.exp(-dt*23)
     p.dx*=decay;p.dz*=decay;p.da*=decay
   }
@@ -58198,7 +58201,9 @@ function makeSkirt(api,hips){
       -.085*poise*tilt-.07*turn-.04*slide*mx,
       -.046*still+.072*poise*tilt+.18*push+.04*mx*(slide+brake)-.04*turn)
     inverse.copy(hips.quaternion).invert()
-    const liftOff=jump*ease(asc/.28)
+    // Reach down during descent, before the collision root touches down.
+    // Keep the first stride compact until the pelvis takes the load.
+    const liftOff=jump*ease(asc/mix(.38,1.12,fall))
     const air=clamp(liftOff+hover)
     const moving=gait*(1-shift)*(1-.85*land)*(1-.7*coil)
     const {walk=0,mps=gait*7.8,dt=0,t:now=0,study=false}=state
@@ -58227,7 +58232,7 @@ function makeSkirt(api,hips){
       const u=swingPhase
       const travel=stance?angleInStride:contactArc*(1-2*ease(u))+(2*PI-2*contactArc)*u*(1-u)*(1-2*u)
       const swing=sin(PI*u)**2
-      const reach=-distance*(travel+bias)
+      const reach=-distance*(travel+bias)*(1-.36*jump)
       const progression=travel/contactArc*mz
       const heel=ease((-progression-.59)/.41)
       const toe=ease((progression-.21)/.79)
@@ -58265,7 +58270,7 @@ function makeSkirt(api,hips){
       const release=mix((abs(angleInStride)-contactArc-.285)/.21,(lift-.73)/1.6,transition)
       const weight=1-ease(release)
       const free=state.grounded===false||study||air>.025||slide>.03||reset
-      anchor(patch,x,z,yaw,(turning||gait>.045||land>.1)?weight:0,!free&&state.grounded!==undefined,dt)
+      anchor(patch,x,z,yaw,(turning||gait>.045||land>.1)?weight:0,!free&&state.grounded!==undefined,dt,max(gait>.2?shift:0,state.change||0))
       lift=max(lift,patch.raise)
       yaw+=patch.da
       // Roll from the tapered heel onto the forefoot without dragging the

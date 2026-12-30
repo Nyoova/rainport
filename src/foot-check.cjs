@@ -90,6 +90,14 @@ function sample(label,time,pattern){
  const line=[label,steps.length,duty.toFixed(1),(error/contact).toFixed(3),lowest.toFixed(3),
   (slide/max(1,steps.length)).toFixed(2),max(0,...steps).toFixed(2),minKnee.toFixed(2),minFoot.toFixed(2)]
  console.log(line.join('\t'))
+ if(fps===30||fps===60){
+  const avg=slide/max(1,steps.length)
+  assert.ok(steps.length&&minFoot>7&&minKnee>9,label+' missing contacts or overlapping feet')
+  if(!['Accel','Pivot','Cut','Land'].includes(label)){
+   if(walk)assert.equal(duty,100,label+' lost ground during a walking stride')
+   assert.ok(avg<(walk?.25:3.5),label+' steady stride skates')
+  }else if(label!=='Accel')assert.ok(avg<5,label+' excessive recovery slip')
+ }
 }
 function settle(x=0,z=0){for(let i=0;i<fps;i++)frame(x,z,0,-1)}
 console.log('cm @ '+fps+'fps. Contact within 0.65cm, consecutive samples only for slip.')
