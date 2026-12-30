@@ -4,20 +4,23 @@ function weaverMotion(T){
  const {sin,cos,abs,exp,min,max,hypot,PI}=Math
  const sat=u=>min(1,max(0,u)),mix=(a,b,u)=>a+(b-a)*u
  const tilt=new T.Euler(),rotation=new T.Quaternion()
- let mx=0,mz=1,carry=0,start=0,brake=0,turn=0,pivot=0,air=0,fall=0,slide=0
+ let lastDrive=0,driftX=0,driftZ=0,change=0,walk=0,mx=0,mz=1,carry=0,start=0,brake=0,turn=0,pivot=0,air=0,fall=0,slide=0
  function sample(dt,s,speed,spin,hover){
   const dx=s.mx??s.strafe??0,dz=s.mz??s.forward??0
   const magnitude=hypot(dx,dz),v=sat(s.speed||0)
   const advance=k=>1-exp(-k*dt)
   if(s.study||dt>.2){
-   mx=0;mz=1;carry=v;start=brake=turn=pivot=air=fall=slide=0
+   mx=0;mz=1;lastDrive=0;walk=driftX=driftZ=change=0;carry=v;start=brake=turn=pivot=air=fall=slide=0
   }
   const abrupt=s.dash>0
   if(magnitude>.04){
    const r=advance(abrupt?55:26)
    const x=dx/magnitude,z=dz/magnitude
    // Never normalise a zero crossing into a random sideways step.
-   if(x*mx+z*mz<-.68||speed<.04){mx=x;mz=z}
+   if(x*mx+z*mz<-.68||speed<.04){
+    if(speed>.057&&!abrupt)change=1
+    mx=x;mz=z
+   }
    else{
     mx=mix(mx,x,r);mz=mix(mz,z,r)
     const unit=hypot(mx,mz)||1;mx/=unit;mz/=unit
@@ -29,13 +32,25 @@ function weaverMotion(T){
   slide=mix(slide,abrupt?sat(s.dash*3):0,advance(abrupt?36:15))
   air=mix(air,s.jump?1:0,advance(s.jump?29:21))
   fall=mix(fall,sat(.48-(s.vy||0)*.105),advance(16))
+  change=max(0,change-dt*6.3)
+  const mps=max(0,s.mps??v*5.4)
+  const low=sat(1-(mps-1.8)/1.53)
+  walk=mix(walk,max(low,s.walk||0),advance(15))
+  const launch=v>.04&&lastDrive<=.04
+  lastDrive=v
+  // Inertial compression on starts, stops and trajectory reversals.
+  // The collision body keeps its immediate controls. The pelvis can lag
+  // by no more than a few centimetres, and recentres during the plant.
+  const load=(brake-start)*3.6-change*2.2
+  driftX=mix(driftX,load*mx,advance(16))
+  driftZ=mix(driftZ,-load*mz,advance(16))
   const free=(1-speed)*(1-hover)*(1-air)*(1-slide)
   const target=Math.sign(spin)*sat((abs(spin)-.32)/2.6)*free
   turn=mix(turn,target,advance(14))
   if(abs(turn)>.012)pivot=(pivot+dt*(7+3*abs(turn)+.81*abs(spin)))%(2*PI)
   else pivot=0
   return {turn,pivot,mx,mz,jump:air,fall,vy:s.vy||0,land:sat(s.land||0),coil:sat(s.coil||0),
-          start,brake,slide}
+          start,brake,slide,walk,mps,change,launch,driftX,driftZ,grounded:s.grounded}
  }
  function blendArm(obj,x,y,z,k){
   if(k>.0001)obj.quaternion.slerp(rotation.setFromEuler(tilt.set(x,y,z,obj.rotation.order)),sat(k))
@@ -46,8 +61,8 @@ function weaverMotion(T){
   const across=abs(mx),back=max(0,-mz),swing=sin(cycle+.38)
   // Only the lead hand animates the prop. Its partner reaches a socket
   // on the handle AFTER the entire body pose and parasol tilt are known.
-  blendArm(right.upper,.54-.082*swing,.1*mx,.46+.09*across+.055*back,run)
-  blendArm(right.lower,2.06+.069*swing,.51,-.16,run)
+  blendArm(right.upper,.46+.08*(1-m.walk)-.106*swing,.1*mx,.46+.09*across+.055*back,run)
+  blendArm(right.lower,2.06+.074*swing-.043*cos(2*cycle-.54),.51,-.16,run)
   const airborne=jump*loose
   blendArm(right.upper,.93+.23*fall,.05,.67,airborne)
   blendArm(right.lower,1.68-.08*fall,.19,-.16,airborne)

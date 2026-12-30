@@ -49,7 +49,7 @@ function adjustHeading(dt,h,t){
  if(!manual)lens.inputPitch*=exp(-dt*2.48)
  lens.pitchOffset=lerp(lens.pitchOffset,lens.inputPitch,blend(26,dt))
  const d=flat(h.p,h.dest),face=turn(look,heading(h.p,h.dest)),casting=h.casting||storm
- const lateral=side(look).dot(h.v)/7.8
+ const lateral=side(look).dot(h.v)/4.1
  const strafe=max(abs(lateral),h.dash>0?abs(h.dashDir.dot(side(look))):0)
  let sum=0,weight=0,pressure=0
  for(const e of foes){
@@ -98,7 +98,7 @@ function wallFraction(a,b){
 function framing(dt){
  const h=player,p=h.p,a=storm
  const {pressure,manual,strafe,lateral}=adjustHeading(dt,h,time)
- const walk=clamp(h.v.length()/7.8),distance=flat(h.dest,p)
+ const walk=clamp(h.v.length()/5.4),distance=flat(h.dest,p)
  const progress=a?a.elapsed:0
  // Cast: settle, let the palm lead, briefly follow the strike, then reveal
  // the wind column from below. A dodge or a warning releases the shot.

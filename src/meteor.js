@@ -13,20 +13,22 @@ const meteorArt=(()=>{
   }
   for(let x=-n;x<=n;x++)for(let y=-n;y<=n;y++)for(let z=-n;z<=n;z++){
    const r=hypot(x,y,z),j=seed(x*134+y*44+z)
-   if(r>n+.32*j||r<n-1.32)continue
+   if(r>n+.32*j||r<n-1.16)continue
    let d=-2,b=-2
    for(const c of centers){
     const f=(x*c[0]+y*c[1]+z*c[2])/r
     if(f>d){b=d;d=f}else if(f>b)b=f
    }
-   const edge=(d-b)*n+.13*j,hot=edge<.39||r<n-.93
+   const edge=(d-b)*n+.13*j,hot=edge<.42||r<n-.84
    const step=1/n
-   cells.push({x:x*step,y:y*step,z:z*step,w:step*(hot?1.04:1.12+j*.44),
-    hot,c:hot?lava[edge<.22?4:edge<.35?3:1]:rock[edge<.61?4:Math.floor(4*j)]})
+   cells.push({x:x*step,y:y*step,z:z*step,w:step*(hot?1.02:1.09+j*.31),
+    hot,c:hot?lava[edge<.12?5:edge<.23?4:edge<.36?3:1]:rock[edge<.61?4:Math.floor(4*j)]})
   }
   return cells
  }
- const small=shell(4),large=shell(8)
+ // A finer surface lattice, still hollow. The outer impact radii and
+ // shard trajectories are independent of the voxel pitch.
+ const small=shell(5),large=shell(10)
  // Soft atmospheric bleed in the rain is additive, never an opaque disc.
  const glowMap=(()=>{
   const c=document.createElement('canvas');c.width=c.height=96
@@ -124,13 +126,13 @@ const meteorArt=(()=>{
     // Chunks spall out along the ground. Stagger the arc lengths so the
     // broad front of the pressure wave reads through the short flame.
     const age=(a.elapsed-o.impact)/.69
-    if(age<1)for(let i=0;i<42;i++){
+    if(age<1)for(let i=0;i<48;i++){
      const angle=2.4*i+b,z=seed(i+17),x=sin(angle),y=cos(angle)
      const d=r*(.54+smooth(age*.86)*(1.84+z*2.12))
      const height=.117+r*(2.4+4*z)*age*(1-age)
-     const w=r*(1-age)*(.046+.09*z)
-     ;(i%3?fire:stone).put(p.x+x*d,height,p.z+y*d,w,w*1.55,w,
-       i%3?lava[age>.62?1:4]:rock[2],age*9+z,angle,-age*4)
+     const w=r*(1-age)*(.035+.071*z)
+     ;(i%3?fire:stone).put(p.x+x*d,height,p.z+y*d,w,w*(i%5?1.53:2.56),w*.84,
+       i%3?lava[age>.62?1:age>.3?3:i%5?4:5]:rock[2],age*9+z,angle,-age*4)
     }
     continue
    }
@@ -161,27 +163,28 @@ const meteorArt=(()=>{
    // fracture behind it, keeping the unlit rock legible in daylight.
    const normal=path.clone().normalize(),cross=V(1,0,0).cross(normal).normalize()
    const side=normal.clone().cross(cross)
-   for(let i=0;i<30;i++){
-    const phi=TAU*i/30+t*1.8
+   for(let i=0;i<36;i++){
+    const phi=TAU*i/36+t*1.8
     const rad=(.92+.058*sin(phi*5+b))*r,dx=cos(phi)*rad,dz=sin(phi)*rad
-    const depth=(-.405+.24*sin(3*phi+t*4))*r,w=r*(.104+.061*seed(i))
+    const depth=(-.405+.24*sin(3*phi+t*4))*r,w=r*(.078+.054*seed(i))
     fire.put(pos.x+cross.x*dx+side.x*dz+depth*normal.x,
      pos.y+cross.y*dx+side.y*dz+depth*normal.y,pos.z+cross.z*dx+side.z*dz+depth*normal.z,
      w,w*1.48,w,i%5?0xffbf45:0xfff7b3,phi,t*.71,phi)
    }
    // Flame tongues at different angular velocities envelope the core,
    // then narrow into a long stream of glowing grit and cold cinders.
-   const n=final?620:148
+   const n=final?690:172
    for(let i=0;i<n;i++){
     const u=(seed(i)+t*(.72+.32*seed(i+17)))%1,wake=(1-u)
     const theta=i*2.4+b+u*3.4+t*.73
     const spark=i%7===0,smoke=i%5===0&&u>.43
     const spread=r*((spark?1.7:1)*(.38+.67*wake)+.27*sin(11*u+theta))
     const y=r*(u*(final?7.9:10.6)*(.55+.65*seed(i+22))+.13)
-    const k=r*(spark?.056:smoke?.31:.24)*(.31+.74*seed(i+82))*wake**.55
-    const c=smoke?0x544147:spark?lava[4]:lava[Math.floor((.74+.22*seed(i))*wake*5)]
+    const k=r*(spark?.042:smoke?.24:.186)*(.33+.72*seed(i+82))*wake**.55
+    const c=smoke?0x544147:spark?lava[4]:lava[Math.floor((.77+.23*seed(i))*wake*5)]
+    const glint=.5+.5*cos(21*u+theta)
     ;(smoke?stone:fire).put(pos.x+y*path.x+spread*sin(theta),pos.y+y,
-     pos.z+y*path.z+spread*cos(theta),k,k*(spark?4.4:1.85),k,c,Math.atan(path.z),0,-Math.atan(path.x))
+     pos.z+y*path.z+spread*cos(theta),k,k*(spark?5.3:1.8+.58*glint),k*.89,c,Math.atan(path.z),0,-Math.atan(path.x))
    }
   }
   for(let i=halo;i<halos.length;i++)halos[i].visible=false

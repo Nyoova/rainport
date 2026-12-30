@@ -74,8 +74,9 @@ const portrait=(()=>{
  function locomotion(t){
   const curve=(a,b)=>ease(clamp((t-a)/(b-a)))
   const part=(a,b)=>curve(a,a+.19)*(1-curve(b,b+.19))
-  const angle=1.571*curve(1.66,2.83)+PI*.75*curve(3.64,4.74)
+  const angle=1.571*curve(2.18,3.17)+PI*.75*curve(3.64,4.74)
   const pace=part(.7,3.35)+part(3.98,5.36)+part(6.47,7.75)
+  const walk=1-curve(2.15,2.94)
   const lead=1-curve(5.55,6.1)
   const j=t-6.94,flight=8.2/10.5,airborne=j>=0&&j<flight
   const dash=t>=8.49?clamp(1-(t-8.49)/.32):0
@@ -83,7 +84,7 @@ const portrait=(()=>{
   const yaw=PI*(curve(5.72,6.42)+curve(9.17,9.97))
   const y=airborne?j*(8.2-10.5*j):.17*sin(PI*dash)
   return {yaw,y,arc:curve(6.45,7.17)*(1-curve(7.48,8.23)),input:{
-   strafe,forward,speed:pace,mx:strafe,mz:forward,dash,
+   strafe,forward,speed:pace,walk,mps:pace*locomotionLimit(strafe,forward,walk),mx:strafe,mz:forward,dash,
    coil:j<0?clamp(1+j/.075):0,vy:airborne?8.2-21*j:0,
    jump:airborne?1:0,land:j>=flight?clamp(1-(j-flight)*5.4):0}}
  }

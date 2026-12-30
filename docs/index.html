@@ -58150,6 +58150,44 @@ function makeSkirt(api,hips){
       for(let j=0;j<modes.length;j++)m[j]=modes[j]*(j===2||j===4||j===6||j===7?x:1)
     }
   }
+  const frame=hips.parent,root=frame?.parent,unit=frame?.scale.x||.0105
+  let previousCycle=null,previousTime=0,lastRate=0
+  for(const leg of legs)leg.patch={held:false,x:0,z:0,yaw:0,dx:0,dz:0,da:0,arc:0,raise:0}
+  // The foot plants at a world-space point, so an abrupt yaw change does
+  // not rotate both boots with the pelvis. Release the pin for a genuine
+  // step, a teleport, or an unreachable target. Never correct the game root.
+  function anchor(p,x,z,yaw,weight,valid,dt){
+    if(!valid||!root){p.held=false;p.dx=p.dz=p.da=p.arc=p.raise=0;return}
+    const theta=root.rotation.y,c=cos(theta),s=sin(theta)
+    p.raise=0
+    if(p.arc>0){
+      p.arc=max(0,p.arc-dt/.115)
+      p.raise=4.8*sin(PI*p.arc)
+      const fade=ease(p.arc)
+      p.dx=p.sx*fade;p.dz=p.sz*fade;p.da=p.sa*fade
+      return
+    }
+    if(weight>0){
+      if(!p.held){
+        p.x=root.position.x+unit*(x*c+z*s)
+        p.z=root.position.z+unit*(z*c-x*s)
+        p.yaw=yaw+theta;p.held=true
+      }
+      const dx=(p.x-root.position.x)/unit,dz=(p.z-root.position.z)/unit
+      const rx=c*dx-s*dz-x,rz=s*dx+c*dz-z
+      const a=p.yaw-yaw-theta,da=atan2(sin(a),cos(a))
+      if(hypot(rx,rz)<19&&abs(da)<.98){
+        p.dx=rx*weight;p.dz=rz*weight;p.da=da*weight
+        return
+      }
+    }
+    if(p.held&&hypot(p.dx,p.dz)+6*abs(p.da)>3.6){
+      p.arc=1;p.sx=p.dx;p.sz=p.dz;p.sa=p.da
+    }
+    p.held=false
+    const decay=Math.exp(-dt*23)
+    p.dx*=decay;p.dz*=decay;p.da*=decay
+  }
   return function pose(state){
     const {t=0,hover=0,drive=0,lean=0,dash=0,wind=0,gait=0,cycle=0,direction=0}=state
     const {still=0,tilt=0,poise=0,push=0,mx=lean,mz=direction,turn=0,pivot=0,slide=dash,
@@ -58163,27 +58201,48 @@ function makeSkirt(api,hips){
     const liftOff=jump*ease(asc/.28)
     const air=clamp(liftOff+hover)
     const moving=gait*(1-shift)*(1-.85*land)*(1-.7*coil)
-    for(const {side,thigh,shin,foot,bow} of legs){
+    const {walk=0,mps=gait*7.8,dt=0,t:now=0,study=false}=state
+    const reset=study||dt>.13||previousCycle===null||now<previousTime
+    const delta=cycle-(previousCycle??cycle)
+    const omega=reset?0:dt>0?abs(atan2(sin(delta),cos(delta)))/dt:lastRate
+    lastRate=omega
+    const strideRate=min(58,mps/(unit*max(walk>.7?5.8:8,omega)))
+    const contactArc=mix(.58,1.655,walk)
+    const supportWidth=contactArc-.34*walk*abs(mz)
+    const distance=min(strideRate,35/max(.55,supportWidth))
+    previousCycle=cycle;previousTime=now
+    // A compressed landing or braking stride can touch the street even
+    // during swing. In that case take pressure from sole height instead.
+    const transition=ease((max((1-walk)*max(brake,start),land,shift,state.change||0)-.06)*9)
+    let otherX,otherZ
+    for(const {side,thigh,shin,foot,bow,patch} of legs){
       const trailing=side<0,offset=trailing?PI:0
-      const phase=cycle+offset,c=cos(phase),s=sin(phase)
-      // At mid-stance the ankle counter-travels at about 53 cm/radian.
-      // The return arc is shorter, with a knee lift off the supporting leg.
-      const reach=-(36+17*c)*s,back=max(0,-mz)
-      const swing=ease((.88-c)/1.84),heel=ease((.96-c)/.84)
-      const stepZ=-reach*mz*(1-.24*back)
-      // The leading shoe passes in front of its partner in a side step.
-      // Shorten inward reaches so knees cannot trade sides under the skirt.
-      const lane=max(5.65+5*back*across,8.8+6*across+reach*side*mx*.79)
-      let x=side*mix(5.55,lane,moving)
-      let z=side*.59+moving*(stepZ-10.5*side*mx)
-      let lift=moving*((8.6+4.4*back)*swing+4.8*heel*max(0,stepZ/40))
-      let pitch=moving*(-.37*swing-.41*heel*max(0,stepZ/40)+.094*heel*max(0,-stepZ/40))
-      let yaw=hips.rotation.y-.027*side
-      yaw=mix(yaw,-.33*mx-.081*side,moving)
+      // Stance is linear, swing is a Hermite return with matching endpoint
+      // velocity. Walking has a brief two-foot overlap; running has flight.
+      const bias=.34*walk*mz
+      const phase=cycle+offset-bias
+      const angleInStride=atan2(sin(phase),cos(phase))
+      const stance=abs(angleInStride)<=contactArc
+      const swingPhase=stance?0:((angleInStride<0?angleInStride+2*PI:angleInStride)-contactArc)/(2*PI-2*contactArc)
+      const u=swingPhase
+      const travel=stance?angleInStride:contactArc*(1-2*ease(u))+(2*PI-2*contactArc)*u*(1-u)*(1-2*u)
+      const swing=sin(PI*u)**2
+      const reach=-distance*(travel+bias)
+      const progression=travel/contactArc*mz
+      const heel=ease((-progression-.59)/.41)
+      const toe=ease((progression-.21)/.79)
+      const acrossStep=side*mx
+      const width=7.1+across*(5.9+5.4*(1-walk))
+      let x=side*mix(5.55,width,moving)+reach*mx*(1-shift)*(1-slide)
+      let z=side*.59+moving*10.75*acrossStep*ease((.8-abs(mz))/.52)-reach*mz*(1-shift)*(1-slide)
+      let lift=moving*mix(10,6.1,walk)*swing
+      let pitch=moving*(.215*heel-.68*toe-.32*swing)
+      let yaw=mix(hips.rotation.y-.027*side,-.34*mx-.067*side,moving)
+      x=side*max(mix(5.9,-4.3-11*walk,ease((abs(z)-4)/9)),x*side)
       // The inside foot steps clear while the support boot pivots on its toe.
-      const angle=pivot+offset,rock=ease((.5-cos(angle))/1.5)
+      const angle=pivot+offset,rock=ease((.04-cos(angle))/1.04)
       const twist=-turn*sin(angle)
-      x=mix(x,side*(8.2+3*rock),shift)
+      x=mix(x,side*(10.3+3*rock),shift)
       z=mix(z,side*(3-9*twist),shift)
       lift+=8.6*rock*shift
       pitch-=.27*rock*shift
@@ -58202,9 +58261,30 @@ function makeSkirt(api,hips){
       yaw=mix(yaw,trailing?.14:-.32,still)
       x+=side*(3.3*land+1.7*coil+1.1*brake)
       z+=side*(4.7*brake-3.8*start-3.4*land)*mz
-      // The heel and the toe are different distances from the ankle.
-      // Rotate about the actual floor contact, not the centre of the boot.
-      const base=ankle*cos(pitch)+(pitch<0?-12.22:4.42)*sin(pitch)
+      const turning=shift>.07&&gait<.24
+      const release=mix((abs(angleInStride)-contactArc-.285)/.21,(lift-.73)/1.6,transition)
+      const weight=1-ease(release)
+      const free=state.grounded===false||study||air>.025||slide>.03||reset
+      anchor(patch,x,z,yaw,(turning||gait>.045||land>.1)?weight:0,!free&&state.grounded!==undefined,dt)
+      lift=max(lift,patch.raise)
+      yaw+=patch.da
+      // Roll from the tapered heel onto the forefoot without dragging the
+      // contacting corner. The heel ends at voxel 6, not the shoe counter.
+      const pivotZ=pitch<0?-12.22:3.38
+      const base=ankle*cos(pitch)+pivotZ*sin(pitch)
+      const roll=pivotZ*(1-cos(pitch))+ankle*sin(pitch)
+      x+=patch.dx+roll*sin(yaw)
+      z+=patch.dz+roll*cos(yaw)
+      // Guard the ankles on diagonal cuts, after world-space locking.
+      if(otherX!==undefined&&still<.98){
+        const gap=hypot(x-otherX,z-otherZ)
+        if(gap<10){
+          const correction=(10-gap)*(1-still)
+          x+=correction*(x-otherX)/max(.1,gap)
+          z+=correction*(z-otherZ)/max(.1,gap)
+        }
+      }
+      otherX=x;otherZ=z
       planted.set(x,base+lift,z).sub(hips.position).applyQuaternion(inverse).sub(thigh.position)
       const dx=planted.x,dz=planted.z,h=max(35,-planted.y)
       const span=min(L1+L2-.03,hypot(h,dx,dz))
@@ -58225,13 +58305,13 @@ function makeSkirt(api,hips){
       if(air<.999&&still<.999){
         kneePoint.copy(shin.position).applyQuaternion(thigh.quaternion).applyQuaternion(hips.quaternion)
         const pivotX=planted.copy(thigh.position).applyQuaternion(hips.quaternion).x
-        if(side*(pivotX+kneePoint.x)<5.6){
+        if(side*(pivotX+kneePoint.x)<6.49){
           planted.set(dx,-h,dz).applyQuaternion(hips.quaternion).normalize()
           const bias=planted.x*planted.dot(kneePoint)
           const a=kneePoint.x-bias,b=planted.y*kneePoint.z-planted.z*kneePoint.y
-          const target=5.6*side-pivotX-bias
+          const target=6.49*side-pivotX-bias
           const swivel=Math.asin(bounded(target/max(.1,hypot(a,b)),1))-atan2(a,b)
-          thigh.quaternion.premultiply(q.setFromAxisAngle(planted.applyQuaternion(inverse),bounded(swivel,.64)*(1-air)*(1-still)))
+          thigh.quaternion.premultiply(q.setFromAxisAngle(planted.applyQuaternion(inverse),bounded(swivel,1.09)*(1-air)*(1-still)))
         }
       }
       q.setFromEuler(angles.set(pitch,yaw,0,'YXZ'))
@@ -58689,20 +58769,23 @@ function weaverMotion(T){
  const {sin,cos,abs,exp,min,max,hypot,PI}=Math
  const sat=u=>min(1,max(0,u)),mix=(a,b,u)=>a+(b-a)*u
  const tilt=new T.Euler(),rotation=new T.Quaternion()
- let mx=0,mz=1,carry=0,start=0,brake=0,turn=0,pivot=0,air=0,fall=0,slide=0
+ let lastDrive=0,driftX=0,driftZ=0,change=0,walk=0,mx=0,mz=1,carry=0,start=0,brake=0,turn=0,pivot=0,air=0,fall=0,slide=0
  function sample(dt,s,speed,spin,hover){
   const dx=s.mx??s.strafe??0,dz=s.mz??s.forward??0
   const magnitude=hypot(dx,dz),v=sat(s.speed||0)
   const advance=k=>1-exp(-k*dt)
   if(s.study||dt>.2){
-   mx=0;mz=1;carry=v;start=brake=turn=pivot=air=fall=slide=0
+   mx=0;mz=1;lastDrive=0;walk=driftX=driftZ=change=0;carry=v;start=brake=turn=pivot=air=fall=slide=0
   }
   const abrupt=s.dash>0
   if(magnitude>.04){
    const r=advance(abrupt?55:26)
    const x=dx/magnitude,z=dz/magnitude
    // Never normalise a zero crossing into a random sideways step.
-   if(x*mx+z*mz<-.68||speed<.04){mx=x;mz=z}
+   if(x*mx+z*mz<-.68||speed<.04){
+    if(speed>.057&&!abrupt)change=1
+    mx=x;mz=z
+   }
    else{
     mx=mix(mx,x,r);mz=mix(mz,z,r)
     const unit=hypot(mx,mz)||1;mx/=unit;mz/=unit
@@ -58714,13 +58797,25 @@ function weaverMotion(T){
   slide=mix(slide,abrupt?sat(s.dash*3):0,advance(abrupt?36:15))
   air=mix(air,s.jump?1:0,advance(s.jump?29:21))
   fall=mix(fall,sat(.48-(s.vy||0)*.105),advance(16))
+  change=max(0,change-dt*6.3)
+  const mps=max(0,s.mps??v*5.4)
+  const low=sat(1-(mps-1.8)/1.53)
+  walk=mix(walk,max(low,s.walk||0),advance(15))
+  const launch=v>.04&&lastDrive<=.04
+  lastDrive=v
+  // Inertial compression on starts, stops and trajectory reversals.
+  // The collision body keeps its immediate controls. The pelvis can lag
+  // by no more than a few centimetres, and recentres during the plant.
+  const load=(brake-start)*3.6-change*2.2
+  driftX=mix(driftX,load*mx,advance(16))
+  driftZ=mix(driftZ,-load*mz,advance(16))
   const free=(1-speed)*(1-hover)*(1-air)*(1-slide)
   const target=Math.sign(spin)*sat((abs(spin)-.32)/2.6)*free
   turn=mix(turn,target,advance(14))
   if(abs(turn)>.012)pivot=(pivot+dt*(7+3*abs(turn)+.81*abs(spin)))%(2*PI)
   else pivot=0
   return {turn,pivot,mx,mz,jump:air,fall,vy:s.vy||0,land:sat(s.land||0),coil:sat(s.coil||0),
-          start,brake,slide}
+          start,brake,slide,walk,mps,change,launch,driftX,driftZ,grounded:s.grounded}
  }
  function blendArm(obj,x,y,z,k){
   if(k>.0001)obj.quaternion.slerp(rotation.setFromEuler(tilt.set(x,y,z,obj.rotation.order)),sat(k))
@@ -58731,8 +58826,8 @@ function weaverMotion(T){
   const across=abs(mx),back=max(0,-mz),swing=sin(cycle+.38)
   // Only the lead hand animates the prop. Its partner reaches a socket
   // on the handle AFTER the entire body pose and parasol tilt are known.
-  blendArm(right.upper,.54-.082*swing,.1*mx,.46+.09*across+.055*back,run)
-  blendArm(right.lower,2.06+.069*swing,.51,-.16,run)
+  blendArm(right.upper,.46+.08*(1-m.walk)-.106*swing,.1*mx,.46+.09*across+.055*back,run)
+  blendArm(right.lower,2.06+.074*swing-.043*cos(2*cycle-.54),.51,-.16,run)
   const airborne=jump*loose
   blendArm(right.upper,.93+.23*fall,.05,.67,airborne)
   blendArm(right.lower,1.68-.08*fall,.19,-.16,airborne)
@@ -58995,7 +59090,7 @@ function createWeaver(){
  pet.scale.setScalar(.76)
  const local=new T.Vector3(),Y=new T.Vector3(0,1,0),axis=new T.Vector3()
  const mix=(a,b,u)=>a+(b-a)*u,sat=x=>min(1,max(x,0))
- let cycle=0,speed=0,lean=0,direction=0,hover=0,raise=0,death=0,fold=0,stroke=0,drawn=0,spin=0,lastYaw=0
+ let staffRoll=0,staffPitch=0,cycle=0,speed=0,lean=0,direction=0,hover=0,raise=0,death=0,fold=0,stroke=0,drawn=0,spin=0,lastYaw=0
  function update(dt,s){
   const t=s.time||0,charge=s.charge||0,dash=s.dash||0,hurt=s.hurt||0,release=s.release||0
   const flow=1-Math.exp(-11*dt),wind=sin(t*3.67)*(s.study?.12:1),breath=sin(t*2.44)*(s.study?.13:1)
@@ -59015,15 +59110,20 @@ function createWeaver(){
   if(s.study||dt>.16||abs(dy)>1.3)spin=0
   else if(dt>0)spin=mix(spin,min(10,max(-10,dy/dt)),flow)
   const action=motion.sample(dt,s,speed,spin,hover)
-  const {mx,mz,jump,fall,turn,pivot,start,brake,land,coil,slide}=action
+  const {mx,mz,jump,fall,turn,pivot,start,brake,land,coil,slide,walk,mps,driftX,driftZ,change}=action
   const step=abs(turn),bounce=land+.8*coil
-  const drive=sat(speed+slide),gait=speed*(1-hover)*(1-jump)*(1-slide)
+  const drive=sat(speed+slide),gait=speed*(1-hover)*(1-jump)*(1-slide)*(1-.94*change)
   const vault=jump*(1-raise)*(1-push)
   const carry=1-.79*raise
   const run=drive*(1-hover)*(1-jump)
   const heel=cos(pivot)*turn
   const anticipation=(start-.82*brake)*carry
-  cycle=(cycle+dt*mix(7.6,14.4,speed)*(1-hover*.71)*(1-.77*jump))%(2*PI)
+  // The passing pose and the stride length follow the actual velocity.
+  // At a standstill phase is held, never ticked by the idle clock.
+  const lateral=1-max(0,mz)**2
+  const tempo=mix(11-.5*lateral,6.6+.9*lateral,walk)
+  if(action.launch&&speed<.21)cycle=mx<-.2?PI:0
+  cycle=(cycle+dt*tempo*sat(mps/(walk>.7?1.1:2.6))*(1-hover)*(1-slide)*(1-jump))%(2*PI)
   const stride=-sin(cycle)*gait
   const rest=!!s.study,a=raise*(1-push)
   // Planted heel, trailing toe. A small pause at the end of the shift
@@ -59036,18 +59136,18 @@ function createWeaver(){
   const drift=sin(phase*.5-.32)
   frame.rotation.x=1.47*death
   frame.position.y=death*.21
-  const down=gait*(3.8+1.75*cos(2*cycle))+5*slide+8*coil+9*land+step*(2.3+1.7*cos(2*pivot))
-  hips.position.set(1.2*cos(cycle)*gait+still*(3.1+.92*sway)+1.47*heel-.81*mx*brake,
-    110-down+.34*breath-still*(1.46+.72*lag),.7*still+1.5*brake*mz)
+  const down=gait*mix(3.8+1.75*cos(2*cycle),4.8-2.55*cos(2*cycle),walk)+1.76*brake+.75*start+5*slide+8*coil+9*land+step*(2.3+1.7*cos(2*pivot))
+  hips.position.set(driftX+(1.55+1.4*walk)*cos(cycle-.15)*gait+still*(3.1+.92*sway)+1.47*heel-.81*mx*brake,
+    110-down+.34*breath-still*(1.46+.72*lag),.7*still+driftZ+.56*brake*mz)
   hips.rotation.set(-.046*run*mz-.067*slide*mz+.024*still-.057*bounce,
-    .33*waist-.32*mx*run+.117*stride-.19*turn+.13*heel+.24*vault,
-    .049*still+.015*lag*still-.066*mx*run-.075*slide*mx,'YXZ')
-  const tipIn=.13*run*mz+.15*slide*mz+.113*anticipation*mz
+    .33*waist-.32*mx*run+(.155-.056*walk)*stride-.19*turn+.13*heel+.24*vault,
+    .049*still+.015*lag*still-.066*mx*run-.075*slide*mx-.043*gait*cos(cycle-.27),'YXZ')
+  const tipIn=.133*run*mz*(1-.69*walk)+.15*slide*mz+.113*anticipation*mz
   body.rotation.set(-tipIn+.104*a-.2*push+.19*hurt+.011*breath-.043*poise-.19*bounce+.1*vault*(1-1.4*fall),
-    -.37*waist+.043*lag*poise+.24*a+.23*push-.18*stride+.19*mx*run+.27*turn-.13*heel-.12*vault,
-    -.082*mx*run+.013*wind-.116*still+.03*tilt*poise+.097*a-.11*push-.18*slide*mx-.105*anticipation*mx+.045*turn,'YXZ')
+    -.37*waist+.043*lag*poise+.24*a+.23*push+.245*gait*sin(cycle-.31)+.19*mx*run+.27*turn-.13*heel-.12*vault,
+    +.063*gait*cos(cycle-.47)-.082*mx*run+.013*wind-.116*still+.03*tilt*poise+.097*a-.11*push-.18*slide*mx-.105*anticipation*mx+.045*turn,'YXZ')
   head.rotation.set((rest?0:.008)+.085*drawn-.062*push-.76*body.rotation.x-.08*poise+.11*vault*(1-1.8*fall),
-    -.9*(hips.rotation.y+body.rotation.y)-.09*lean+.054*drift*poise+.25*turn,
+    -.9*(hips.rotation.y+body.rotation.y)-.09*lean+.054*drift*poise+.22*turn+.23*(s.lookAhead||0),
     .016*breath-.63*body.rotation.z-.049*poise-.086*turn,'YXZ')
   shaft.visible=pet.visible=!rest
   for(const {tail,f,back} of streamers)tail.rotation.set((back?-1:1)*(.038+.024*wind+.13*drive+.115*raise),f*.052*wind,f*.025*breath+.051*lean)
@@ -59070,16 +59170,19 @@ function createWeaver(){
    right.lower.rotation.set(2.10+.037*lag*poise-.23*a-.28*push,.54-.34*a-.22*push,-.13+.17*a,'ZXY')
    right.wrist.rotation.set(-.6+.20*a-.14*push,.58-.29*a,-.19+.048*tilt*poise+.24*a+.3*push)
   }
-  if(!rest)motion.upper(action,left,right,gait,cycle,raise,push)
+  if(!rest)motion.upper(action,right,gait,cycle,raise,push)
   left.fingers.rotation.x=rest?0:.28*(1-raise)*(1-.66*run)-.14*push-.18*vault
   right.fingers.rotation.x=rest?0:1.27
   grasp.getWorldPosition(local);frame.worldToLocal(local)
   shaft.position.copy(local)
   // Keep the canopy clear of the head and open to catch a descent.
-  const sail=run*carry
-  axis.set(mix(.21+.038*tilt*poise+.33*a+.49*push+sail*(.21-.18*mx)+.16*turn,.035+.07*mx,vault),
+  const sail=run*carry*(1-.58*walk)
+  const gripFlow=1-Math.exp(-dt*13)
+  staffRoll=mix(staffRoll,-.074*stride-.078*anticipation*mx+.093*turn,gripFlow)
+  staffPitch=mix(staffPitch,.041*gait*sin(2*cycle-.77)+.057*anticipation*mz,gripFlow)
+  axis.set(mix(.21+staffRoll+.038*tilt*poise+.33*a+.49*push+sail*(.21-.18*mx)+.16*turn,.035+.07*mx,vault),
            mix(.98+.024*lag-.44*push-.115*sail-.28*slide,.99,vault),
-           mix(.124+.034*tilt*poise-.08*a+.61*push+sail*(.065+.046*mz)+.27*slide*mz,.28+.1*fall,vault)).normalize()
+           mix(.124+staffPitch+.034*tilt*poise-.08*a+.61*push+sail*(.065+.046*mz)+.27*slide*mz,.28+.1*fall,vault)).normalize()
   shaft.quaternion.setFromUnitVectors(Y,axis)
   shaft.rotateY(.23+.052*tilt-.58*a+.55*push-.1*drive-.51*turn+.34*vault)
   if(!rest){
@@ -59089,7 +59192,9 @@ function createWeaver(){
   // Familiar guards the opposite shoulder. Offset its beat from the body.
   pet.position.set(-61-4*sin(t*2.34)-15*raise-11*push-17*mx*drive-8*vault,186+5*sin(t*3.17)-24*raise+18*push-25*vault*(1-1.8*fall),6+6*wind+24*drive+21*slide)
   pet.rotation.set(.1*breath,.37*sin(t*1.44)-.58,.14*sin(3*t+.5))
-  const pose={...action,asc:max(0,root.position.y),t,dt,charge,hover,drive,lean,dash,raise,push,wind,gait,cycle,direction,fold,study:rest,grip:local,axis,spin,still,lag,tilt,poise,canopy}
+  // Wind pressure follows travel speed, independent of the gait blend.
+  const wake=sat(speed*(1-.64*walk)+slide)
+  const pose={...action,asc:max(0,root.position.y),t,dt,charge,hover,drive:wake,lean,dash,raise,push,wind,gait,cycle,direction,fold,study:rest,grip:local,axis,spin,still,lag,tilt,poise,canopy}
   skull(pose);hem(pose);umbrella(pose);flutter(pose);finish.charge(.8*charge+push)
   api.castGlow.setRGB(.35*hurt+.013*charge,.033*hurt,.028*hurt+.018*charge)
  }
@@ -61108,7 +61213,7 @@ function animateWind(dt,t,tip){
  if(player.casting){
   for(let i=0;i<68;i++){
    const b=windSeed[i],f=t*(3+3*b.t)+b.a,r=(.12+.35*player.charge)*(.56+b.r)
-   const k=(.011+.026*b.w)*(.42+player.charge*.68)
+   const k=(.009+.021*b.w)*(.42+player.charge*.68)
    ;(i%6?ash:veins).put(tip.x+r*sin(f),tip.y+r*.5*sin(1.5*f),tip.z+r*.65*cos(f),k,k,k*(1+2*b.d),i%6?[0x271743,0x9b0929,0xa63504,0x3b7eab][spellIndex]:spellBook[spellIndex].color,f,f*.7,f*.9)
   }
  }
@@ -61129,7 +61234,7 @@ function animateWind(dt,t,tip){
   const j=cloud||i%7===0,k=i%6===1
   const ang=q.a-u*(1.7+q.v*1.3)+h*.51
   const r=s*(low?(1+q.r*7.2)*(1-prog*.62):throat(h)*(j?1.33+q.r*1.16:1+q.r*.27))*span
-  const w=strength*s*(low?.04+.124*q.w:(.037+.16*q.w)*(1+h*.033))*(cloud?1.43:j?.46:1)
+  const w=.8*strength*s*(low?.04+.124*q.w:(.037+.16*q.w)*(1+h*.033))*(cloud?1.43:j?.46:1)
   const c=k?(i%2===0?0xb7a9f9:0x8f80d1):cloud?[0x363041,0x423848,0x675565,0x514557][i%4]:j?[0x151326,0x63505d,0x303039,0x977775,0x363048][i%5]:[0x100e22,0x242039,0x171628,0x392748,0x45315f,0x28213f,0x291935][i%7]
   const streak=k||(!j&&q.d>.4)
   ;(k?veins:ash).put(m.x+r*sin(ang),m.y,m.z+r*cos(ang),w*(streak?2.5:1),w*(k?.12:.78),w*(k?.32:.86),c,j?q.a+u:0,ang,j?q.d*2+u*2:-.15)
@@ -61146,7 +61251,7 @@ function animateWind(dt,t,tip){
    const m=axis(a,h,u),r=s*span*throat(h)*(1.18+.24*(j%4))
    m.x+=sin(v)*r;m.z+=cos(v)*r
    if(last){
-    const d=m.clone().sub(last),len=d.length(),w=.041*s*strength*sin(i*PI/35)
+    const d=m.clone().sub(last),len=d.length(),w=.034*s*strength*sin(i*PI/35)
     veins.put(m.x-d.x*.5,m.y-d.y*.5,m.z-d.z*.5,len+.015,w,w,j%4?0x9b80d4:0xffe2ff,0,-Math.atan2(d.z,d.x),Math.asin(clamp(d.y/len,-1,1)))
    }
    last=m
@@ -61243,9 +61348,10 @@ const bloodArt=(()=>{
  const scale=V(),matrix=new T.Matrix4()
  function crystal(){
   const g=new T.BufferGeometry(),pos=[],col=[],c=new T.Color()
-  function triangle(a,b,d,hex){
+  function triangle(a,b,d,hex,polish=0){
    c.set(hex);pos.push(...a,...b,...d)
-   for(let k=0;k<3;k++)col.push(c.r,c.g,c.b)
+   col.push(c.r+polish,c.g+.63*polish,c.b+.47*polish)
+   for(let k=1;k<3;k++)col.push(c.r,c.g,c.b)
   }
   // Crimson broadhead, silver tang, split black flights. The tip is
   // exactly at the local origin, so the flare lands on the last frame.
@@ -61256,7 +61362,15 @@ const bloodArt=(()=>{
   const point=([y,r],j)=>[r*cos(j*PI/2),y,r*sin(j*PI/2)]
   for(let i=0;i<rings.length-1;i++)for(let j=0;j<4;j++){
    const a=point(rings[i],j),b=point(rings[i],j+1),d=point(rings[i+1],j),e=point(rings[i+1],j+1)
-   triangle(a,b,d,facets[i][j]);triangle(b,e,d,facets[i][j])
+   if(i===0){
+    // Keep the broadhead silhouette. A narrow bevel runs down each
+    // cutting edge and catches a pale reflection at the point.
+    const ridge=[d[0]*.89+e[0]*.11,d[1],d[2]*.89+e[2]*.11]
+    triangle(a,d,ridge,j%2?0xff994d:0xffdae2,.42)
+    triangle(a,ridge,e,facets[i][j],.33)
+   }else{
+    triangle(a,b,d,facets[i][j]);triangle(b,e,d,facets[i][j])
+   }
   }
   for(const k of [-1,1]){
    triangle([0,.71,0],[k*.7,.98,0],[0,.89,0],0x26091f)
@@ -61384,10 +61498,10 @@ const bloodArt=(()=>{
    const reach=size*(1+.036*sin(9*a+v*6))
    const h=w*lift*(.17+.59*tr+.23*cos(5*a+v*8))
    const dx=p.x+x*reach,dz=p.z+z*reach
-   light.put(dx,.12,dz,reach*6.5/n,.08*lift,.17*lift,j%4?scarlet:silver,0,a)
+   light.put(dx,.12,dz,reach*6.5/n,.062*lift,.134*lift,j%4?scarlet:silver,0,a)
    if(h>.03){
-    shade.put(dx,.1+h*.45,dz,reach*6/n,h,.12*lift,j%3?ruby:0x3b081d,.26,a)
-    light.put(dx+x*h*.14,.11+h,dz+z*h*.14,reach*5/n,.052*lift,.12*lift,scarlet,.26,a)
+    shade.put(dx,.1+h*.45,dz,reach*5.85/n,h,.095*lift,j%3?ruby:0x3b081d,.26,a)
+    light.put(dx+x*h*.14,.11+h,dz+z*h*.14,reach*5/n,.04*lift,.1*lift,j%8?scarlet:0xff9bad,.26,a)
     if((full||j%3===1)&&tr>.28){
      at.set(dx,.03,dz)
      top.set(dx+x*h*.61,.09+h*(1.38+tr),dz+z*h*.61)
@@ -61418,8 +61532,15 @@ const bloodArt=(()=>{
     const run=top.distanceTo(low)*1.56
     if(run>.001){
      const theta=Math.atan2(dir.x,dir.z),pitch=-Math.asin(clamp(dir.y,-1,1))
-     at.copy(top).addScaledVector(dir,run*.5)
-     light.put(at.x,at.y,at.z,w*.19,w*.19,run,rand(q.seed)>.73?silver:scarlet,pitch,theta)
+     // A contiguous taper, with a tiny glint chasing the nock. Three
+     // thinner segments share the existing emissive batch.
+     const pulse=.5+.5*cos(21*f+q.seed)
+     for(let n=0;n<3;n++){
+      const width=w*(.159-.043*n)
+      at.copy(top).addScaledVector(dir,run*(n+.5)/3)
+      const tone=n===2?ruby:n===1?scarlet:pulse>.74?silver:0xff5971
+      light.put(at.x,at.y,at.z,width,width,run*.335,tone,pitch,theta)
+     }
     }
    }else{
     const k=smooth(v/.079)*ease((.58-v)/.34),h=q.length*.43*k
@@ -61430,7 +61551,7 @@ const bloodArt=(()=>{
      for(let j=0;j<4;j++){
       const ang=q.seed+j*1.57,d=f*(.62+rand(q.seed+j)*1.24)*s
       const c=(1-f)*w
-      light.put(q.to.x+d*sin(ang),.09+sin(PI*f)*(.4+.56*rand(q.seed-j))*s,q.to.z+d*cos(ang),c*.46,c*.51,c*2,j===0?silver:scarlet,2*f-.85,ang)
+      light.put(q.to.x+d*sin(ang),.09+sin(PI*f)*(.4+.56*rand(q.seed-j))*s,q.to.z+d*cos(ang),c*.35,c*.39,c*1.84,j===0?silver:scarlet,2*f-.85,ang)
      }
     }
    }
@@ -61445,14 +61566,14 @@ const bloodArt=(()=>{
   }
   for(let j=max(0,b.index-2);j<b.index;j++){
    const age=u-.54-j*b.volleyTime
-   crown(a.p,r,age/.69,(j%3?.78:1.48)*s*fade,96)
+   crown(a.p,r,age/.69,(j%3?.78:1.48)*s*fade,120)
   }
   if(left<.61){
    const f=clamp(1-left/.61)
    top.copy(b.center);low.lerpVectors(top,a.p,smooth(f*1.78))
    spear(low,top,1.12*s*ease(left/.15))
-   crown(a.p,r*1.1,(f-.32)/.76,3.8*s,128,true)
-   crown(a.p,r*.81,(f-.47)/.62,2.54*s,96,true)
+   crown(a.p,r*1.1,(f-.32)/.76,3.8*s,144,true)
+   crown(a.p,r*.81,(f-.47)/.62,2.54*s,112,true)
   }
   light.end();shade.end()
   arrows.instanceMatrix.clearUpdateRanges()
@@ -61490,20 +61611,22 @@ const meteorArt=(()=>{
   }
   for(let x=-n;x<=n;x++)for(let y=-n;y<=n;y++)for(let z=-n;z<=n;z++){
    const r=hypot(x,y,z),j=seed(x*134+y*44+z)
-   if(r>n+.32*j||r<n-1.32)continue
+   if(r>n+.32*j||r<n-1.16)continue
    let d=-2,b=-2
    for(const c of centers){
     const f=(x*c[0]+y*c[1]+z*c[2])/r
     if(f>d){b=d;d=f}else if(f>b)b=f
    }
-   const edge=(d-b)*n+.13*j,hot=edge<.39||r<n-.93
+   const edge=(d-b)*n+.13*j,hot=edge<.42||r<n-.84
    const step=1/n
-   cells.push({x:x*step,y:y*step,z:z*step,w:step*(hot?1.04:1.12+j*.44),
-    hot,c:hot?lava[edge<.22?4:edge<.35?3:1]:rock[edge<.61?4:Math.floor(4*j)]})
+   cells.push({x:x*step,y:y*step,z:z*step,w:step*(hot?1.02:1.09+j*.31),
+    hot,c:hot?lava[edge<.12?5:edge<.23?4:edge<.36?3:1]:rock[edge<.61?4:Math.floor(4*j)]})
   }
   return cells
  }
- const small=shell(4),large=shell(8)
+ // A finer surface lattice, still hollow. The outer impact radii and
+ // shard trajectories are independent of the voxel pitch.
+ const small=shell(5),large=shell(10)
  // Soft atmospheric bleed in the rain is additive, never an opaque disc.
  const glowMap=(()=>{
   const c=document.createElement('canvas');c.width=c.height=96
@@ -61601,13 +61724,13 @@ const meteorArt=(()=>{
     // Chunks spall out along the ground. Stagger the arc lengths so the
     // broad front of the pressure wave reads through the short flame.
     const age=(a.elapsed-o.impact)/.69
-    if(age<1)for(let i=0;i<42;i++){
+    if(age<1)for(let i=0;i<48;i++){
      const angle=2.4*i+b,z=seed(i+17),x=sin(angle),y=cos(angle)
      const d=r*(.54+smooth(age*.86)*(1.84+z*2.12))
      const height=.117+r*(2.4+4*z)*age*(1-age)
-     const w=r*(1-age)*(.046+.09*z)
-     ;(i%3?fire:stone).put(p.x+x*d,height,p.z+y*d,w,w*1.55,w,
-       i%3?lava[age>.62?1:4]:rock[2],age*9+z,angle,-age*4)
+     const w=r*(1-age)*(.035+.071*z)
+     ;(i%3?fire:stone).put(p.x+x*d,height,p.z+y*d,w,w*(i%5?1.53:2.56),w*.84,
+       i%3?lava[age>.62?1:age>.3?3:i%5?4:5]:rock[2],age*9+z,angle,-age*4)
     }
     continue
    }
@@ -61638,27 +61761,28 @@ const meteorArt=(()=>{
    // fracture behind it, keeping the unlit rock legible in daylight.
    const normal=path.clone().normalize(),cross=V(1,0,0).cross(normal).normalize()
    const side=normal.clone().cross(cross)
-   for(let i=0;i<30;i++){
-    const phi=TAU*i/30+t*1.8
+   for(let i=0;i<36;i++){
+    const phi=TAU*i/36+t*1.8
     const rad=(.92+.058*sin(phi*5+b))*r,dx=cos(phi)*rad,dz=sin(phi)*rad
-    const depth=(-.405+.24*sin(3*phi+t*4))*r,w=r*(.104+.061*seed(i))
+    const depth=(-.405+.24*sin(3*phi+t*4))*r,w=r*(.078+.054*seed(i))
     fire.put(pos.x+cross.x*dx+side.x*dz+depth*normal.x,
      pos.y+cross.y*dx+side.y*dz+depth*normal.y,pos.z+cross.z*dx+side.z*dz+depth*normal.z,
      w,w*1.48,w,i%5?0xffbf45:0xfff7b3,phi,t*.71,phi)
    }
    // Flame tongues at different angular velocities envelope the core,
    // then narrow into a long stream of glowing grit and cold cinders.
-   const n=final?620:148
+   const n=final?690:172
    for(let i=0;i<n;i++){
     const u=(seed(i)+t*(.72+.32*seed(i+17)))%1,wake=(1-u)
     const theta=i*2.4+b+u*3.4+t*.73
     const spark=i%7===0,smoke=i%5===0&&u>.43
     const spread=r*((spark?1.7:1)*(.38+.67*wake)+.27*sin(11*u+theta))
     const y=r*(u*(final?7.9:10.6)*(.55+.65*seed(i+22))+.13)
-    const k=r*(spark?.056:smoke?.31:.24)*(.31+.74*seed(i+82))*wake**.55
-    const c=smoke?0x544147:spark?lava[4]:lava[Math.floor((.74+.22*seed(i))*wake*5)]
+    const k=r*(spark?.042:smoke?.24:.186)*(.33+.72*seed(i+82))*wake**.55
+    const c=smoke?0x544147:spark?lava[4]:lava[Math.floor((.77+.23*seed(i))*wake*5)]
+    const glint=.5+.5*cos(21*u+theta)
     ;(smoke?stone:fire).put(pos.x+y*path.x+spread*sin(theta),pos.y+y,
-     pos.z+y*path.z+spread*cos(theta),k,k*(spark?4.4:1.85),k,c,Math.atan(path.z),0,-Math.atan(path.x))
+     pos.z+y*path.z+spread*cos(theta),k,k*(spark?5.3:1.8+.58*glint),k*.89,c,Math.atan(path.z),0,-Math.atan(path.x))
    }
   }
   for(let i=halo;i<halos.length;i++)halos[i].visible=false
@@ -61678,13 +61802,16 @@ const iceArt=(()=>{
  function quartz(){
   const p=[],c=[],geo=new T.BufferGeometry(),shade=new T.Color()
   const rings=[[0,.68,0x174aa5],[.12,.93,0x2361be],[.49,1,0x37aceb],
-   [.515,.95,0x91eaff],[.54,.94,0x3ebbea],[.76,.72,0x65e5fc],[.78,.67,0xecffff],[1,.008,0xcaffff]]
+   [.503,.965,0x95faff],[.519,.96,0x37a8e3],[.75,.73,0x57cef5],[.79,.67,0x88f5ff],[1,.008,0xeaffff]]
   function point(i,j,l){
    const [h,r,col]=rings[j],a=i*TAU/6
-   p.push(r*cos(a)+h*h*.21,h+sin(2*a)*.046*r,r*sin(a))
+   const fault=sin(2*a+.7)*.063+cos(a-.72)*.057
+   p.push(r*cos(a)+h*h*.21,h+(j?fault*r:0),r*sin(a))
    shade.setHex(col).multiplyScalar(l)
+   if(j>1&&i%3===1)shade.lerp(white,j===6?.85:.20)
    c.push(shade.r,shade.g,shade.b)
   }
+  const white=new T.Color(0xeaffff)
   for(let i=0;i<6;i++)for(let j=0;j<rings.length-1;j++){
    const v=[.47,1.38,.75,1.07,.42,.88][i]
    point(i,j,v);point(i,j+1,v);point(i+1,j,v*.79)
@@ -61820,7 +61947,7 @@ const iceArt=(()=>{
      const f=progress*j/32,tw=f*12-u*16+k*TAU/3
      const w=sin(f*PI)*s*(.21+.42*f)
      to.set(lerp(palm.x,p.x,f)+dz*w*cos(tw),lerp(palm.y,.16,f)+w*(.54+sin(tw)),lerp(palm.z,p.z,f)-dx*w*cos(tw))
-     glint(from,to,(.038+f*.094)*s*spill,k===0?0xedffff:k===1?0x50daff:0x2178df)
+     glint(from,to,(.032+f*.078)*s*spill,k===0?0xedffff:k===1?0x50daff:0x2178df)
      from.copy(to)
     }
    }
@@ -61833,7 +61960,7 @@ const iceArt=(()=>{
    const attack=smooth(a0/.125)*(1-ease((a0-.25)/.48))
    const h=(attack*(.7+2.7*q.w)+.14*q.t)*fade*s
    const d=w*(.64+q.t*.48)*side
-   floes.put(x,.073+q.d*.023,z,w*(1+.63*q.w)*fade,.07,length/29+.13,0x357db9,0,yaw+.07*q.t)
+   floes.put(x,.073+q.d*.023,z,w*(1+.5*q.w)*fade,.048,length/36+.1,0x357db9,0,yaw+.16*q.t)
    spire(x+dz*d,0,z-dx*d,.14+h*.09,h,.43,yaw,-side*.52)
    if(j%3===0)mist(x,.37,z,1.7*w,.47*attack*fade)
   }
@@ -61857,11 +61984,20 @@ const iceArt=(()=>{
     const slope=.12+.47*q.r+.48*burst,rot=yaw+angle
     spire(x,-.09,z,w,h,slope,rot,.26*sin(q.a*4),.79+.33*q.d+burst*.64)
     if(i%3===1)spire(x+.31*s,-.03,z-.2*s,w*.45,h*.66,slope+.27,rot+.38,-.19)
-    floes.put(x,.07+q.v*.042,z,(1.43+q.w*1.7)*s*tide,.092*tide,(.66+q.r*2.55)*s*tide,
-     i%5===0?0x84d5e9:i%2?0x427db8:0x3c9bc8,.013*q.v,rot,.018)
+    // Crack the broad square plates into short, offset panes. Their
+    // combined footprint stays within the original moving front.
+    const slab=(1.43+q.w*1.7)*s*tide,depth=(.66+q.r*2.55)*s*tide
+    const vx=cos(rot),vz=sin(rot),level=.078+q.v*.037
+    for(let j=-1;j<=1;j++){
+     const offset=j*slab*.33
+     const tone=j===0?0x397dbb:j===1?0x57adc9:i%5?0x4296c7:0x85cfe8
+     floes.put(x+vx*offset,level+.008*j,z-vz*offset,slab*.33,.057*tide,
+      depth*(j===0?1:.61+.24*q.t),tone,.012*q.v,rot+j*.088,.02)
+    }
+    if(i%2===0)spark.put(x+vz*depth*.49,level+.028,z+vx*depth*.49,slab*.30,.019,.025,0xacfbff,0,rot)
     if(i%3===0){
-     const fog=.12+.27*swell
-     mist(x,.18+s*(.41+.91*swell)*q.r,z,s*(2.5+q.r*2.8),fog*open*fade)
+     const fog=.09+.21*swell
+     mist(x,.18+s*(.41+.81*swell)*q.r,z,s*(2.44+q.r*2.65),fog*open*fade)
     }
     if(i%2===0){
      const y=h*.55
@@ -61887,11 +62023,14 @@ const iceArt=(()=>{
    for(let i=0;i<625;i++){
     const q=seed[400+i],v=(age*(.51+.55*q.v)+q.t)%1
     const ang=q.a+.36*v,r=front*(q.r+.14*v+burst*.27)
-    const k=(.023+.093*q.w)*s*fade*sin(v*PI)*(1+burst*2)
+    const k=(.018+.073*q.w)*s*fade*sin(v*PI)*(1+burst*1.88)
     const y=.19+(4*q.d+.22+burst*4)*s*4*v*(1-v)
     const x=p.x+sin(ang)*r,z=p.z+cos(ang)*r
-    if(i%5===0)spire(x,y,z,k*1.4,k*5,v*9,ang,v*4)
-    else spark.put(x,y,z,k,k*(i%2?1.22:3.76),k,i%3?0xdbffff:0x49bcff,v*7,ang,v*3)
+    if(i%5===0)spire(x,y,z,k*1.24,k*5.45,v*9,ang,v*4,.84+.53*q.r)
+    else{
+     const flash=sin(v*24+ang)>.87
+     spark.put(x,y,z,k,k*(i%2?1.52:4.12),k*.73,flash?0xffffff:i%3?0xaffaff:0x49bcff,v*7,ang,v*3)
+    }
    }
   }
   // A hinged cage at each affected enemy reads as a freeze, not a stun.
@@ -62032,7 +62171,7 @@ function actionBar(h,full){
  nice($('#chant'),storm?live.finisher:h.casting?'松开':'吟唱')
 }
 UI.bars.innerHTML='<i><b></b></i><i><b></b></i> <kbd>Shift</kbd> 瞬步'
-const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>跳跃</span><span><kbd>左键</kbd>吟唱</span><span><kbd>右键拖动</kbd>环视</span><span><kbd>Tab</kbd>换锁</span>'
+const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>X</kbd>慢走</span><span><kbd>空格</kbd>跳跃</span><span><kbd>左键</kbd>吟唱</span><span><kbd>右键拖动</kbd>环视</span><span><kbd>Tab</kbd>换锁</span>'
 UI.guide.innerHTML=normalHint
 const stars=Array.from(document.querySelectorAll('#blinks b'))
 const tmp=V()
@@ -62128,7 +62267,7 @@ function pause(){
  WarAudio.scene(false);music.pause()
  $('#panel').hidden=false;$('#resume').hidden=false
  nice($('h2'),'暂停')
- $('article p').innerHTML='按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，空格跳跃，Tab 换锁。Shift 或轻点右键瞬步可保留吟唱。'
+ $('article p').innerHTML='按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃，Tab 换锁。Shift 或轻点右键瞬步可保留吟唱。'
  nice($('#stats'),'右键拖动或方向键环视　 ·　 C 切换镜头　 ·　 M 声音　 ·　 F 全屏')
 }
 function finish(won){
@@ -62171,7 +62310,7 @@ function reset(){
  player.p.set(0,0,12);player.v.set(0,0,0);player.dest.set(0,0,-6)
  player.dashDir.set(0,0,0);movement.set(0,0,0)
  Object.assign(player,{hp:120,yaw:0,casting:false,charge:0,release:0,dash:0,safe:0,stacks:2,hurt:0,recovery:0,
-   floating:0,jump:0,vy:0,coil:0,land:0,jumpBuffer:0,grounded:true})
+   floating:0,jump:0,vy:0,coil:0,land:0,jumpBuffer:0,grounded:true,walk:0,moveX:0,moveZ:0,mps:0,lookAhead:0})
  time=elapsed=countdown=chain=combo=record=kills=damage=broken=stage=stageKills=casts=slow=halt=shake=slam=whiteout=age=look=0
  clearSpells();storm=forced=locked=null;rainWake.clear()
  keys.clear();joystick.set(0,0,0);fx.clear();wind.stop();WarAudio.cancel()
@@ -62298,11 +62437,20 @@ function updateLift(h,dt){
  if(!h.jump)h.p.y=h.floating+.17*sin(PI*h.dash/.32)
  h.grounded=!h.jump&&h.p.y<.04
 }
+// Elliptical speed limits keep a diagonal input from stretching the stride.
+function locomotionLimit(x,z,walk){
+ const inv=1/(hypot(x,z)||1),sideways=x*inv,along=z*inv
+ const walkRate=1/(hypot(sideways/1.2,along/(z<0?1.4:1.85))||1)
+ const runRate=1/(hypot(sideways/4.1,along/(z<0?3.6:5.4))||1)
+ return lerp(runRate,walkRate,walk)
+}
 function turnPlayer(h,dt){
  const free=lens.manual>0&&!h.casting&&!storm&&(!forced||forced.dead)
  const offscreen=!locked||locked.dead||abs(heroThreat(locked).ang)>1.02
  const facing=(free&&offscreen)||flat(h.p,h.dest)<=1.5?look:heading(h.p,h.dest)
- h.yaw+=clamp(turn(h.yaw,facing)*blend(11,dt),-8.5*dt,8.5*dt)
+ const delta=turn(h.yaw,facing)
+ h.lookAhead=lerp(h.lookAhead,clamp(delta,-.9,.9),blend(17,dt))
+ h.yaw+=clamp(delta*blend(11,dt),-8.5*dt,8.5*dt)
 }
 function dash(){
  begin()
@@ -62403,8 +62551,17 @@ function step(dt){
   h.charge=min(1,h.charge+dt/2.12)
   if(h.charge>=1&&prev<1){wind.cue('ready');WarAudio.proc('ward',0)}
  }
- const desired=movement.clone().multiplyScalar(h.casting?5.7:7.8)
- h.v.lerp(desired,blend(h.jump?4.8:h.casting?6:10,dt))
+ const raw=movement.length(),localX=side(h.yaw).dot(movement),localZ=front(h.yaw).dot(movement)
+ const slowStep=keys.has('KeyX')||(raw>.001&&raw<.58)
+ h.walk=lerp(h.walk,slowStep?1:0,blend(13,dt))
+ const speedLimit=locomotionLimit(localX,localZ,slowStep?1:0)
+ const input=raw<.001?0:slowStep?min(1,raw*2):raw
+ const desired=movement.clone().multiplyScalar(input*speedLimit*(h.casting?.84:1)/(raw||1))
+ const reversing=h.v.dot(desired)<-.05
+ // Brake first. Steering through zero in one long frame would instantly
+ // swap the forward and trailing feet.
+ if(reversing&&!h.jump&&h.v.lengthSq()>.14)h.v.multiplyScalar(exp(-25*dt))
+ else h.v.lerp(desired,blend(h.jump?4.8:h.casting?9:!input?15:14,dt))
  if(h.dash>0){
   const prev=h.p.clone()
   h.p.addScaledVector(h.dashDir,dt*(12+14*h.dash/.32));h.dash=max(0,h.dash-dt)
@@ -62486,7 +62643,7 @@ function adjustHeading(dt,h,t){
  if(!manual)lens.inputPitch*=exp(-dt*2.48)
  lens.pitchOffset=lerp(lens.pitchOffset,lens.inputPitch,blend(26,dt))
  const d=flat(h.p,h.dest),face=turn(look,heading(h.p,h.dest)),casting=h.casting||storm
- const lateral=side(look).dot(h.v)/7.8
+ const lateral=side(look).dot(h.v)/4.1
  const strafe=max(abs(lateral),h.dash>0?abs(h.dashDir.dot(side(look))):0)
  let sum=0,weight=0,pressure=0
  for(const e of foes){
@@ -62535,7 +62692,7 @@ function wallFraction(a,b){
 function framing(dt){
  const h=player,p=h.p,a=storm
  const {pressure,manual,strafe,lateral}=adjustHeading(dt,h,time)
- const walk=clamp(h.v.length()/7.8),distance=flat(h.dest,p)
+ const walk=clamp(h.v.length()/5.4),distance=flat(h.dest,p)
  const progress=a?a.elapsed:0
  // Cast: settle, let the palm lead, briefly follow the strike, then reveal
  // the wind column from below. A dodge or a warning releases the shot.
@@ -62662,9 +62819,92 @@ const rainWake=(()=>{
 })()
 
 ;
+// Only the water and sunlight passes see this mesh. Keep the real
+// Object3D hierarchy, materials, skin palette and morph channels. Reusing
+// the same rig avoids a second skeleton animation and keeps the cast exact.
+function makeMirrorRig(root){
+ const entries=[],cache=new Map(),live=[]
+ function reduce(mesh){
+  const src=mesh.geometry,p=src.attributes.position
+  // The membrane has two closely spaced layers with different morph
+  // targets. Joining them would invert its underside as it folds up.
+  if(!src.index||p.count<4600||src.groups.length||mesh.material.name==='Parasol taffeta'||mesh.name.startsWith('Ivory'))return null
+  const moving=p.usage===T.DynamicDrawUsage
+  const seam=src.morphTargetsRelative&&src.morphAttributes.position?.length
+  // A 1.6 cm cell is smaller than a sun texel (70m / 3072). Keep the
+  // skinned locks and the ruffled edges of the sleeves a little finer.
+  const cell=mesh.isSkinnedMesh?.011:moving?.0135:.016
+  const inv=mesh.matrixWorld.getMaxScaleOnAxis()/cell
+  const map=new Map(),ids=new Uint32Array(p.count)
+  const pick=[],distance=[],pos=p.array
+  for(let i=0;i<p.count;i++){
+   const x=pos[3*i]*inv,y=pos[3*i+1]*inv,z=pos[3*i+2]*inv
+   const X=Math.round(x),Y=Math.round(y),Z=Math.round(z)
+   // Reserve the mirrored skirt's exact centreline, even at the pleats.
+   const key=(seam&&x===0?-1:X)+1024*Y+1048576*Z
+   const score=(x-X)**2+(y-Y)**2+(z-Z)**2
+   let k=map.get(key)
+   if(k===undefined){k=pick.length;map.set(key,k)}
+   if(distance[k]===undefined||score<distance[k]){pick[k]=i;distance[k]=score}
+   ids[i]=k
+  }
+  const triangles=[],idx=src.index.array
+  for(let i=0;i<idx.length;i+=3){
+   const a=ids[idx[i]],b=ids[idx[i+1]],c=ids[idx[i+2]]
+   if(a!==b&&a!==c&&b!==c)triangles.push(a,b,c)
+  }
+  if(!triangles.length||triangles.length>idx.length*.85)return null
+  // Pick actual source vertices rather than interpolating bone indices
+  // or combining UV islands. All attributes use the same correspondence.
+  function sample(attribute){
+   const {array,itemSize,normalized}=attribute
+   const out=new array.constructor(pick.length*itemSize)
+   for(let j=0;j<pick.length;j++){
+    const from=pick[j]*itemSize
+    for(let i=0;i<itemSize;i++)out[j*itemSize+i]=array[from+i]
+   }
+   return new T.BufferAttribute(out,itemSize,normalized)
+  }
+  const g=new T.BufferGeometry()
+  g.setIndex(triangles)
+  for(const [key,att] of Object.entries(src.attributes))g.setAttribute(key,sample(att))
+  g.morphTargetsRelative=src.morphTargetsRelative
+  for(const [key,atts] of Object.entries(src.morphAttributes))g.morphAttributes[key]=atts.map(sample)
+  if(src.boundingSphere)g.boundingSphere=src.boundingSphere.clone()
+  if(moving){
+   const out=g.attributes.position.setUsage(T.DynamicDrawUsage)
+   live.push({p,out,offsets:Uint32Array.from(pick,i=>3*i),version:p.version})
+  }
+  return g
+ }
+ root.updateWorldMatrix(true,true)
+ root.traverse(mesh=>{
+  if(!mesh.isMesh)return
+  const src=mesh.geometry
+  if(!cache.has(src))cache.set(src,reduce(mesh))
+  const reduced=cache.get(src)
+  if(reduced)entries.push({mesh,src,reduced})
+ })
+ return function mirror(on){
+  if(on)for(const item of live){
+   if(item.version===item.p.version)continue
+   item.version=item.p.version
+   const src=item.p.array,dst=item.out.array,offsets=item.offsets
+   for(let i=0;i<offsets.length;i++){
+    const k=offsets[i],j=i*3
+    dst[j]=src[k];dst[j+1]=src[k+1];dst[j+2]=src[k+2]
+   }
+   item.out.needsUpdate=true
+  }
+  for(const e of entries)e.mesh.geometry=on?e.reduced:e.src
+ }
+}
+
+;
 // Rainport. Light is kept linear until the final film pass. The reflection
 // is rendered from below the asphalt and clipped at the water line.
 const weather=(()=>{
+ const mirrorRig=makeMirrorRig(rig.root)
  const hdr=renderer.extensions.has('EXT_color_buffer_float')
  const type=hdr?T.HalfFloatType:T.UnsignedByteType
  const ramp=()=>new T.WebGLRenderTarget(4,4,{type,depthBuffer:false})
@@ -62861,7 +63101,7 @@ const weather=(()=>{
   if(!prepared){environment();prepared=true}
   const w=canvas.width,h=canvas.height
   if(w!==color.width||h!==color.height){
-   color.setSize(w,h);reflected.setSize(w,h)
+   color.setSize(w,h);reflected.setSize(max(1,Math.round(w*.67)),max(1,Math.round(h*.67)))
    high.setSize(w>>1,h>>1);glow.setSize(w>>1,h>>1);aura.setSize(w>>3,h>>3);scatter.setSize(w>>3,h>>3)
    film.uniforms.pixel.value.set(1/w,1/h)
   }
@@ -62881,12 +63121,20 @@ const weather=(()=>{
   proj[2]=plane4.x;proj[6]=plane4.y;proj[10]=plane4.z+1;proj[14]=plane4.w
   view.projectionMatrixInverse.copy(view.projectionMatrix).invert()
   projection.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse)
+  // The reflected pass also updates the sun shadow. Restore the original
+  // rig before the main view, even if WebGL aborts during the water pass.
   street.visible=shower.visible=false
-  renderer.setRenderTarget(reflected);renderer.render(scene,view)
-  street.visible=shower.visible=true
+  try{
+   mirrorRig(true)
+   renderer.setRenderTarget(reflected);renderer.render(scene,view)
+  }finally{
+   mirrorRig(false)
+   street.visible=shower.visible=true
+  }
   renderer.shadowMap.autoUpdate=false
-  renderer.setRenderTarget(color);renderer.render(scene,camera)
-  renderer.shadowMap.autoUpdate=true
+  try{
+   renderer.setRenderTarget(color);renderer.render(scene,camera)
+  }finally{renderer.shadowMap.autoUpdate=true}
   blur(color,high,1,0,1);blur(high,glow,0,1);blur(glow,aura,1.7,0);blur(aura,scatter,0,1.7)
   plane.material=film;film.uniforms.pop.value=slam
   renderer.setRenderTarget(null);renderer.render(screen,ortho)
@@ -62971,8 +63219,9 @@ const portrait=(()=>{
  function locomotion(t){
   const curve=(a,b)=>ease(clamp((t-a)/(b-a)))
   const part=(a,b)=>curve(a,a+.19)*(1-curve(b,b+.19))
-  const angle=1.571*curve(1.66,2.83)+PI*.75*curve(3.64,4.74)
+  const angle=1.571*curve(2.18,3.17)+PI*.75*curve(3.64,4.74)
   const pace=part(.7,3.35)+part(3.98,5.36)+part(6.47,7.75)
+  const walk=1-curve(2.15,2.94)
   const lead=1-curve(5.55,6.1)
   const j=t-6.94,flight=8.2/10.5,airborne=j>=0&&j<flight
   const dash=t>=8.49?clamp(1-(t-8.49)/.32):0
@@ -62980,7 +63229,7 @@ const portrait=(()=>{
   const yaw=PI*(curve(5.72,6.42)+curve(9.17,9.97))
   const y=airborne?j*(8.2-10.5*j):.17*sin(PI*dash)
   return {yaw,y,arc:curve(6.45,7.17)*(1-curve(7.48,8.23)),input:{
-   strafe,forward,speed:pace,mx:strafe,mz:forward,dash,
+   strafe,forward,speed:pace,walk,mps:pace*locomotionLimit(strafe,forward,walk),mx:strafe,mz:forward,dash,
    coil:j<0?clamp(1+j/.075):0,vy:airborne?8.2-21*j:0,
    jump:airborne?1:0,land:j>=flight?clamp(1-(j-flight)*5.4):0}}
  }
@@ -63102,7 +63351,7 @@ addEventListener('keydown',e=>{
  if(k==='KeyM'){soundToggle();return}
  if(k==='KeyR'&&(mode==='end'||mode==='pause')){restart();return}
  if(mode==='pause'||mode==='end')return
- if(/^(Key[WASD]|Arrow)/.test(k)){if(!k.startsWith('Arrow'))begin();keys.add(k);keyMotion()}
+ if(/^(Key[WASDX]|Arrow)/.test(k)){if(!k.startsWith('Arrow')&&k!=='KeyX')begin();keys.add(k);keyMotion()}
  if(/^(Digit|Numpad)[1-4]$/.test(k)){selectSpell(Number(k.slice(-1))-1);return}
  if(k==='Space')requestJump()
  if(k==='ShiftLeft'||k==='ShiftRight')dash()
@@ -63151,8 +63400,12 @@ function renderFrame(dt){
  const h=player,cast=h.casting,level=h.charge>=1?2:h.charge>.37?1:0
  const dir=h.dest.clone().sub(up(h.p,1.2)).normalize()
  rig.root.position.copy(h.p);rig.root.rotation.y=h.yaw
- const right=side(h.yaw),ahead=front(h.yaw),strafe=right.dot(h.v)/7.8,forward=ahead.dot(h.v)/7.8
- rig.update(dt,{time,charge:cast?h.charge:0,casting:cast,forward,strafe,speed:h.v.length()/7.8,
+ const right=side(h.yaw),ahead=front(h.yaw),vx=h.moveX,vz=h.moveZ
+ const x=right.x*vx+right.z*vz,z=ahead.x*vx+ahead.z*vz
+ const pace=clamp(h.mps/locomotionLimit(x,z,h.walk)),inv=pace/(h.mps||1)
+ const strafe=x*inv,forward=z*inv
+ rig.update(dt,{time,charge:cast?h.charge:0,casting:cast,forward,strafe,speed:pace,
+  mps:h.mps,walk:h.walk,lookAhead:h.lookAhead,
   mx:h.dash>0?right.dot(h.dashDir):strafe,mz:h.dash>0?ahead.dot(h.dashDir):forward,
   jump:h.jump,vy:h.vy,land:h.land,coil:h.coil,grounded:h.grounded,air:!h.jump&&h.floating>.13,
   release:h.release,dash:h.dash/.32,hurt:h.hurt,aim:cast?1:0,pitch:cast?.45*h.charge:0,element:spec.element,dead:h.hp<=0})
@@ -63178,7 +63431,14 @@ function tick(raw){
  const dt=halt>0?0:raw*(slow>0?.41:1)
  slam=max(0,slam-dt*2.2);shake*=exp(-dt*9.5)
  keyMotion()
- for(let sub=dt;sub>0;sub-=1/60)step(min(sub,1/60))
+ // The feet follow post-collision travel over the entire visual frame.
+ // A rounding-sized final physics step may have zero measurable travel.
+ const h=player,x=h.p.x,z=h.p.z
+ for(let sub=dt;sub>1e-7;sub-=1/60)step(min(sub,1/60))
+ if(dt>1e-7){
+  h.moveX=(h.p.x-x)/dt;h.moveZ=(h.p.z-z)/dt
+  h.mps=hypot(h.moveX,h.moveZ)
+ }
  renderFrame(dt)
 }
 let last=performance.now()

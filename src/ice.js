@@ -8,13 +8,16 @@ const iceArt=(()=>{
  function quartz(){
   const p=[],c=[],geo=new T.BufferGeometry(),shade=new T.Color()
   const rings=[[0,.68,0x174aa5],[.12,.93,0x2361be],[.49,1,0x37aceb],
-   [.515,.95,0x91eaff],[.54,.94,0x3ebbea],[.76,.72,0x65e5fc],[.78,.67,0xecffff],[1,.008,0xcaffff]]
+   [.503,.965,0x95faff],[.519,.96,0x37a8e3],[.75,.73,0x57cef5],[.79,.67,0x88f5ff],[1,.008,0xeaffff]]
   function point(i,j,l){
    const [h,r,col]=rings[j],a=i*TAU/6
-   p.push(r*cos(a)+h*h*.21,h+sin(2*a)*.046*r,r*sin(a))
+   const fault=sin(2*a+.7)*.063+cos(a-.72)*.057
+   p.push(r*cos(a)+h*h*.21,h+(j?fault*r:0),r*sin(a))
    shade.setHex(col).multiplyScalar(l)
+   if(j>1&&i%3===1)shade.lerp(white,j===6?.85:.20)
    c.push(shade.r,shade.g,shade.b)
   }
+  const white=new T.Color(0xeaffff)
   for(let i=0;i<6;i++)for(let j=0;j<rings.length-1;j++){
    const v=[.47,1.38,.75,1.07,.42,.88][i]
    point(i,j,v);point(i,j+1,v);point(i+1,j,v*.79)
@@ -150,7 +153,7 @@ const iceArt=(()=>{
      const f=progress*j/32,tw=f*12-u*16+k*TAU/3
      const w=sin(f*PI)*s*(.21+.42*f)
      to.set(lerp(palm.x,p.x,f)+dz*w*cos(tw),lerp(palm.y,.16,f)+w*(.54+sin(tw)),lerp(palm.z,p.z,f)-dx*w*cos(tw))
-     glint(from,to,(.038+f*.094)*s*spill,k===0?0xedffff:k===1?0x50daff:0x2178df)
+     glint(from,to,(.032+f*.078)*s*spill,k===0?0xedffff:k===1?0x50daff:0x2178df)
      from.copy(to)
     }
    }
@@ -163,7 +166,7 @@ const iceArt=(()=>{
    const attack=smooth(a0/.125)*(1-ease((a0-.25)/.48))
    const h=(attack*(.7+2.7*q.w)+.14*q.t)*fade*s
    const d=w*(.64+q.t*.48)*side
-   floes.put(x,.073+q.d*.023,z,w*(1+.63*q.w)*fade,.07,length/29+.13,0x357db9,0,yaw+.07*q.t)
+   floes.put(x,.073+q.d*.023,z,w*(1+.5*q.w)*fade,.048,length/36+.1,0x357db9,0,yaw+.16*q.t)
    spire(x+dz*d,0,z-dx*d,.14+h*.09,h,.43,yaw,-side*.52)
    if(j%3===0)mist(x,.37,z,1.7*w,.47*attack*fade)
   }
@@ -187,11 +190,20 @@ const iceArt=(()=>{
     const slope=.12+.47*q.r+.48*burst,rot=yaw+angle
     spire(x,-.09,z,w,h,slope,rot,.26*sin(q.a*4),.79+.33*q.d+burst*.64)
     if(i%3===1)spire(x+.31*s,-.03,z-.2*s,w*.45,h*.66,slope+.27,rot+.38,-.19)
-    floes.put(x,.07+q.v*.042,z,(1.43+q.w*1.7)*s*tide,.092*tide,(.66+q.r*2.55)*s*tide,
-     i%5===0?0x84d5e9:i%2?0x427db8:0x3c9bc8,.013*q.v,rot,.018)
+    // Crack the broad square plates into short, offset panes. Their
+    // combined footprint stays within the original moving front.
+    const slab=(1.43+q.w*1.7)*s*tide,depth=(.66+q.r*2.55)*s*tide
+    const vx=cos(rot),vz=sin(rot),level=.078+q.v*.037
+    for(let j=-1;j<=1;j++){
+     const offset=j*slab*.33
+     const tone=j===0?0x397dbb:j===1?0x57adc9:i%5?0x4296c7:0x85cfe8
+     floes.put(x+vx*offset,level+.008*j,z-vz*offset,slab*.33,.057*tide,
+      depth*(j===0?1:.61+.24*q.t),tone,.012*q.v,rot+j*.088,.02)
+    }
+    if(i%2===0)spark.put(x+vz*depth*.49,level+.028,z+vx*depth*.49,slab*.30,.019,.025,0xacfbff,0,rot)
     if(i%3===0){
-     const fog=.12+.27*swell
-     mist(x,.18+s*(.41+.91*swell)*q.r,z,s*(2.5+q.r*2.8),fog*open*fade)
+     const fog=.09+.21*swell
+     mist(x,.18+s*(.41+.81*swell)*q.r,z,s*(2.44+q.r*2.65),fog*open*fade)
     }
     if(i%2===0){
      const y=h*.55
@@ -217,11 +229,14 @@ const iceArt=(()=>{
    for(let i=0;i<625;i++){
     const q=seed[400+i],v=(age*(.51+.55*q.v)+q.t)%1
     const ang=q.a+.36*v,r=front*(q.r+.14*v+burst*.27)
-    const k=(.023+.093*q.w)*s*fade*sin(v*PI)*(1+burst*2)
+    const k=(.018+.073*q.w)*s*fade*sin(v*PI)*(1+burst*1.88)
     const y=.19+(4*q.d+.22+burst*4)*s*4*v*(1-v)
     const x=p.x+sin(ang)*r,z=p.z+cos(ang)*r
-    if(i%5===0)spire(x,y,z,k*1.4,k*5,v*9,ang,v*4)
-    else spark.put(x,y,z,k,k*(i%2?1.22:3.76),k,i%3?0xdbffff:0x49bcff,v*7,ang,v*3)
+    if(i%5===0)spire(x,y,z,k*1.24,k*5.45,v*9,ang,v*4,.84+.53*q.r)
+    else{
+     const flash=sin(v*24+ang)>.87
+     spark.put(x,y,z,k,k*(i%2?1.52:4.12),k*.73,flash?0xffffff:i%3?0xaffaff:0x49bcff,v*7,ang,v*3)
+    }
    }
   }
   // A hinged cage at each affected enemy reads as a freeze, not a stun.

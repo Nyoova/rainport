@@ -399,6 +399,44 @@ function makeSkirt(api,hips){
       for(let j=0;j<modes.length;j++)m[j]=modes[j]*(j===2||j===4||j===6||j===7?x:1)
     }
   }
+  const frame=hips.parent,root=frame?.parent,unit=frame?.scale.x||.0105
+  let previousCycle=null,previousTime=0,lastRate=0
+  for(const leg of legs)leg.patch={held:false,x:0,z:0,yaw:0,dx:0,dz:0,da:0,arc:0,raise:0}
+  // The foot plants at a world-space point, so an abrupt yaw change does
+  // not rotate both boots with the pelvis. Release the pin for a genuine
+  // step, a teleport, or an unreachable target. Never correct the game root.
+  function anchor(p,x,z,yaw,weight,valid,dt){
+    if(!valid||!root){p.held=false;p.dx=p.dz=p.da=p.arc=p.raise=0;return}
+    const theta=root.rotation.y,c=cos(theta),s=sin(theta)
+    p.raise=0
+    if(p.arc>0){
+      p.arc=max(0,p.arc-dt/.115)
+      p.raise=4.8*sin(PI*p.arc)
+      const fade=ease(p.arc)
+      p.dx=p.sx*fade;p.dz=p.sz*fade;p.da=p.sa*fade
+      return
+    }
+    if(weight>0){
+      if(!p.held){
+        p.x=root.position.x+unit*(x*c+z*s)
+        p.z=root.position.z+unit*(z*c-x*s)
+        p.yaw=yaw+theta;p.held=true
+      }
+      const dx=(p.x-root.position.x)/unit,dz=(p.z-root.position.z)/unit
+      const rx=c*dx-s*dz-x,rz=s*dx+c*dz-z
+      const a=p.yaw-yaw-theta,da=atan2(sin(a),cos(a))
+      if(hypot(rx,rz)<19&&abs(da)<.98){
+        p.dx=rx*weight;p.dz=rz*weight;p.da=da*weight
+        return
+      }
+    }
+    if(p.held&&hypot(p.dx,p.dz)+6*abs(p.da)>3.6){
+      p.arc=1;p.sx=p.dx;p.sz=p.dz;p.sa=p.da
+    }
+    p.held=false
+    const decay=Math.exp(-dt*23)
+    p.dx*=decay;p.dz*=decay;p.da*=decay
+  }
   return function pose(state){
     const {t=0,hover=0,drive=0,lean=0,dash=0,wind=0,gait=0,cycle=0,direction=0}=state
     const {still=0,tilt=0,poise=0,push=0,mx=lean,mz=direction,turn=0,pivot=0,slide=dash,
@@ -412,27 +450,48 @@ function makeSkirt(api,hips){
     const liftOff=jump*ease(asc/.28)
     const air=clamp(liftOff+hover)
     const moving=gait*(1-shift)*(1-.85*land)*(1-.7*coil)
-    for(const {side,thigh,shin,foot,bow} of legs){
+    const {walk=0,mps=gait*7.8,dt=0,t:now=0,study=false}=state
+    const reset=study||dt>.13||previousCycle===null||now<previousTime
+    const delta=cycle-(previousCycle??cycle)
+    const omega=reset?0:dt>0?abs(atan2(sin(delta),cos(delta)))/dt:lastRate
+    lastRate=omega
+    const strideRate=min(58,mps/(unit*max(walk>.7?5.8:8,omega)))
+    const contactArc=mix(.58,1.655,walk)
+    const supportWidth=contactArc-.34*walk*abs(mz)
+    const distance=min(strideRate,35/max(.55,supportWidth))
+    previousCycle=cycle;previousTime=now
+    // A compressed landing or braking stride can touch the street even
+    // during swing. In that case take pressure from sole height instead.
+    const transition=ease((max((1-walk)*max(brake,start),land,shift,state.change||0)-.06)*9)
+    let otherX,otherZ
+    for(const {side,thigh,shin,foot,bow,patch} of legs){
       const trailing=side<0,offset=trailing?PI:0
-      const phase=cycle+offset,c=cos(phase),s=sin(phase)
-      // At mid-stance the ankle counter-travels at about 53 cm/radian.
-      // The return arc is shorter, with a knee lift off the supporting leg.
-      const reach=-(36+17*c)*s,back=max(0,-mz)
-      const swing=ease((.88-c)/1.84),heel=ease((.96-c)/.84)
-      const stepZ=-reach*mz*(1-.24*back)
-      // The leading shoe passes in front of its partner in a side step.
-      // Shorten inward reaches so knees cannot trade sides under the skirt.
-      const lane=max(5.65+5*back*across,8.8+6*across+reach*side*mx*.79)
-      let x=side*mix(5.55,lane,moving)
-      let z=side*.59+moving*(stepZ-10.5*side*mx)
-      let lift=moving*((8.6+4.4*back)*swing+4.8*heel*max(0,stepZ/40))
-      let pitch=moving*(-.37*swing-.41*heel*max(0,stepZ/40)+.094*heel*max(0,-stepZ/40))
-      let yaw=hips.rotation.y-.027*side
-      yaw=mix(yaw,-.33*mx-.081*side,moving)
+      // Stance is linear, swing is a Hermite return with matching endpoint
+      // velocity. Walking has a brief two-foot overlap; running has flight.
+      const bias=.34*walk*mz
+      const phase=cycle+offset-bias
+      const angleInStride=atan2(sin(phase),cos(phase))
+      const stance=abs(angleInStride)<=contactArc
+      const swingPhase=stance?0:((angleInStride<0?angleInStride+2*PI:angleInStride)-contactArc)/(2*PI-2*contactArc)
+      const u=swingPhase
+      const travel=stance?angleInStride:contactArc*(1-2*ease(u))+(2*PI-2*contactArc)*u*(1-u)*(1-2*u)
+      const swing=sin(PI*u)**2
+      const reach=-distance*(travel+bias)
+      const progression=travel/contactArc*mz
+      const heel=ease((-progression-.59)/.41)
+      const toe=ease((progression-.21)/.79)
+      const acrossStep=side*mx
+      const width=7.1+across*(5.9+5.4*(1-walk))
+      let x=side*mix(5.55,width,moving)+reach*mx*(1-shift)*(1-slide)
+      let z=side*.59+moving*10.75*acrossStep*ease((.8-abs(mz))/.52)-reach*mz*(1-shift)*(1-slide)
+      let lift=moving*mix(10,6.1,walk)*swing
+      let pitch=moving*(.215*heel-.68*toe-.32*swing)
+      let yaw=mix(hips.rotation.y-.027*side,-.34*mx-.067*side,moving)
+      x=side*max(mix(5.9,-4.3-11*walk,ease((abs(z)-4)/9)),x*side)
       // The inside foot steps clear while the support boot pivots on its toe.
-      const angle=pivot+offset,rock=ease((.5-cos(angle))/1.5)
+      const angle=pivot+offset,rock=ease((.04-cos(angle))/1.04)
       const twist=-turn*sin(angle)
-      x=mix(x,side*(8.2+3*rock),shift)
+      x=mix(x,side*(10.3+3*rock),shift)
       z=mix(z,side*(3-9*twist),shift)
       lift+=8.6*rock*shift
       pitch-=.27*rock*shift
@@ -451,9 +510,30 @@ function makeSkirt(api,hips){
       yaw=mix(yaw,trailing?.14:-.32,still)
       x+=side*(3.3*land+1.7*coil+1.1*brake)
       z+=side*(4.7*brake-3.8*start-3.4*land)*mz
-      // The heel and the toe are different distances from the ankle.
-      // Rotate about the actual floor contact, not the centre of the boot.
-      const base=ankle*cos(pitch)+(pitch<0?-12.22:4.42)*sin(pitch)
+      const turning=shift>.07&&gait<.24
+      const release=mix((abs(angleInStride)-contactArc-.285)/.21,(lift-.73)/1.6,transition)
+      const weight=1-ease(release)
+      const free=state.grounded===false||study||air>.025||slide>.03||reset
+      anchor(patch,x,z,yaw,(turning||gait>.045||land>.1)?weight:0,!free&&state.grounded!==undefined,dt)
+      lift=max(lift,patch.raise)
+      yaw+=patch.da
+      // Roll from the tapered heel onto the forefoot without dragging the
+      // contacting corner. The heel ends at voxel 6, not the shoe counter.
+      const pivotZ=pitch<0?-12.22:3.38
+      const base=ankle*cos(pitch)+pivotZ*sin(pitch)
+      const roll=pivotZ*(1-cos(pitch))+ankle*sin(pitch)
+      x+=patch.dx+roll*sin(yaw)
+      z+=patch.dz+roll*cos(yaw)
+      // Guard the ankles on diagonal cuts, after world-space locking.
+      if(otherX!==undefined&&still<.98){
+        const gap=hypot(x-otherX,z-otherZ)
+        if(gap<10){
+          const correction=(10-gap)*(1-still)
+          x+=correction*(x-otherX)/max(.1,gap)
+          z+=correction*(z-otherZ)/max(.1,gap)
+        }
+      }
+      otherX=x;otherZ=z
       planted.set(x,base+lift,z).sub(hips.position).applyQuaternion(inverse).sub(thigh.position)
       const dx=planted.x,dz=planted.z,h=max(35,-planted.y)
       const span=min(L1+L2-.03,hypot(h,dx,dz))
@@ -474,13 +554,13 @@ function makeSkirt(api,hips){
       if(air<.999&&still<.999){
         kneePoint.copy(shin.position).applyQuaternion(thigh.quaternion).applyQuaternion(hips.quaternion)
         const pivotX=planted.copy(thigh.position).applyQuaternion(hips.quaternion).x
-        if(side*(pivotX+kneePoint.x)<5.6){
+        if(side*(pivotX+kneePoint.x)<6.49){
           planted.set(dx,-h,dz).applyQuaternion(hips.quaternion).normalize()
           const bias=planted.x*planted.dot(kneePoint)
           const a=kneePoint.x-bias,b=planted.y*kneePoint.z-planted.z*kneePoint.y
-          const target=5.6*side-pivotX-bias
+          const target=6.49*side-pivotX-bias
           const swivel=Math.asin(bounded(target/max(.1,hypot(a,b)),1))-atan2(a,b)
-          thigh.quaternion.premultiply(q.setFromAxisAngle(planted.applyQuaternion(inverse),bounded(swivel,.64)*(1-air)*(1-still)))
+          thigh.quaternion.premultiply(q.setFromAxisAngle(planted.applyQuaternion(inverse),bounded(swivel,1.09)*(1-air)*(1-still)))
         }
       }
       q.setFromEuler(angles.set(pitch,yaw,0,'YXZ'))

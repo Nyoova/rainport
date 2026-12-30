@@ -39,7 +39,7 @@ addEventListener('keydown',e=>{
  if(k==='KeyM'){soundToggle();return}
  if(k==='KeyR'&&(mode==='end'||mode==='pause')){restart();return}
  if(mode==='pause'||mode==='end')return
- if(/^(Key[WASD]|Arrow)/.test(k)){if(!k.startsWith('Arrow'))begin();keys.add(k);keyMotion()}
+ if(/^(Key[WASDX]|Arrow)/.test(k)){if(!k.startsWith('Arrow')&&k!=='KeyX')begin();keys.add(k);keyMotion()}
  if(/^(Digit|Numpad)[1-4]$/.test(k)){selectSpell(Number(k.slice(-1))-1);return}
  if(k==='Space')requestJump()
  if(k==='ShiftLeft'||k==='ShiftRight')dash()
@@ -88,8 +88,12 @@ function renderFrame(dt){
  const h=player,cast=h.casting,level=h.charge>=1?2:h.charge>.37?1:0
  const dir=h.dest.clone().sub(up(h.p,1.2)).normalize()
  rig.root.position.copy(h.p);rig.root.rotation.y=h.yaw
- const right=side(h.yaw),ahead=front(h.yaw),strafe=right.dot(h.v)/7.8,forward=ahead.dot(h.v)/7.8
- rig.update(dt,{time,charge:cast?h.charge:0,casting:cast,forward,strafe,speed:h.v.length()/7.8,
+ const right=side(h.yaw),ahead=front(h.yaw),vx=h.moveX,vz=h.moveZ
+ const x=right.x*vx+right.z*vz,z=ahead.x*vx+ahead.z*vz
+ const pace=clamp(h.mps/locomotionLimit(x,z,h.walk)),inv=pace/(h.mps||1)
+ const strafe=x*inv,forward=z*inv
+ rig.update(dt,{time,charge:cast?h.charge:0,casting:cast,forward,strafe,speed:pace,
+  mps:h.mps,walk:h.walk,lookAhead:h.lookAhead,
   mx:h.dash>0?right.dot(h.dashDir):strafe,mz:h.dash>0?ahead.dot(h.dashDir):forward,
   jump:h.jump,vy:h.vy,land:h.land,coil:h.coil,grounded:h.grounded,air:!h.jump&&h.floating>.13,
   release:h.release,dash:h.dash/.32,hurt:h.hurt,aim:cast?1:0,pitch:cast?.45*h.charge:0,element:spec.element,dead:h.hp<=0})
@@ -115,7 +119,14 @@ function tick(raw){
  const dt=halt>0?0:raw*(slow>0?.41:1)
  slam=max(0,slam-dt*2.2);shake*=exp(-dt*9.5)
  keyMotion()
- for(let sub=dt;sub>0;sub-=1/60)step(min(sub,1/60))
+ // The feet follow post-collision travel over the entire visual frame.
+ // A rounding-sized final physics step may have zero measurable travel.
+ const h=player,x=h.p.x,z=h.p.z
+ for(let sub=dt;sub>1e-7;sub-=1/60)step(min(sub,1/60))
+ if(dt>1e-7){
+  h.moveX=(h.p.x-x)/dt;h.moveZ=(h.p.z-z)/dt
+  h.mps=hypot(h.moveX,h.moveZ)
+ }
  renderFrame(dt)
 }
 let last=performance.now()

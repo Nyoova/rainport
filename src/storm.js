@@ -78,7 +78,7 @@ function animateWind(dt,t,tip){
  if(player.casting){
   for(let i=0;i<68;i++){
    const b=windSeed[i],f=t*(3+3*b.t)+b.a,r=(.12+.35*player.charge)*(.56+b.r)
-   const k=(.011+.026*b.w)*(.42+player.charge*.68)
+   const k=(.009+.021*b.w)*(.42+player.charge*.68)
    ;(i%6?ash:veins).put(tip.x+r*sin(f),tip.y+r*.5*sin(1.5*f),tip.z+r*.65*cos(f),k,k,k*(1+2*b.d),i%6?[0x271743,0x9b0929,0xa63504,0x3b7eab][spellIndex]:spellBook[spellIndex].color,f,f*.7,f*.9)
   }
  }
@@ -99,7 +99,7 @@ function animateWind(dt,t,tip){
   const j=cloud||i%7===0,k=i%6===1
   const ang=q.a-u*(1.7+q.v*1.3)+h*.51
   const r=s*(low?(1+q.r*7.2)*(1-prog*.62):throat(h)*(j?1.33+q.r*1.16:1+q.r*.27))*span
-  const w=strength*s*(low?.04+.124*q.w:(.037+.16*q.w)*(1+h*.033))*(cloud?1.43:j?.46:1)
+  const w=.8*strength*s*(low?.04+.124*q.w:(.037+.16*q.w)*(1+h*.033))*(cloud?1.43:j?.46:1)
   const c=k?(i%2===0?0xb7a9f9:0x8f80d1):cloud?[0x363041,0x423848,0x675565,0x514557][i%4]:j?[0x151326,0x63505d,0x303039,0x977775,0x363048][i%5]:[0x100e22,0x242039,0x171628,0x392748,0x45315f,0x28213f,0x291935][i%7]
   const streak=k||(!j&&q.d>.4)
   ;(k?veins:ash).put(m.x+r*sin(ang),m.y,m.z+r*cos(ang),w*(streak?2.5:1),w*(k?.12:.78),w*(k?.32:.86),c,j?q.a+u:0,ang,j?q.d*2+u*2:-.15)
@@ -116,7 +116,7 @@ function animateWind(dt,t,tip){
    const m=axis(a,h,u),r=s*span*throat(h)*(1.18+.24*(j%4))
    m.x+=sin(v)*r;m.z+=cos(v)*r
    if(last){
-    const d=m.clone().sub(last),len=d.length(),w=.041*s*strength*sin(i*PI/35)
+    const d=m.clone().sub(last),len=d.length(),w=.034*s*strength*sin(i*PI/35)
     veins.put(m.x-d.x*.5,m.y-d.y*.5,m.z-d.z*.5,len+.015,w,w,j%4?0x9b80d4:0xffe2ff,0,-Math.atan2(d.z,d.x),Math.asin(clamp(d.y/len,-1,1)))
    }
    last=m

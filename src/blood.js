@@ -9,9 +9,10 @@ const bloodArt=(()=>{
  const scale=V(),matrix=new T.Matrix4()
  function crystal(){
   const g=new T.BufferGeometry(),pos=[],col=[],c=new T.Color()
-  function triangle(a,b,d,hex){
+  function triangle(a,b,d,hex,polish=0){
    c.set(hex);pos.push(...a,...b,...d)
-   for(let k=0;k<3;k++)col.push(c.r,c.g,c.b)
+   col.push(c.r+polish,c.g+.63*polish,c.b+.47*polish)
+   for(let k=1;k<3;k++)col.push(c.r,c.g,c.b)
   }
   // Crimson broadhead, silver tang, split black flights. The tip is
   // exactly at the local origin, so the flare lands on the last frame.
@@ -22,7 +23,15 @@ const bloodArt=(()=>{
   const point=([y,r],j)=>[r*cos(j*PI/2),y,r*sin(j*PI/2)]
   for(let i=0;i<rings.length-1;i++)for(let j=0;j<4;j++){
    const a=point(rings[i],j),b=point(rings[i],j+1),d=point(rings[i+1],j),e=point(rings[i+1],j+1)
-   triangle(a,b,d,facets[i][j]);triangle(b,e,d,facets[i][j])
+   if(i===0){
+    // Keep the broadhead silhouette. A narrow bevel runs down each
+    // cutting edge and catches a pale reflection at the point.
+    const ridge=[d[0]*.89+e[0]*.11,d[1],d[2]*.89+e[2]*.11]
+    triangle(a,d,ridge,j%2?0xff994d:0xffdae2,.42)
+    triangle(a,ridge,e,facets[i][j],.33)
+   }else{
+    triangle(a,b,d,facets[i][j]);triangle(b,e,d,facets[i][j])
+   }
   }
   for(const k of [-1,1]){
    triangle([0,.71,0],[k*.7,.98,0],[0,.89,0],0x26091f)
@@ -150,10 +159,10 @@ const bloodArt=(()=>{
    const reach=size*(1+.036*sin(9*a+v*6))
    const h=w*lift*(.17+.59*tr+.23*cos(5*a+v*8))
    const dx=p.x+x*reach,dz=p.z+z*reach
-   light.put(dx,.12,dz,reach*6.5/n,.08*lift,.17*lift,j%4?scarlet:silver,0,a)
+   light.put(dx,.12,dz,reach*6.5/n,.062*lift,.134*lift,j%4?scarlet:silver,0,a)
    if(h>.03){
-    shade.put(dx,.1+h*.45,dz,reach*6/n,h,.12*lift,j%3?ruby:0x3b081d,.26,a)
-    light.put(dx+x*h*.14,.11+h,dz+z*h*.14,reach*5/n,.052*lift,.12*lift,scarlet,.26,a)
+    shade.put(dx,.1+h*.45,dz,reach*5.85/n,h,.095*lift,j%3?ruby:0x3b081d,.26,a)
+    light.put(dx+x*h*.14,.11+h,dz+z*h*.14,reach*5/n,.04*lift,.1*lift,j%8?scarlet:0xff9bad,.26,a)
     if((full||j%3===1)&&tr>.28){
      at.set(dx,.03,dz)
      top.set(dx+x*h*.61,.09+h*(1.38+tr),dz+z*h*.61)
@@ -184,8 +193,15 @@ const bloodArt=(()=>{
     const run=top.distanceTo(low)*1.56
     if(run>.001){
      const theta=Math.atan2(dir.x,dir.z),pitch=-Math.asin(clamp(dir.y,-1,1))
-     at.copy(top).addScaledVector(dir,run*.5)
-     light.put(at.x,at.y,at.z,w*.19,w*.19,run,rand(q.seed)>.73?silver:scarlet,pitch,theta)
+     // A contiguous taper, with a tiny glint chasing the nock. Three
+     // thinner segments share the existing emissive batch.
+     const pulse=.5+.5*cos(21*f+q.seed)
+     for(let n=0;n<3;n++){
+      const width=w*(.159-.043*n)
+      at.copy(top).addScaledVector(dir,run*(n+.5)/3)
+      const tone=n===2?ruby:n===1?scarlet:pulse>.74?silver:0xff5971
+      light.put(at.x,at.y,at.z,width,width,run*.335,tone,pitch,theta)
+     }
     }
    }else{
     const k=smooth(v/.079)*ease((.58-v)/.34),h=q.length*.43*k
@@ -196,7 +212,7 @@ const bloodArt=(()=>{
      for(let j=0;j<4;j++){
       const ang=q.seed+j*1.57,d=f*(.62+rand(q.seed+j)*1.24)*s
       const c=(1-f)*w
-      light.put(q.to.x+d*sin(ang),.09+sin(PI*f)*(.4+.56*rand(q.seed-j))*s,q.to.z+d*cos(ang),c*.46,c*.51,c*2,j===0?silver:scarlet,2*f-.85,ang)
+      light.put(q.to.x+d*sin(ang),.09+sin(PI*f)*(.4+.56*rand(q.seed-j))*s,q.to.z+d*cos(ang),c*.35,c*.39,c*1.84,j===0?silver:scarlet,2*f-.85,ang)
      }
     }
    }
@@ -211,14 +227,14 @@ const bloodArt=(()=>{
   }
   for(let j=max(0,b.index-2);j<b.index;j++){
    const age=u-.54-j*b.volleyTime
-   crown(a.p,r,age/.69,(j%3?.78:1.48)*s*fade,96)
+   crown(a.p,r,age/.69,(j%3?.78:1.48)*s*fade,120)
   }
   if(left<.61){
    const f=clamp(1-left/.61)
    top.copy(b.center);low.lerpVectors(top,a.p,smooth(f*1.78))
    spear(low,top,1.12*s*ease(left/.15))
-   crown(a.p,r*1.1,(f-.32)/.76,3.8*s,128,true)
-   crown(a.p,r*.81,(f-.47)/.62,2.54*s,96,true)
+   crown(a.p,r*1.1,(f-.32)/.76,3.8*s,144,true)
+   crown(a.p,r*.81,(f-.47)/.62,2.54*s,112,true)
   }
   light.end();shade.end()
   arrows.instanceMatrix.clearUpdateRanges()

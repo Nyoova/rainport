@@ -84,7 +84,7 @@ async function main(){
       const x=Number(dir.includes('D'))-Number(dir.includes('A'))
       const f=Number(dir.includes('W'))-Number(dir.includes('S'))
       for(const key of dir)await kb.down('Key'+key)
-      const moving=await trace(.31),run=moving.at(-1)
+      const moving=await trace(.44),run=moving.at(-1)
       for(const key of dir)await kb.up('Key'+key)
       const slowing=await trace(.37),stop=slowing.at(-1)
       // Transform the camera-relative input back into the local rig frame.
@@ -97,6 +97,14 @@ async function main(){
       prev=stop
     }
     console.log('Eight local gaits and brakes passed')
+    for(const fps of [30,60]){
+      await reset()
+      await kb.down('KeyX');await kb.down('KeyW')
+      const walk=await trace(.87,fps)
+      await kb.up('KeyW');await kb.up('KeyX')
+      assert.ok(walk.slice(-8).every(q=>q.mps>1.7&&q.mps<1.95&&q.walk>.95),'Slow walk at '+fps+' Hz '+JSON.stringify(walk.at(-1)))
+      console.log(fps+' Hz sustained walk',walk.at(-1).mps.toFixed(2),'m/s')
+    }
     const base=await reset()
     await mouse.move(180,280);await mouse.down({button:'right'})
     await mouse.move(769,279,{steps:8});const spin=await trace(.13);await mouse.up({button:'right'})

@@ -10,7 +10,7 @@ const code=[
  'const createWeaver=(()=>{\n'+['atelier','portrait-volume','gold','locks','skirt','parasol','sleeve','locomotion','weaver-light','crimson'].map(f=>read(f+'.js')).join('\n;\n')+'\nreturn createWeaver})()',
  ...['district:createDistrict','rites:createRites','wind:createWind'].map(k=>{const [f,name]=k.split(':');return 'const '+name+'=(()=>{\n'+read(f+'.js')+'\nreturn '+name+'})()'}),
  '(()=>{ "use strict";const soundtrack="'+music+'";\n'+icons+'\n'+
- ['stage','city','storm','blood','meteor','ice','spells','hud','battle','camera','spray','weather','portrait','controls'].map(f=>read(f+'.js')).join('\n;\n')+'\n})()'
+ ['stage','city','storm','blood','meteor','ice','spells','hud','battle','camera','spray','reflection-rig','weather','portrait','controls'].map(f=>read(f+'.js')).join('\n;\n')+'\n})()'
 ].join('\n;\n')
 new Function(code)
 const html=read('index.html').replace('/*STYLE*/',()=>read('game.css')).replace('/*GAME*/',()=>code.replace(/<\/script/gi,'<\\/script'))

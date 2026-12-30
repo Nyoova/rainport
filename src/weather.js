@@ -1,6 +1,7 @@
 // Rainport. Light is kept linear until the final film pass. The reflection
 // is rendered from below the asphalt and clipped at the water line.
 const weather=(()=>{
+ const mirrorRig=makeMirrorRig(rig.root)
  const hdr=renderer.extensions.has('EXT_color_buffer_float')
  const type=hdr?T.HalfFloatType:T.UnsignedByteType
  const ramp=()=>new T.WebGLRenderTarget(4,4,{type,depthBuffer:false})
@@ -197,7 +198,7 @@ const weather=(()=>{
   if(!prepared){environment();prepared=true}
   const w=canvas.width,h=canvas.height
   if(w!==color.width||h!==color.height){
-   color.setSize(w,h);reflected.setSize(w,h)
+   color.setSize(w,h);reflected.setSize(max(1,Math.round(w*.67)),max(1,Math.round(h*.67)))
    high.setSize(w>>1,h>>1);glow.setSize(w>>1,h>>1);aura.setSize(w>>3,h>>3);scatter.setSize(w>>3,h>>3)
    film.uniforms.pixel.value.set(1/w,1/h)
   }
@@ -217,12 +218,20 @@ const weather=(()=>{
   proj[2]=plane4.x;proj[6]=plane4.y;proj[10]=plane4.z+1;proj[14]=plane4.w
   view.projectionMatrixInverse.copy(view.projectionMatrix).invert()
   projection.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse)
+  // The reflected pass also updates the sun shadow. Restore the original
+  // rig before the main view, even if WebGL aborts during the water pass.
   street.visible=shower.visible=false
-  renderer.setRenderTarget(reflected);renderer.render(scene,view)
-  street.visible=shower.visible=true
+  try{
+   mirrorRig(true)
+   renderer.setRenderTarget(reflected);renderer.render(scene,view)
+  }finally{
+   mirrorRig(false)
+   street.visible=shower.visible=true
+  }
   renderer.shadowMap.autoUpdate=false
-  renderer.setRenderTarget(color);renderer.render(scene,camera)
-  renderer.shadowMap.autoUpdate=true
+  try{
+   renderer.setRenderTarget(color);renderer.render(scene,camera)
+  }finally{renderer.shadowMap.autoUpdate=true}
   blur(color,high,1,0,1);blur(high,glow,0,1);blur(glow,aura,1.7,0);blur(aura,scatter,0,1.7)
   plane.material=film;film.uniforms.pop.value=slam
   renderer.setRenderTarget(null);renderer.render(screen,ortho)

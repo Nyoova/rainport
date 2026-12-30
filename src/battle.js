@@ -27,7 +27,7 @@ function reset(){
  player.p.set(0,0,12);player.v.set(0,0,0);player.dest.set(0,0,-6)
  player.dashDir.set(0,0,0);movement.set(0,0,0)
  Object.assign(player,{hp:120,yaw:0,casting:false,charge:0,release:0,dash:0,safe:0,stacks:2,hurt:0,recovery:0,
-   floating:0,jump:0,vy:0,coil:0,land:0,jumpBuffer:0,grounded:true})
+   floating:0,jump:0,vy:0,coil:0,land:0,jumpBuffer:0,grounded:true,walk:0,moveX:0,moveZ:0,mps:0,lookAhead:0})
  time=elapsed=countdown=chain=combo=record=kills=damage=broken=stage=stageKills=casts=slow=halt=shake=slam=whiteout=age=look=0
  clearSpells();storm=forced=locked=null;rainWake.clear()
  keys.clear();joystick.set(0,0,0);fx.clear();wind.stop();WarAudio.cancel()
@@ -154,11 +154,20 @@ function updateLift(h,dt){
  if(!h.jump)h.p.y=h.floating+.17*sin(PI*h.dash/.32)
  h.grounded=!h.jump&&h.p.y<.04
 }
+// Elliptical speed limits keep a diagonal input from stretching the stride.
+function locomotionLimit(x,z,walk){
+ const inv=1/(hypot(x,z)||1),sideways=x*inv,along=z*inv
+ const walkRate=1/(hypot(sideways/1.2,along/(z<0?1.4:1.85))||1)
+ const runRate=1/(hypot(sideways/4.1,along/(z<0?3.6:5.4))||1)
+ return lerp(runRate,walkRate,walk)
+}
 function turnPlayer(h,dt){
  const free=lens.manual>0&&!h.casting&&!storm&&(!forced||forced.dead)
  const offscreen=!locked||locked.dead||abs(heroThreat(locked).ang)>1.02
  const facing=(free&&offscreen)||flat(h.p,h.dest)<=1.5?look:heading(h.p,h.dest)
- h.yaw+=clamp(turn(h.yaw,facing)*blend(11,dt),-8.5*dt,8.5*dt)
+ const delta=turn(h.yaw,facing)
+ h.lookAhead=lerp(h.lookAhead,clamp(delta,-.9,.9),blend(17,dt))
+ h.yaw+=clamp(delta*blend(11,dt),-8.5*dt,8.5*dt)
 }
 function dash(){
  begin()
@@ -259,8 +268,17 @@ function step(dt){
   h.charge=min(1,h.charge+dt/2.12)
   if(h.charge>=1&&prev<1){wind.cue('ready');WarAudio.proc('ward',0)}
  }
- const desired=movement.clone().multiplyScalar(h.casting?5.7:7.8)
- h.v.lerp(desired,blend(h.jump?4.8:h.casting?6:10,dt))
+ const raw=movement.length(),localX=side(h.yaw).dot(movement),localZ=front(h.yaw).dot(movement)
+ const slowStep=keys.has('KeyX')||(raw>.001&&raw<.58)
+ h.walk=lerp(h.walk,slowStep?1:0,blend(13,dt))
+ const speedLimit=locomotionLimit(localX,localZ,slowStep?1:0)
+ const input=raw<.001?0:slowStep?min(1,raw*2):raw
+ const desired=movement.clone().multiplyScalar(input*speedLimit*(h.casting?.84:1)/(raw||1))
+ const reversing=h.v.dot(desired)<-.05
+ // Brake first. Steering through zero in one long frame would instantly
+ // swap the forward and trailing feet.
+ if(reversing&&!h.jump&&h.v.lengthSq()>.14)h.v.multiplyScalar(exp(-25*dt))
+ else h.v.lerp(desired,blend(h.jump?4.8:h.casting?9:!input?15:14,dt))
  if(h.dash>0){
   const prev=h.p.clone()
   h.p.addScaledVector(h.dashDir,dt*(12+14*h.dash/.32));h.dash=max(0,h.dash-dt)
