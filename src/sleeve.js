@@ -31,8 +31,10 @@ function makeSleeves(api,frame,arms){
     const bone=new T.Matrix4(),prev=new T.Matrix4()
     const delta=new Float32Array(3*N),velocity=new Float32Array(3*N)
     const rim=new Float32Array(3*(N+1))
-    let live=false
+    let live=false,lastTime=0
     return function simulate(s,dt,steps){
+      if((s.cut||s.t<lastTime)&&!s.study)live=false
+      lastTime=s.t
       if(s.study){
         if(!live)return
         for(let i=0;i<meshes.length;i++){
@@ -51,7 +53,7 @@ function makeSleeves(api,frame,arms){
       const gust=1.1*drive+2.5*dash+1.35*push
       const lift=charge*.98+raise*.5+hover*.37+jump*(fall*1.65-.6)+.97*land,swirl=max(-1,min(1,spin*.1))
       const breeze=wind*(.31+.49*charge)+.87*lean+side*(.34*lift+.58*push)
-      const force=gust*(direction<-.1?-1:1)+.54*wind
+      const force=gust*max(-1,min(1,direction*4))+.54*wind
       const k=245+charge*84,decay=exp(-17*h)
       const w=frame.matrixWorld.elements,unit=1/sqrt(w[1]*w[1]+w[5]*w[5]+w[9]*w[9])
       const gx=-w[1]*unit,gy=-w[5]*unit,gz=-w[9]*unit
@@ -72,7 +74,7 @@ function makeSleeves(api,frame,arms){
           const u=px-grip.x,v=py-grip.y,q=pz-grip.z
           const a=u*axis.x+v*axis.y+q*axis.z
           const dx=u-a*axis.x,dy=v-a*axis.y,dz=q-a*axis.z
-          const d=sqrt(dx*dx+dy*dy+1)
+          const d=sqrt(dx*dx+dy*dy+dz*dz+1)
           if(d<4.5){
             const f=(4.5-d)*.58/d
             ax+=dx*f;ay+=dy*f;az+=dz*f
@@ -102,7 +104,12 @@ function makeSleeves(api,frame,arms){
         const dx=delta[j],dy=delta[j+1],dz=delta[j+2]
         const u=m[0]*dx+m[1]*dy+m[2]*dz,v=m[4]*dx+m[5]*dy+m[6]*dz,q=m[8]*dx+m[9]*dy+m[10]*dz
         const f=1/sqrt(1+(u*u+q*q)/24)
-        rim[j]=u*f;rim[j+1]=v*(v<0?.27:.58)/sqrt(1+v*v/23);rim[j+2]=q*f
+        // A quick change of elbow pole can roll the local axes faster
+        // than the spring moves. Limit that last bit of cloth travel
+        // in cuff space, leaving the wrist and handle exactly in sync.
+        const a=u*f-rim[j],b=v*(v<0?.27:.58)/sqrt(1+v*v/23)-rim[j+1],c=q*f-rim[j+2]
+        const take=live?min(1,96*dt/sqrt(a*a+b*b+c*c+.000001)):1
+        rim[j]+=a*take;rim[j+1]+=b*take;rim[j+2]+=c*take
       }
       prev.copy(bone);live=true
       rim[N*3]=rim[0];rim[N*3+1]=rim[1];rim[N*3+2]=rim[2]

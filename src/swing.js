@@ -39,7 +39,7 @@ function startSwing(free=false){
  if(!free&&(mode==='end'||mode==='pause'||portrait.active||!silk.grips.size))return
  silk.pending=false
  const a=air,h=player,takeoff=!a.active
- const jump=h.jump
+ const jump=h.jump,fromFloor=h.p.y-(h.floorY||0)
  const prior=h.vy,tilt=lens.inputPitch,manual=lens.manual
  if(takeoff)flyToggle()
  if(!a.active)return
@@ -50,15 +50,16 @@ function startSwing(free=false){
  const yaw=Math.atan2(-direction.x,-direction.z)
  Object.assign(a,{swing:true,landing:false,course:yaw,yaw,age:0,rate:0,speed:h.v.length(),
   anchor:null,nextHook:null,tether:0,tension:0,launch:0,glideRush:0,fallStart:h.p.y,fallSpeed:0,hookAge:0,rope:0,phase:-1,snap:0,catchWind:0,released:10,exitRise:0,exitSide:0,recross:0,
+  groundPull:false,skyPull:false,liftBeat:0,liftAfter:0,heave:null,
   chain:0,lastPin:null,lastNormal:null,taut:false,sail:0,burst:0,dive:0,bridge:0,hookDir:V(0,1,0),flare:0,kick:0,
   wasLow:false,probe:0,freeAim:manual>0||abs(turn(look,yaw))>.72,skim:0,shakeAge:2,wall:0})
  h.coast=0;h.vy=prior;h.floorY=0
- // A push off the pavement is a single takeoff impulse, never a cruise
- // speed. A jump or a glider catch carries its own entry velocity.
- if(!free&&takeoff&&(!jump||h.p.y<1.65)){
-  h.vy=max(prior,jump&&prior<0?14:20.5)
-  h.v.addScaledVector(direction,max(0,(movement.length()>.1?13:10.5)-h.v.length()))
-  a.burst=.35
+ // Push off just enough to clear the pavement. Reserve the main impulse
+ // for a successful pin, including a jump started on a high roof.
+ if(!free&&takeoff&&(!jump||fromFloor<1.65)){
+  a.groundPull=true
+  h.vy=max(prior,11.5)
+  h.v.addScaledVector(direction,max(0,7.3-h.v.length()))
  }
  a.speed=h.v.length()
  flightLabels(true)
@@ -77,6 +78,7 @@ function openGlider(){
 }
 function silkOff(){
  const a=air
+ a.groundPull=a.skyPull=false;a.liftBeat=a.liftAfter=0;a.heave=null
  a.swing=false;a.glideRush=0;a.tension=a.launch=a.tether=a.snap=a.phase=0;a.anchor=a.nextHook=null
  a.hookNormal=a.nextNormal=a.corner=null;a.catchWind=0;a.freeAim=false
  resetGrip();threadArt.clear()
@@ -93,8 +95,11 @@ function findWindow(h,a){
  if(heading.lengthSq()<.01)heading.copy(view)
  heading.normalize()
  const sideway=V(-heading.z,0,heading.x)
- const ahead=clamp(12+.43*speed+max(0,h.vy)*.63+min(0,h.vy)*.24,11,36)
- const rise=clamp(21+.22*speed-31*lens.pitchOffset+.21*max(0,h.vy),10,45)
+ // Lead the pin by the intended departure, not the short preparatory hop.
+ const pace=a.groundPull?max(speed,16):speed
+ const upSpeed=a.groundPull?max(h.vy,23):max(0,h.vy)
+ const ahead=clamp(12+.43*pace+upSpeed*.63+min(0,h.vy)*.24,11,36)
+ const rise=clamp(21+.22*pace-31*lens.pitchOffset+.21*upSpeed,10,45)
  const last=a.lastNormal
  const candidates=[]
  const ray=aim&&lens.pitchOffset<-.15?camera.getWorldDirection(V()):null
@@ -138,6 +143,11 @@ function findWindow(h,a){
     if(aim)cost+=abs(cross)*.92+(sight?-7:0)
     if(abs(across)>.14)cost-=clamp(cross*across*.65,-14,14)
     if(last&&last[axis]===normal)cost+=1.1
+    // Faster departures leave the rider closer to the previous wall.
+    // A neutral handover can still cross the street. Aimed shots and
+    // explicit lateral inputs always keep their original priority.
+    if(last&&!aim&&abs(across)<.14&&a.exitSide*off>0)
+     cost+=5.8*(1-ease((a.released-.67)/1.1))
     if(a.lastPin&&q.distanceToSquared(a.lastPin)<20)cost+=6
     const n=V();n[axis]=normal
     candidates.push({q,n,cost})
@@ -163,6 +173,25 @@ function throwLine(){
  const q=up(h.p,1.23)
  a.rope=a.anchor.distanceTo(q)
  a.hookDir.subVectors(a.anchor,q).normalize()
+ // The opening free fall has one assisted catch. Give it up on a dive:
+ // re-grabs and glider swaps cannot mint free uphill momentum.
+ const sky=a.skyPull?(1-ease((-h.vy-3)/10))*(1-ease((h.v.length()-21)/8)):0
+ if(a.groundPull||sky>0){
+  const ground=a.groundPull,weight=ground?1:sky
+  const forward=front(a.course),n=a.hookDir
+  const run=ground?clamp(movement.dot(forward)):0
+  const steer=.37-.19*run
+  const tangent=forward.multiplyScalar(1-steer).addScaledVector(V(n.x,0,n.z),steer).normalize()
+  const extra=ground?max(0,16.6-1.12*run-h.v.length()):7.3
+  // A running start carries more of the pull down the street, while
+  // a stationary cast can take the steeper arc.
+  const lift=ground?max(0,24+2.7*n.y-3.2*run-h.vy):10.5+5*n.y
+  a.heave=tangent.multiplyScalar(extra)
+  a.heave.y=lift
+  a.heave.multiplyScalar(weight)
+  a.catchTime=.05
+ }
+ a.groundPull=a.skyPull=false
  a.chain++;a.launch=0;a.tension=0
  a.lastPin=a.anchor;a.lastNormal=a.hookNormal
  wind.cue('lash',.9)
@@ -170,6 +199,7 @@ function throwLine(){
 function sever(quiet=false){
  const a=air
  if(!a.anchor)return
+ a.heave=null;a.liftBeat=0
  a.exitSide=side(a.course).dot(a.hookDir)
  a.anchor=null;a.corner=null;a.probe=0;a.released=0;a.exitRise=player.vy
  if(quiet)return
@@ -220,6 +250,23 @@ function constrainSilk(h,a,dt,steer){
  const off=side.dot(n),ahead=forward.dot(n)
  a.phase=clamp(-ahead*1.75,-1,1)
  if(a.hookAge<a.catchTime){a.rope=len;return}
+ // Integrate the exact fraction of the pull crossing this physics step.
+ // No delayed push survives a cut. Keep the later pendulum catch separate.
+ if(a.heave){
+  const elapsed=a.hookAge-a.catchTime,u=clamp(elapsed/.105),prior=clamp((elapsed-dt)/.105)
+  const stroke=ease(u)-ease(prior)
+  if(!prior&&stroke>0){
+   a.snap=.93;a.shakeAge=0
+   wind.cue('taut',1)
+   if(h.p.y-(openWorld?underFoot(h.p):0)<1.6)rainWake.plume(h.p,.76,.64,42)
+  }
+  const rope=a.heave
+  h.v.x+=stroke*rope.x;h.v.z+=stroke*rope.z;h.vy+=stroke*rope.y
+  a.liftBeat=4*u*(1-u)*clamp(rope.length()/12)
+  a.liftAfter=max(a.liftAfter,a.liftBeat)
+  a.burst=max(a.burst,.83*a.liftBeat)
+  if(u>=1)a.heave=null
+ }
  const descent=max(0,-h.vy),entrySq=h.v.lengthSq()+descent*descent
  const closing=h.v.dot(n)+n.y*h.vy
  const winch=13*ease(a.kick/.36)+ease((5.6-p.y)/4.2)*ease((.81-ahead)/.52)*3.6
@@ -247,7 +294,7 @@ function constrainSilk(h,a,dt,steer){
    wind.cue('taut',clamp(.47+moving/58))
   }
  }
- const load=clamp(impulse/(dt*48))
+ const load=max(a.liftBeat,clamp(impulse/(dt*48)))
  a.tension=lerp(a.tension,load,blend(load>a.tension?24:10,dt))
  if(a.taut&&!a.wasLow&&a.phase>=0){
   a.wasLow=true;a.burst=max(a.burst,.22+.42*clamp(moving/35))
@@ -320,7 +367,9 @@ function stepSwing(h,dt){
  a.age+=dt;a.released+=dt;a.shakeAge+=dt;a.amount=lerp(a.amount,1,blend(13,dt))
  for(const k of ['kick','flash','surge','flare','skid','wall'])a[k]=max(0,a[k]-dt)
  a.burst=max(0,a.burst-1.78*dt);a.launch=max(0,a.launch-1.56*dt)
- a.snap=max(0,a.snap-5.1*dt)
+ a.snap=max(0,a.snap-5.1*dt);a.liftAfter=max(0,a.liftAfter-dt*3.5)
+ if(dive||a.age>.28)a.skyPull=false
+ if(a.age>.16)a.groundPull=false
  a.dive=lerp(a.dive,dive?1:0,blend(10,dt))
  a.glideRush=max(0,a.glideRush-dt*2.45)
  if(h.vy>=0){a.fallStart=p.y;a.fallSpeed=0;a.brakeArc=0}

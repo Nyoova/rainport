@@ -352,11 +352,14 @@ const threadArt=(()=>{
    // rapidly at the first impulse, then let the visible tension decay gently.
    const snap=1-smooth(tightAge/.16),sweep=1-smooth(passAge/.17)
    const approaching=!passed&&taut?smooth(1+a.phase/.32)*smooth((a.speed-10)/18):0
-   const stress=max(snap,.79*sweep,.67*approaching,1-smooth(grip/.18))
+   // First takeoff only. Wait for contact, then let the launch impulse
+   // pull the braid straight without a second layer of visual latency.
+   const pickup=impact?clamp(a.liftBeat||0):0
+   const stress=max(snap,.79*sweep,.67*approaching,1-smooth(grip/.18),pickup)
    const demand=impact?max(a.taut?.29:0,sqrt(load),stress):0
-   pull=lerp(pull,demand,blend(demand>pull?36:9,dt))
+   pull=max(pickup,lerp(pull,demand,blend(demand>pull?36:9,dt)))
    const spark=1-smooth(pulse/.25)
-   const slack=.68*(1-pull)*(1-pull)+.31*(1-smooth(age/(travel+.08)))
+   const slack=.68*(1-pull)*(1-pull)+.31*(1-smooth(age/(travel+.08)))*(1-pickup)
    // Carry one highlight through a wrapped corner. At the wrist it
    // settles just in time for an upward throw; zip sends it back out.
    const crest=grip<.14?grip/.14:1-pulse/(taut?.135:.2)
@@ -369,7 +372,13 @@ const threadArt=(()=>{
    }else strand(h.hand,tip,t,pull,slack,1,crest,false,stress)
    if(stress>.04){
     point.copy(h.hand).addScaledVector(axis,.168)
-    bead(point,axis,.046*stress,.078+.106*stress,pearl)
+    bead(point,axis,.046*stress+.012*pickup,.078+.106*stress+.078*pickup,pearl)
+    // Cinch the existing wrist seal around the loaded strand. A manual
+    // zip keeps its own expanding seal and always takes precedence.
+    if(pickup>.04&&grip>=.24){
+     const cinch=smooth((age-travel)/.10)
+     mark(palm,point,axis,.54-.32*cinch,-.48*cinch,.76*pickup)
+    }
    }
    bead(tip,axis,.058+.046*spark,reach<1?.29:.11,pearl)
    if(impact){

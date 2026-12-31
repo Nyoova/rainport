@@ -343,14 +343,15 @@ function makeSkirt(api,hips){
   function clothStep({walk=0,dt=0,t=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,
     flight=0,bank=0,dive=0,sail=0,burst=0,
     swing=0,loft=0,tuck=0,rush=0,hookX=0,tether=0,yank=0,plunge=0,kick=0,
-    wind=0,gait=0,cycle=0,direction=0,fold=0,study=false,axis,grip,spin=0,
+    wind=0,gait=0,cycle=0,direction=0,fold=0,study=false,cut=false,axis,grip,spin=0,
     mx=lean,mz=direction,turn:pivotTurn=0,pivot=0,start=0,brake=0,coil=0,land=0,jump=0,vy=0}){
     const yaw=(hips.parent?.parent?.rotation.y||0)+hips.rotation.y
-    if(study){
+    if(study||cut){
       for(const p of hoop)p.offset=p.velocity=0
       for(const {mesh} of panels)mesh.morphTargetInfluences.fill(0)
-      yawLast=yaw;twist=omega=swirl=oldPush=frontLift=rearLift=apron=lastLand=0
-      return
+      yawLast=yaw;twist=omega=swirl=frontLift=rearLift=apron=0
+      oldPush=push;lastLand=land
+      if(study)return
     }
     if(!(dt>0))return
     const seconds=min(.1,dt),steps=Math.ceil(seconds*120),h=seconds/steps
@@ -423,7 +424,7 @@ function makeSkirt(api,hips){
     // train rather than rotating the waistband against the bodice.
     aft=max(aft,.1*drive+.075*dash+flight*(.063+.12*dive)+
       swing*(.25*rush+.09*plunge+.055*loft+.07*yank))
-    const settle=(a,b,v)=>a+bounded((b-a)*(1-Math.exp(-seconds*(b>a?52:v))),8*seconds)
+    const settle=(a,b,v)=>a+bounded((b-a)*(1-Math.exp(-seconds*(abs(b)>abs(a)?52:v))),8*seconds)
     frontLift=settle(frontLift,min(1.62,fore),13)
     rearLift=settle(rearLift,min(1.17,aft),11)
     apron=settle(apron,bounded(.31*(right-left),.245),14)
@@ -442,7 +443,7 @@ function makeSkirt(api,hips){
     }
   }
   const frame=hips.parent,root=frame?.parent,unit=frame?.scale.x||.0105
-  let previousCycle=null,previousTime=0,lastRate=0
+  let previousCycle=null,previousTime=0,lastRate=0,airCarry=0
   for(const leg of legs)leg.patch={held:false,x:0,z:0,yaw:0,dx:0,dz:0,da:0,arc:0,raise:0}
   // The foot plants at a world-space point, so an abrupt yaw change does
   // not rotate both boots with the pelvis. Release the pin for a genuine
@@ -487,9 +488,13 @@ function makeSkirt(api,hips){
     const {still=0,tilt=0,poise=0,push=0,mx=lean,mz=direction,turn=0,pivot=0,slide=dash,
       jump=0,vy=0,asc=1,land=0,coil=0,start=0,brake=0}=state
     const shift=abs(turn),across=abs(mx),fall=ease((5-vy)/11)
-    const {flight=0,dive=0,bank=0,sail=0,burst=0,swing:hang=0,tuck=0,tether=0,rush=0,
+    const {flight=0,dive=0,bank=0,sail=0,burst=0,swing:line=0,tuck=0,tether=0,rush=0,
       hookX=0,loft=0,climb=0,yank=0,kick=0,plunge=0,pull=0,catchWind=0}=state
-    const mounted=ease(flight/.86)
+    // Reach for the surface ahead of the upper body. During a direct
+    // thread catch never route the boots through the glider stance.
+    const support=ease((flight-.27)/.73)
+    const hang=flight?support*line/flight:0
+    const mounted=hang>=1?0:(support-hang)/(1-hang)
     // Silk sways a fraction of a beat later than the planted pelvis.
     bell.rotation.set(-.024*still-.08*push+.062*hover-.092*drive*mz-.082*jump*(1-.57*fall)-.04*land,
       -.085*poise*tilt-.07*turn-.04*slide*mx,
@@ -511,7 +516,11 @@ function makeSkirt(api,hips){
     const air=clamp(liftOff+hover)*(1-mounted)
     const moving=gait*(1-shift)*(1-.85*land)*(1-.7*coil)
     const {walk=0,mps=gait*7.8,dt=0,t:now=0,study=false}=state
-    const reset=study||dt>.13||previousCycle===null||now<previousTime
+    const reset=study||state.cut||dt>.13||previousCycle===null||now<previousTime
+    // High horizontal air speed isn't a stride. Absorb it at the first
+    // plant, then let the running cycle recover its full reach.
+    airCarry=max(ease(flight/.5),reset?0:airCarry-(flight?0:dt/.26))
+    const reachWeight=mix(1,ease(gait)*(1-.85*land)*(1-flight),ease(airCarry))
     const delta=cycle-(previousCycle??cycle)
     const omega=reset?0:dt>0?abs(atan2(sin(delta),cos(delta)))/dt:lastRate
     lastRate=omega
@@ -536,7 +545,7 @@ function makeSkirt(api,hips){
       const u=swingPhase
       const travel=stance?angleInStride:contactArc*(1-2*ease(u))+(2*PI-2*contactArc)*u*(1-u)*(1-2*u)
       const swing=sin(PI*u)**2
-      const reach=-distance*(travel+bias)*(1-.36*jump)
+      const reach=-distance*(travel+bias)*(1-.36*jump)*reachWeight
       const progression=travel/contactArc*mz
       const heel=ease((-progression-.59)/.41)
       const toe=ease((progression-.21)/.79)
@@ -574,7 +583,7 @@ function makeSkirt(api,hips){
       const turning=shift>.07&&gait<.24
       const release=mix((abs(angleInStride)-contactArc-.285-.054*walk)/.21,(lift-.73)/1.6,transition)
       const weight=1-ease(release)
-      const free=state.grounded===false||study||air>.025||slide>.03||reset||flight>0
+      const free=state.grounded===false||study||air>.025||slide>.03||reset||support>.025
       anchor(patch,x,z,yaw,(turning||gait>.045||land>.1)?weight:0,!free&&state.grounded!==undefined,dt,max(gait>.2?shift:0,state.change||0))
       lift=max(lift,patch.raise)
       yaw+=patch.da
@@ -632,8 +641,8 @@ function makeSkirt(api,hips){
         // Bound the absolute boot sweep. Adding two individually smooth
         // joint speeds to a turning pelvis can still whip the foot around.
         const femur=hipHang+hips.rotation.x
-        patch.hip=bend(patch.hip,femur,23,5)
-        patch.knee=min(patch.hip-.1,bend(patch.knee,femur+kneeHang,21,6.7))
+        patch.hip=bend(reset?null:patch.hip,femur,23,5)
+        patch.knee=min(patch.hip-.1,bend(reset?null:patch.knee,femur+kneeHang,21,6.7))
         thigh.rotation.x=mix(thigh.rotation.x,patch.hip-hips.rotation.x,hang)
         thigh.rotation.z=mix(thigh.rotation.z,side*(.159+.14*tuck+.15*loft+.07*plunge)-.052*tether*hookX,hang)
         shin.rotation.x=mix(shin.rotation.x,patch.knee-patch.hip,hang)
@@ -645,7 +654,11 @@ function makeSkirt(api,hips){
         kneePoint.copy(shin.position).applyQuaternion(thigh.quaternion).applyQuaternion(hips.quaternion)
         const pivotX=planted.copy(thigh.position).applyQuaternion(hips.quaternion).x
         if(side*(pivotX+kneePoint.x)<6.49){
-          planted.set(dx,-h,dz).applyQuaternion(hips.quaternion).normalize()
+          // In a partial airborne pose the ankle is not at the IK target
+          // yet. Swivel around its solved location so bending the knee
+          // cannot yank the whole boot sideways on the way to contact.
+          planted.copy(foot.position).applyQuaternion(shin.quaternion).applyQuaternion(thigh.quaternion)
+            .applyQuaternion(hips.quaternion).add(kneePoint).normalize()
           const bias=planted.x*planted.dot(kneePoint)
           const a=kneePoint.x-bias,b=planted.y*kneePoint.z-planted.z*kneePoint.y
           const target=6.49*side-pivotX-bias

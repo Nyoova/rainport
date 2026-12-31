@@ -34,7 +34,7 @@ function openLaunch(rescue=false){
  Object.assign(air,{active:true,age:0,kick:0,skid:0,surge:0,flash:0,ride:0,inside:false,wind:V(),updraft:0,amount:1})
  switchBook(true)
  startSwing(true)
- Object.assign(air,{catchWind:1,released:.37,exitRise:10,freeAim:false})
+ Object.assign(air,{skyPull:true,catchWind:1,released:.37,exitRise:10,freeAim:false})
  lens.flightPitch=.37
 }
 function openRescue(){

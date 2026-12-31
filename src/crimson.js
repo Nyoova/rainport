@@ -136,11 +136,23 @@ function createWeaver(){
  let staffRoll=0,staffPitch=0,cycle=0,speed=0,lean=0,direction=0,hover=0,raise=0,death=0,fold=0,stroke=0,drawn=0,spin=0,lastYaw=0
  let skim=0,exchange=0,load=0,drag=0,jolt=0,carryWaist=0,trailHand=0,recoverArm=0,catchWind=0
  let thread=0,shoulder=0,loft=0,kick=0,arc=0,tension=0,hookSide=0,hookBack=0,press=0,drop=0
- let hookAimX=0,hookY=1,hookAimZ=0
+ let hookAimX=0,hookY=1,hookAimZ=0,airspeed=0,liftSpeed=0
  function update(dt,s){
   const t=s.time||0,charge=s.charge||0,dash=s.dash||0,hurt=s.hurt||0,release=s.release||0
   const flight=s.study||s.dead?0:sat(s.flight||0)
   const swing=flight*sat(s.swing||0)
+  // Only the glider's share belongs to the board pose. A takeoff on a
+  // line should not pass through half of a gliding crouch.
+  const glider=swing===1?0:(flight-swing)/(1-swing)
+  if(s.cut){
+   spin=0;lastYaw=root.rotation.y
+   airspeed=s.mps||0;liftSpeed=s.vy||0
+   catchWind=swing?sat(s.catchWind||0):0
+   skim=exchange=load=drag=jolt=carryWaist=trailHand=recoverArm=thread=shoulder=loft=kick=arc=tension=hookSide=hookBack=press=drop=0
+   hookAimX=hookAimZ=0;hookY=1
+  }
+  airspeed=mix(airspeed,s.mps||0,1-Math.exp(-dt*19))
+  liftSpeed=mix(liftSpeed,s.vy||0,1-Math.exp(-dt*24))
   const bank=flight?max(-.75,min(.75,s.bank||0)):0,burst=flight?sat(s.burst||0):0
   const flow=1-Math.exp(-11*dt),wind=sin(t*3.67)*(s.study?.12:1),breath=sin(t*2.44)*(s.study?.13:1)
   speed=mix(speed,sat(s.speed||0),flow);lean=mix(lean,s.strafe||0,flow)
@@ -150,14 +162,19 @@ function createWeaver(){
   const shot=flight?eased(max(raise*1.35,stroke*1.17)):0
   const sailUp=flight?eased(s.sail||0)*(1-shot):0
   const dive=flight?eased((s.dive||0)*1.21)*(1-shot-sailUp):0
-  const glide=flight?eased(max((s.mps||0)/16,burst))*(1-shot-sailUp-dive):0
+  const glide=flight?eased(max(airspeed/16,burst))*(1-shot-sailUp-dive):0
   // Keep the parasol open above the shoulder. Only gather its ribs to
   // pass through a dash, or turn it edge-on in a strong headwind.
   const gather=sat(.10*raise+.14*drawn+.19*stroke+.84*dash+.22*speed*(1-(s.jump||0)))
   const trim=.14*(1-sailUp-shot)+.86*dive-.072*glide
   const windTarget=swing?sat(s.catchWind||0)*(1-sat(s.tether||0))*(1-dive):0
   catchWind=swing?mix(catchWind,windTarget,1-Math.exp(-dt*(windTarget>catchWind?17:15))):0
-  fold=mix(fold,mix(mix(gather,trim,flight),1-.61*eased((catchWind-.22)/.78),swing),1-Math.exp(-dt*(10+5*flight+8*swing)))
+  // Gather the ribs before sweeping behind the head. On the way back
+  // let the handle come up past her shoulder before filling the canopy.
+  const closing=s.lineActive??!!swing
+  const tucked=closing?1:eased(swing/.39)
+  const fabric=mix(mix(gather,trim,flight),1-.61*eased((catchWind-.22)/.78),tucked)
+  fold=s.cut?fabric:mix(fold,fabric,1-Math.exp(-dt*(closing&&fabric>fold?29:12+5*flight+6*swing)))
   drawn=mix(drawn,charge,1-Math.exp(-dt*(s.casting?18:6)))
   stroke=mix(stroke,sat(release*1.85),1-Math.exp(-dt*(release>.48?29:11)))
   const push=stroke
@@ -170,7 +187,7 @@ function createWeaver(){
   if(flight)Object.assign(action,{flight,bank,sail:sailUp,dive,burst,glide,shot})
   if(swing){
    const attached=sat(s.tether||0),slack=sat(s.tension||0),launch=sat(s.launch||0)*(1-attached)
-   const climb=max(-1,min(1,action.vy/22)),rush=sat(action.mps/28)
+   const climb=max(-1,min(1,liftSpeed/22)),rush=sat(airspeed/28)
    const travel=max(-1,min(1,s.phase??climb)),snap=sat(s.snap||0)*attached
    if(attached>.015){hookAimX=s.hookX||0;hookY=s.hookY??1;hookAimZ=s.hookZ||0}
    // A low cut sends the chest down the tangent. A high cut buys time
@@ -213,7 +230,7 @@ function createWeaver(){
    const sweep=eased(recoverArm*1.97)*(1-tether)*(1-plunge)
    // launch in the ground controller means a new stride. The separate
    // loft envelope controls the release and the following free arc.
-   Object.assign(action,{swing,exchange,skim,flick:s.flick||0,tether,thread,tension,loft,climb,rush,tuck,kick,plunge,pull,yank,arc,carryWaist,sweep,catchWind,
+   Object.assign(action,{swing,heaving:s.heaving,hookAge:s.hookAge,exchange,skim,flick:s.flick||0,tether,thread,tension,loft,climb,rush,tuck,kick,plunge,pull,yank,arc,carryWaist,sweep,catchWind,
     hookX:hookSide,hookZ:hookBack,hookAimX,hookY,hookAimZ})
   }else skim=exchange=load=drag=jolt=carryWaist=trailHand=recoverArm=thread=shoulder=loft=kick=arc=tension=hookSide=hookBack=press=drop=0
   const {mx,mz,jump,fall,turn,pivot,start,brake,land,coil,slide,walk,mps,driftX,driftZ,change}=action
@@ -255,7 +272,7 @@ function createWeaver(){
   head.rotation.set((rest?0:.008)+.085*drawn-.062*push-.76*body.rotation.x-.08*poise+.11*vault*(1-1.8*fall),
     -.9*(hips.rotation.y+body.rotation.y)-.09*lean+.054*drift*poise+.29*turn+.29*(s.lookAhead||0),
     .016*breath-.63*body.rotation.z-.049*poise-.086*turn,'YXZ')
-  if(flight)motion.ride(action,hips,body,head,breath,push,s.lookAhead||0)
+  if(glider)motion.ride(action,hips,body,head,breath,push,s.lookAhead||0,glider)
   if(swing)motion.suspend(action,hips,body,head,breath)
   left.upper.position.set(-12.7,24,0)
   if(swing){
@@ -299,16 +316,17 @@ function createWeaver(){
   axis.set(mix(.21+.08*walk*gait+staffRoll+.038*tilt*poise+.16*a+.12*push+sail*(.21-.18*mx)+.16*turn,.16+.05*mx,vault),
            mix(.98+.024*lag-.14*push-.115*sail-.28*slide,.99,vault),
            mix(.124+.108*walk*gait+staffPitch+.034*tilt*poise-.02*a+.23*push+sail*(.065+.046*mz)+.27*slide*mz,.28+.1*fall,vault)).normalize()
-  if(flight)motion.steer(action,hips,body,left,right,axis,breath,push)
-  if(swing)motion.stow(action,hips,body,right,axis)
+  if(flight)motion.steer(action,left,breath,push,glider)
+  if(!rest)motion.carryProp(action,hips,body,right,axis)
   grasp.getWorldPosition(local);frame.worldToLocal(local)
   shaft.position.copy(local)
   shaft.quaternion.setFromUnitVectors(Y,axis)
   shaft.rotateY(mix(.23+.052*tilt-.58*a+.55*push-.1*drive-.51*turn+.34*vault,.21+.41*bank+.17*dive+.037*wind,flight))
   if(!rest){
-   const free=sat(max(raise*1.42,push*1.7,flight*(sailUp+dive+shot)*2.4))
+   const free=sat(max(raise*1.42,push*1.7,flight*(sailUp+dive+shot)*2.4,swing*2.5))
    motion.support(left,shaft,body,1-free*free*(3-2*free))
    if(swing)motion.reach(action,hips,body,left)
+   motion.finishReach(left)
   }
   // Familiar guards the opposite shoulder. Offset its beat from the body.
   pet.position.set(-61-4*sin(t*2.34)-15*raise-11*push-17*mx*drive-8*vault,186+5*sin(t*3.17)-24*raise+18*push-25*vault*(1-1.8*fall),6+6*wind+24*drive+21*slide)
@@ -319,7 +337,7 @@ function createWeaver(){
   }
   // Wind pressure follows travel speed, independent of the gait blend.
   const wake=mix(sat(speed*(1-.52*walk)+slide),sat(.22+.58*speed+.23*dive+.3*burst),flight)
-  const pose={...action,asc:max(0,root.position.y),t,dt,charge,hover,drive:wake,lean,dash,raise,push,wind,gait,cycle,direction,fold,study:rest,grip:local,axis,spin,still,lag,tilt,poise,canopy}
+  const pose={...action,cut:s.cut,asc:max(0,s.asc??root.position.y),t,dt,charge,hover,drive:wake,lean,dash,raise,push,wind,gait,cycle,direction,fold,study:rest,grip:local,axis,spin,still,lag,tilt,poise,canopy}
   skull(pose);hem(pose);umbrella(pose);flutter(pose);finish.charge(.8*charge+push)
   api.castGlow.setRGB(.35*hurt+.013*charge,.033*hurt,.028*hurt+.018*charge)
  }

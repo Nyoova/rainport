@@ -13,6 +13,7 @@ function flightCamera(h,dt,manual){
  const fall=ease((-h.vy-2)/25),rise=ease((h.vy-2)/19)
  const low=1-ease((p.y-1.5)/5.4),skim=low*rush
  const arc=a.swing?clamp(a.glideRush||0):0
+ const takeoff=a.swing?ease(a.liftAfter||0):0
  const orbit=manual||a.freeAim||lens.airOrbit
  const focus=forced||(a.swing||orbit?null:locked)
  const attention=manual?0:focus?(forced?1:.56):0
@@ -38,7 +39,7 @@ function flightCamera(h,dt,manual){
  lens.flightPitch=lerp(lens.flightPitch??.22,angle,blend(orbit?13:8.6,dt))
  const armTilt=clamp(lens.flightPitch+lens.pitchOffset,a.swing?-.98:-.43,1.24)
  const sway=((a.swing?.18:.48)+lens.slide+1.16*lens.combat)*(.65+.35*clamp(aspect-1))
- const arm=a.swing?5.9-.78*rush-.28*skim+.22*a.tension-.25*a.snap+.20*rise:
+ const arm=a.swing?5.9-.78*rush-.28*skim+.22*a.tension-.25*a.snap+.20*rise+.46*takeoff:
   5.62-.92*rush+.45*low+1.08*lens.combat
  lens.airLength=lerp(lens.airLength,arm+.74*max(0,1.45-aspect),blend(11,dt))
  const length=lens.airLength,reach=length*cos(armTilt)
@@ -69,7 +70,7 @@ function flightCamera(h,dt,manual){
  const pitch=eyeAngle+error*cameraLimit(error,.0078*camera.fov,.27)*.76*(1-close)
  const bias=lerp(Math.atan2(sway,reach+7),turn(look,heading(pos,p)),close)
  const speedFov=ease((hypot(speed,.9*min(0,h.vy))-7)/33)
- const fov=a.swing?min(77,55+14.8*speedFov+2.1*fall+2.45*skim+3.6*arc+2.0*a.burst-1.15*rise):
+ const fov=a.swing?min(77,55+14.8*speedFov+2.1*fall+2.45*skim+3.6*arc+2.0*a.burst-1.15*rise+7.6*takeoff):
   54+12*rush+3.8*a.burst+3.4*skim+(cinema?3*a.dive:0)
  camera.fov=lerp(camera.fov,fov,blend(fov>camera.fov?8:5.4,dt))
  camera.rotation.set(-pitch,look+bias,-lens.airBank*(cinema?.107:.032),'YXZ')

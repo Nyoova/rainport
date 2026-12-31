@@ -359,7 +359,7 @@ function makeLocks(api,head){
       const prev=chain[chain.length-1]
       const delta=prev?rest.clone().sub(prev.rest):rest.clone()
       chain.push({rest,local:rest.clone(),filtered:rest.clone(),tan:new T.Vector3(),delta,len:delta.length(),radius:r+1.9,
-        p:rest.clone(),old:rest.clone(),v:new T.Vector3(),target:rest.clone()})
+        p:rest.clone(),old:rest.clone(),v:new T.Vector3(),target:rest.clone(),previous:rest.clone()})
     }
     guideTangents(chain)
     for(let j=1;j<chain.length;j++){
@@ -447,14 +447,17 @@ function makeLocks(api,head){
     }
   }
   const hips=head.parent?.parent
+  const previousGrip=new T.Vector3(),previousAxis=new T.Vector3(),previousHips=new T.Vector3()
+  const hand=new T.Vector3(),shaft=new T.Vector3(),waist=new T.Vector3()
+  let previousFold=0,previousTime=0,hasHandle=false
   // The guide lives in the centimetre frame. The hem is approximated
   // by a widening cone; the parasol has a shaft and a folding cap.
   function separate(node,axis,grip,fold,canopy){
     const {p,radius}=node
     if(hips){
-      const drop=hips.position.y-p.y
+      const drop=waist.y-p.y
       const width=drop<0?10+11.5*sat((drop+39)/17):17+.57*min(75,drop)
-      const x=p.x-hips.position.x,z=p.z-hips.position.z
+      const x=p.x-waist.x,z=p.z-waist.z
       const r=sqrt(x*x+z*z)||.001
       const clearance=width+radius-r
       if(clearance>0){p.x+=x*clearance/r;p.z+=z*clearance/r}
@@ -471,21 +474,31 @@ function makeLocks(api,head){
     const u=sat(r/rim)
     const cap=(123-(.35*u+.65*u*u)*(49+13*fold)-32*fold*u)*canopy-radius
     if(r<rim&&h>cap){
-      if(rim-r<h-cap)p.addScaledVector(d,rim-r)
-      else p.addScaledVector(axis,cap-h)
+      // Resolve along the normal of the curved panels. On a folded
+      // umbrella a small radial contact used to kick the lock all the
+      // way down the shaft. Preserve the central shaft clearance.
+      const slope=((.35+1.3*u)*(49+13*fold)+32*fold)*canopy/rim
+      const depth=h-cap
+      const radial=min(max(0,r-2.75-radius),depth*slope/(1+slope*slope))
+      const axial=depth-radial*slope
+      if(rim-r<sqrt(axial*axial+radial*radial))p.addScaledVector(d,rim-r)
+      else p.addScaledVector(d,-radial).addScaledVector(axis,-axial)
     }
     if(r<2.75+radius)p.addScaledVector(d,2.75+radius-r)
   }
   return function pose({t=0,dt=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,wind=0,fold=raise,
-    flight=0,dive=0,bank=0,sail=0,burst=0,
+    flight=0,dive=0,bank=0,sail=0,burst=0,cut=false,
     swing=0,rush=0,tether=0,hookX=0,tuck=0,loft=0,climb=0,yank=0,plunge=0,
     gait=0,cycle=0,direction=0,study=false,axis,grip,spin=0,canopy=1,poise=0,jump=0,fall=0,land=0,mx=lean,mz=direction,slide=0}={}){
     // Counterturn the bases so looking up doesn't sweep a tail through the gown.
     inv.copy(head.quaternion).invert()
     correction.identity().slerp(inv,.87)
     const elapsed=min(.083,max(0,dt)),steps=ceil(elapsed*120),h=elapsed/(steps||1)
+    const rewind=cut||t<previousTime,handle=!!(grip&&axis)
+    previousTime=t
     for(const tail of tails){
       const {f,tie,chain,samples}=tail
+      if(rewind){tail.ready=false;tail.release=0}
       tie.quaternion.copy(correction)
       // Guide the right bundle aft before the umbrella closes across it.
       if(f>0&&!study){
@@ -514,9 +527,10 @@ function makeLocks(api,head){
         const wave=t*3.1-5*u+.6*f+sin(t*1.36)*.31
         const breeze=.28+drive*.45+charge*.87+.31*poise
         const lift=charge*(16+4*sin(wave)) + hover*6 + push*21+17*jump*(2.1*fall-.25)+13*land
+        a.previous.copy(a.target)
         const goal=a.target.copy(a.rest).applyMatrix4(toFrame)
         if(!tail.ready){a.p.copy(goal);a.v.set(0,0,0)}
-        if(i<=2){a.p.copy(goal);continue}
+        if(i<=2)continue
         goal.x+=s*(f*(10*charge+12*push+5*breeze*sin(wave))-23*mx*drive-19*mx*slide-26*turn+3*wind+6.8*poise*sin(t*2.38-2.3*u))
         goal.y+=s*(lift+14*drive+11*dash+gait*4*sin(cycle*2-4*u))
         goal.z+=s*(6*breeze*cos(wave)+14*drive+26*mz*drive+24*mz*slide+9*jump+16*charge+40*push+poise*(11+7*cos(t*2.38-1.9*u))+25*f*turn)
@@ -536,14 +550,27 @@ function makeLocks(api,head){
         }
         a.v.z+=gust*105*s;a.v.y+=gust*84*s
       }
-      tail.ready=true
       // Damped tracking with progressively softer tips. Small fixed-size
       // substeps bound the impulse and keep edge lengths under control.
+      // Sweep the ribbons and parasol together: moving all three pinned
+      // spans in the first substep injected a false kick on slow frames.
       for(let k=0;k<steps;k++){
+        const alpha=tail.ready?(k+1)/steps:1
+        if(hips)waist.lerpVectors(previousHips,hips.position,alpha)
+        const u=hasHandle?alpha:1
+        if(handle){
+          hand.lerpVectors(previousGrip,grip,u)
+          shaft.lerpVectors(previousAxis,axis,u).normalize()
+        }
+        const closed=mix(previousFold,fold,u)
+        for(let i=0;i<=2;i++){
+          const a=chain[i]
+          a.p.lerpVectors(a.previous,a.target,alpha)
+        }
         for(let i=3;i<=end;i++){
           const a=chain[i],w=21-13*i/end
           a.old.copy(a.p)
-          a.v.addScaledVector(d.subVectors(a.target,a.p),w*w*h).multiplyScalar(exp(-1.17*w*h))
+          a.v.addScaledVector(d.lerpVectors(a.previous,a.target,alpha).sub(a.p),w*w*h).multiplyScalar(exp(-1.17*w*h))
           a.p.addScaledVector(a.v,h)
         }
         for(let pass=0;pass<5;pass++){
@@ -556,13 +583,14 @@ function makeLocks(api,head){
             if(i>3)b.p.addScaledVector(q,gap*.49)
           }
           if(pass<4)bendGuide(chain,end)
-          for(let i=3;i<=end;i++)separate(chain[i],axis,grip,fold,canopy)
+          for(let i=3;i<=end;i++)separate(chain[i],handle&&shaft,hand,closed,canopy)
         }
         for(let i=3;i<=end;i++){
           const a=chain[i]
           a.v.subVectors(a.p,a.old).multiplyScalar(1/h).clampLength(0,310)
         }
       }
+      tail.ready=true
       for(const a of chain)a.local.copy(a.p).applyMatrix4(toTie)
       // A strong gust can compress adjacent spans in opposite directions.
       // Filter the displacement only. Keep the root and the tip pinned.
@@ -579,6 +607,10 @@ function makeLocks(api,head){
         s.bone.quaternion.setFromUnitVectors(s.tangent,slope)
       }
     }
+    hasHandle=handle&&!study
+    if(handle){previousGrip.copy(grip);previousAxis.copy(axis)}
+    if(hips)previousHips.copy(hips.position)
+    previousFold=fold
     for(const {knot,f} of ties){
       knot.rotation.set(.018*sin(t*3.13+f)+.089*drive+.174*dash+.065*push+flight*(.12*dive+.085*burst),.034*wind,
         -.021*f*cos(t*2.82)+.042*lean-.058*f*charge)

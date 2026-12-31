@@ -149,24 +149,38 @@ canvas.onwheel=e=>{e.preventDefault();if(!portrait.active&&performance.now()>scr
 function leave(){if(portrait.active)portrait.toggle();if(mode==='play')pause();else clearInput()}
 addEventListener('blur',leave);addEventListener('pagehide',leave)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()})
-// Keep the outgoing body pose across release, new hand targets and
-// touchdown. Physics remains instantaneous; only the articulated pose lags.
-const swingPose={pitch:0,roll:0,fade:0,dir:V(0,1,0)}
-function poseRoot(h,dt){
+// The locomotor changes mode immediately. Keep separate clocks for leaving
+// the ground and transferring the load from the glider to the thread. A
+// reversal runs the same clock back from its current pose, even mid-catch.
+const swingPose={pitch:0,roll:0,wing:0,line:0,dir:V(0,1,0),last:V(),time:-1}
+function poseRoot(h,dt,above){
  const pose=swingPose,a=air
- if(!time||mode==='ready'){pose.pitch=pose.roll=pose.fade=0;pose.dir.set(0,1,0)}
+ const cut=pose.time<0||time<pose.time||pose.last.distanceToSquared(h.p)>144
+ pose.last.copy(h.p);pose.time=time;pose.cut=cut
+ const fresh=cut||mode==='ready'
+ const track=(v,goal,duration)=>fresh?goal:v+clamp(goal-v,-dt/duration,dt/duration)
+ // Prepare for contact only on a committed descent or an unhooked fall.
+ // A low pass with the line under tension must keep the legs tucked.
+ const free=a.active&&(a.landing||a.swing&&!a.anchor)
+ const before=free&&h.vy<-.5?ease(1-max(0,above-.055)/(-h.vy*.19)):0
+ const takeoff=pose.wing===0&&a.active
+ pose.wing=track(pose.wing,a.active?1-.58*before:0,a.active?.175:.118)
+ if(takeoff||fresh)pose.line=+a.swing
+ else if(a.active)pose.line=track(pose.line,+a.swing,a.swing?.205:.226)
+ if(!pose.wing)pose.line=0
+ pose.flight=ease(pose.wing)
+ pose.fade=ease(pose.line)
+ const alpha=fresh?1:blend(18,dt)
+ pose.dive=lerp(pose.dive||0,a.dive,alpha)
+ pose.sail=lerp(pose.sail||0,a.sail,alpha)
+ pose.burst=lerp(pose.burst||0,a.burst,alpha)
  const tilt=a.swing?.17*a.tether+.08*a.tension+.11*a.snap-.055*a.launch-.38*a.dive:-.27*a.dive+.095*a.sail
  if(a.swing){
   const next=a.hookDir
-  if(!pose.fade)pose.dir.copy(next)
+  if(fresh||takeoff)pose.dir.copy(next)
   else pose.dir.lerp(next,blend(24,dt)).normalize()
-  pose.fade=a.amount
- }else{
-  pose.fade*=exp(-dt*18)
-  if(pose.fade<.01)pose.fade=0
- }
- const alpha=pose.fade?blend(18,dt):1
- pose.pitch=lerp(pose.pitch,tilt,alpha)
+ }else if(!pose.fade)pose.dir.set(0,1,0)
+ pose.pitch=lerp(pose.pitch,tilt*(1-.72*before),alpha)
  pose.roll=lerp(pose.roll,-a.bank,alpha)
  rig.root.position.copy(h.p)
  rig.root.rotation.set(pose.pitch,h.yaw,pose.roll,'YXZ')
@@ -176,7 +190,8 @@ function renderFrame(dt,realDt=dt){
  const spec=air.active?spellBook[spellIndex]:storm?.spec||spellBook[spellIndex]
  const h=player,cast=h.casting,level=h.charge>=1?2:h.charge>.37?1:0
  const dir=h.dest.clone().sub(up(h.p,1.2)).normalize()
- const hook=poseRoot(h,dt)
+ const surface=openWorld?underFoot(h.p):0,above=h.p.y-surface
+ const hook=poseRoot(h,dt,above)
  const right=side(h.yaw),ahead=front(h.yaw),vx=h.moveX,vz=h.moveZ
  const x=right.x*vx+right.z*vz,z=ahead.x*vx+ahead.z*vz
  const pace=air.active?0:clamp(h.mps/locomotionLimit(x,z,h.walk)),inv=pace/(h.mps||1)
@@ -185,13 +200,13 @@ function renderFrame(dt,realDt=dt){
   flick:air.swing?sin(PI*clamp(air.flash/.28))**2:0,swing:swingPose.fade,tether:air.tether,tension:air.tension,launch:air.launch,snap:air.snap,phase:air.phase,catchWind:air.catchWind,
   exitRise:air.exitRise,exitSide:air.exitSide,recross:air.recross,hookAge:air.hookAge,
   hookX:hook?.x,hookY:hook?.y,hookZ:hook?.z,
-  flight:max(air.amount,swingPose.fade),bank:-swingPose.roll,dive:air.dive,sail:air.sail,burst:air.burst,
+  flight:swingPose.flight,bank:-swingPose.roll,dive:swingPose.dive,sail:swingPose.sail,burst:swingPose.burst,
+  asc:above,cut:swingPose.cut,lineActive:air.swing,heaving:!!air.heave,
   mps:h.mps,walk:h.walk,lookAhead:h.lookAhead,
   mx:h.dash>0?right.dot(h.dashDir):strafe,mz:h.dash>0?ahead.dot(h.dashDir):forward,
   jump:h.jump,vy:h.vy,coast:h.coast,land:h.land,coil:h.coil,grounded:h.grounded,air:!h.jump&&h.floating>.13,
   release:h.release,dash:h.dash/.32,hurt:h.hurt,aim:cast?1:0,pitch:cast?.45*h.charge:0,element:spec.element,dead:h.hp<=0})
  rig.root.updateMatrixWorld(true);rig.tip.getWorldPosition(h.tip);rig.hand.getWorldPosition(h.hand)
- const surface=openWorld?underFoot(h.p):0,above=h.p.y-surface
  heroShade.position.set(h.p.x,surface+.067,h.p.z);heroShade.scale.setScalar(1.6+above*.55);heroShade.material.opacity=openWorld?max(0,.78-.2*above):max(.03,.78-.2*h.p.y)
  handLight.position.copy(h.tip);handLight.color.setHex(cast?spec.color:0xffbe9c);handLight.intensity=cast?2.3+4.2*h.charge:.12
  flashLight.intensity*=exp(-dt*8)

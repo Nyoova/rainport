@@ -57581,7 +57581,7 @@ function makeLocks(api,head){
       const prev=chain[chain.length-1]
       const delta=prev?rest.clone().sub(prev.rest):rest.clone()
       chain.push({rest,local:rest.clone(),filtered:rest.clone(),tan:new T.Vector3(),delta,len:delta.length(),radius:r+1.9,
-        p:rest.clone(),old:rest.clone(),v:new T.Vector3(),target:rest.clone()})
+        p:rest.clone(),old:rest.clone(),v:new T.Vector3(),target:rest.clone(),previous:rest.clone()})
     }
     guideTangents(chain)
     for(let j=1;j<chain.length;j++){
@@ -57669,14 +57669,17 @@ function makeLocks(api,head){
     }
   }
   const hips=head.parent?.parent
+  const previousGrip=new T.Vector3(),previousAxis=new T.Vector3(),previousHips=new T.Vector3()
+  const hand=new T.Vector3(),shaft=new T.Vector3(),waist=new T.Vector3()
+  let previousFold=0,previousTime=0,hasHandle=false
   // The guide lives in the centimetre frame. The hem is approximated
   // by a widening cone; the parasol has a shaft and a folding cap.
   function separate(node,axis,grip,fold,canopy){
     const {p,radius}=node
     if(hips){
-      const drop=hips.position.y-p.y
+      const drop=waist.y-p.y
       const width=drop<0?10+11.5*sat((drop+39)/17):17+.57*min(75,drop)
-      const x=p.x-hips.position.x,z=p.z-hips.position.z
+      const x=p.x-waist.x,z=p.z-waist.z
       const r=sqrt(x*x+z*z)||.001
       const clearance=width+radius-r
       if(clearance>0){p.x+=x*clearance/r;p.z+=z*clearance/r}
@@ -57693,21 +57696,31 @@ function makeLocks(api,head){
     const u=sat(r/rim)
     const cap=(123-(.35*u+.65*u*u)*(49+13*fold)-32*fold*u)*canopy-radius
     if(r<rim&&h>cap){
-      if(rim-r<h-cap)p.addScaledVector(d,rim-r)
-      else p.addScaledVector(axis,cap-h)
+      // Resolve along the normal of the curved panels. On a folded
+      // umbrella a small radial contact used to kick the lock all the
+      // way down the shaft. Preserve the central shaft clearance.
+      const slope=((.35+1.3*u)*(49+13*fold)+32*fold)*canopy/rim
+      const depth=h-cap
+      const radial=min(max(0,r-2.75-radius),depth*slope/(1+slope*slope))
+      const axial=depth-radial*slope
+      if(rim-r<sqrt(axial*axial+radial*radial))p.addScaledVector(d,rim-r)
+      else p.addScaledVector(d,-radial).addScaledVector(axis,-axial)
     }
     if(r<2.75+radius)p.addScaledVector(d,2.75+radius-r)
   }
   return function pose({t=0,dt=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,wind=0,fold=raise,
-    flight=0,dive=0,bank=0,sail=0,burst=0,
+    flight=0,dive=0,bank=0,sail=0,burst=0,cut=false,
     swing=0,rush=0,tether=0,hookX=0,tuck=0,loft=0,climb=0,yank=0,plunge=0,
     gait=0,cycle=0,direction=0,study=false,axis,grip,spin=0,canopy=1,poise=0,jump=0,fall=0,land=0,mx=lean,mz=direction,slide=0}={}){
     // Counterturn the bases so looking up doesn't sweep a tail through the gown.
     inv.copy(head.quaternion).invert()
     correction.identity().slerp(inv,.87)
     const elapsed=min(.083,max(0,dt)),steps=ceil(elapsed*120),h=elapsed/(steps||1)
+    const rewind=cut||t<previousTime,handle=!!(grip&&axis)
+    previousTime=t
     for(const tail of tails){
       const {f,tie,chain,samples}=tail
+      if(rewind){tail.ready=false;tail.release=0}
       tie.quaternion.copy(correction)
       // Guide the right bundle aft before the umbrella closes across it.
       if(f>0&&!study){
@@ -57736,9 +57749,10 @@ function makeLocks(api,head){
         const wave=t*3.1-5*u+.6*f+sin(t*1.36)*.31
         const breeze=.28+drive*.45+charge*.87+.31*poise
         const lift=charge*(16+4*sin(wave)) + hover*6 + push*21+17*jump*(2.1*fall-.25)+13*land
+        a.previous.copy(a.target)
         const goal=a.target.copy(a.rest).applyMatrix4(toFrame)
         if(!tail.ready){a.p.copy(goal);a.v.set(0,0,0)}
-        if(i<=2){a.p.copy(goal);continue}
+        if(i<=2)continue
         goal.x+=s*(f*(10*charge+12*push+5*breeze*sin(wave))-23*mx*drive-19*mx*slide-26*turn+3*wind+6.8*poise*sin(t*2.38-2.3*u))
         goal.y+=s*(lift+14*drive+11*dash+gait*4*sin(cycle*2-4*u))
         goal.z+=s*(6*breeze*cos(wave)+14*drive+26*mz*drive+24*mz*slide+9*jump+16*charge+40*push+poise*(11+7*cos(t*2.38-1.9*u))+25*f*turn)
@@ -57758,14 +57772,27 @@ function makeLocks(api,head){
         }
         a.v.z+=gust*105*s;a.v.y+=gust*84*s
       }
-      tail.ready=true
       // Damped tracking with progressively softer tips. Small fixed-size
       // substeps bound the impulse and keep edge lengths under control.
+      // Sweep the ribbons and parasol together: moving all three pinned
+      // spans in the first substep injected a false kick on slow frames.
       for(let k=0;k<steps;k++){
+        const alpha=tail.ready?(k+1)/steps:1
+        if(hips)waist.lerpVectors(previousHips,hips.position,alpha)
+        const u=hasHandle?alpha:1
+        if(handle){
+          hand.lerpVectors(previousGrip,grip,u)
+          shaft.lerpVectors(previousAxis,axis,u).normalize()
+        }
+        const closed=mix(previousFold,fold,u)
+        for(let i=0;i<=2;i++){
+          const a=chain[i]
+          a.p.lerpVectors(a.previous,a.target,alpha)
+        }
         for(let i=3;i<=end;i++){
           const a=chain[i],w=21-13*i/end
           a.old.copy(a.p)
-          a.v.addScaledVector(d.subVectors(a.target,a.p),w*w*h).multiplyScalar(exp(-1.17*w*h))
+          a.v.addScaledVector(d.lerpVectors(a.previous,a.target,alpha).sub(a.p),w*w*h).multiplyScalar(exp(-1.17*w*h))
           a.p.addScaledVector(a.v,h)
         }
         for(let pass=0;pass<5;pass++){
@@ -57778,13 +57805,14 @@ function makeLocks(api,head){
             if(i>3)b.p.addScaledVector(q,gap*.49)
           }
           if(pass<4)bendGuide(chain,end)
-          for(let i=3;i<=end;i++)separate(chain[i],axis,grip,fold,canopy)
+          for(let i=3;i<=end;i++)separate(chain[i],handle&&shaft,hand,closed,canopy)
         }
         for(let i=3;i<=end;i++){
           const a=chain[i]
           a.v.subVectors(a.p,a.old).multiplyScalar(1/h).clampLength(0,310)
         }
       }
+      tail.ready=true
       for(const a of chain)a.local.copy(a.p).applyMatrix4(toTie)
       // A strong gust can compress adjacent spans in opposite directions.
       // Filter the displacement only. Keep the root and the tip pinned.
@@ -57801,6 +57829,10 @@ function makeLocks(api,head){
         s.bone.quaternion.setFromUnitVectors(s.tangent,slope)
       }
     }
+    hasHandle=handle&&!study
+    if(handle){previousGrip.copy(grip);previousAxis.copy(axis)}
+    if(hips)previousHips.copy(hips.position)
+    previousFold=fold
     for(const {knot,f} of ties){
       knot.rotation.set(.018*sin(t*3.13+f)+.089*drive+.174*dash+.065*push+flight*(.12*dive+.085*burst),.034*wind,
         -.021*f*cos(t*2.82)+.042*lean-.058*f*charge)
@@ -58157,14 +58189,15 @@ function makeSkirt(api,hips){
   function clothStep({walk=0,dt=0,t=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,
     flight=0,bank=0,dive=0,sail=0,burst=0,
     swing=0,loft=0,tuck=0,rush=0,hookX=0,tether=0,yank=0,plunge=0,kick=0,
-    wind=0,gait=0,cycle=0,direction=0,fold=0,study=false,axis,grip,spin=0,
+    wind=0,gait=0,cycle=0,direction=0,fold=0,study=false,cut=false,axis,grip,spin=0,
     mx=lean,mz=direction,turn:pivotTurn=0,pivot=0,start=0,brake=0,coil=0,land=0,jump=0,vy=0}){
     const yaw=(hips.parent?.parent?.rotation.y||0)+hips.rotation.y
-    if(study){
+    if(study||cut){
       for(const p of hoop)p.offset=p.velocity=0
       for(const {mesh} of panels)mesh.morphTargetInfluences.fill(0)
-      yawLast=yaw;twist=omega=swirl=oldPush=frontLift=rearLift=apron=lastLand=0
-      return
+      yawLast=yaw;twist=omega=swirl=frontLift=rearLift=apron=0
+      oldPush=push;lastLand=land
+      if(study)return
     }
     if(!(dt>0))return
     const seconds=min(.1,dt),steps=Math.ceil(seconds*120),h=seconds/steps
@@ -58237,7 +58270,7 @@ function makeSkirt(api,hips){
     // train rather than rotating the waistband against the bodice.
     aft=max(aft,.1*drive+.075*dash+flight*(.063+.12*dive)+
       swing*(.25*rush+.09*plunge+.055*loft+.07*yank))
-    const settle=(a,b,v)=>a+bounded((b-a)*(1-Math.exp(-seconds*(b>a?52:v))),8*seconds)
+    const settle=(a,b,v)=>a+bounded((b-a)*(1-Math.exp(-seconds*(abs(b)>abs(a)?52:v))),8*seconds)
     frontLift=settle(frontLift,min(1.62,fore),13)
     rearLift=settle(rearLift,min(1.17,aft),11)
     apron=settle(apron,bounded(.31*(right-left),.245),14)
@@ -58256,7 +58289,7 @@ function makeSkirt(api,hips){
     }
   }
   const frame=hips.parent,root=frame?.parent,unit=frame?.scale.x||.0105
-  let previousCycle=null,previousTime=0,lastRate=0
+  let previousCycle=null,previousTime=0,lastRate=0,airCarry=0
   for(const leg of legs)leg.patch={held:false,x:0,z:0,yaw:0,dx:0,dz:0,da:0,arc:0,raise:0}
   // The foot plants at a world-space point, so an abrupt yaw change does
   // not rotate both boots with the pelvis. Release the pin for a genuine
@@ -58301,9 +58334,13 @@ function makeSkirt(api,hips){
     const {still=0,tilt=0,poise=0,push=0,mx=lean,mz=direction,turn=0,pivot=0,slide=dash,
       jump=0,vy=0,asc=1,land=0,coil=0,start=0,brake=0}=state
     const shift=abs(turn),across=abs(mx),fall=ease((5-vy)/11)
-    const {flight=0,dive=0,bank=0,sail=0,burst=0,swing:hang=0,tuck=0,tether=0,rush=0,
+    const {flight=0,dive=0,bank=0,sail=0,burst=0,swing:line=0,tuck=0,tether=0,rush=0,
       hookX=0,loft=0,climb=0,yank=0,kick=0,plunge=0,pull=0,catchWind=0}=state
-    const mounted=ease(flight/.86)
+    // Reach for the surface ahead of the upper body. During a direct
+    // thread catch never route the boots through the glider stance.
+    const support=ease((flight-.27)/.73)
+    const hang=flight?support*line/flight:0
+    const mounted=hang>=1?0:(support-hang)/(1-hang)
     // Silk sways a fraction of a beat later than the planted pelvis.
     bell.rotation.set(-.024*still-.08*push+.062*hover-.092*drive*mz-.082*jump*(1-.57*fall)-.04*land,
       -.085*poise*tilt-.07*turn-.04*slide*mx,
@@ -58325,7 +58362,11 @@ function makeSkirt(api,hips){
     const air=clamp(liftOff+hover)*(1-mounted)
     const moving=gait*(1-shift)*(1-.85*land)*(1-.7*coil)
     const {walk=0,mps=gait*7.8,dt=0,t:now=0,study=false}=state
-    const reset=study||dt>.13||previousCycle===null||now<previousTime
+    const reset=study||state.cut||dt>.13||previousCycle===null||now<previousTime
+    // High horizontal air speed isn't a stride. Absorb it at the first
+    // plant, then let the running cycle recover its full reach.
+    airCarry=max(ease(flight/.5),reset?0:airCarry-(flight?0:dt/.26))
+    const reachWeight=mix(1,ease(gait)*(1-.85*land)*(1-flight),ease(airCarry))
     const delta=cycle-(previousCycle??cycle)
     const omega=reset?0:dt>0?abs(atan2(sin(delta),cos(delta)))/dt:lastRate
     lastRate=omega
@@ -58350,7 +58391,7 @@ function makeSkirt(api,hips){
       const u=swingPhase
       const travel=stance?angleInStride:contactArc*(1-2*ease(u))+(2*PI-2*contactArc)*u*(1-u)*(1-2*u)
       const swing=sin(PI*u)**2
-      const reach=-distance*(travel+bias)*(1-.36*jump)
+      const reach=-distance*(travel+bias)*(1-.36*jump)*reachWeight
       const progression=travel/contactArc*mz
       const heel=ease((-progression-.59)/.41)
       const toe=ease((progression-.21)/.79)
@@ -58388,7 +58429,7 @@ function makeSkirt(api,hips){
       const turning=shift>.07&&gait<.24
       const release=mix((abs(angleInStride)-contactArc-.285-.054*walk)/.21,(lift-.73)/1.6,transition)
       const weight=1-ease(release)
-      const free=state.grounded===false||study||air>.025||slide>.03||reset||flight>0
+      const free=state.grounded===false||study||air>.025||slide>.03||reset||support>.025
       anchor(patch,x,z,yaw,(turning||gait>.045||land>.1)?weight:0,!free&&state.grounded!==undefined,dt,max(gait>.2?shift:0,state.change||0))
       lift=max(lift,patch.raise)
       yaw+=patch.da
@@ -58446,8 +58487,8 @@ function makeSkirt(api,hips){
         // Bound the absolute boot sweep. Adding two individually smooth
         // joint speeds to a turning pelvis can still whip the foot around.
         const femur=hipHang+hips.rotation.x
-        patch.hip=bend(patch.hip,femur,23,5)
-        patch.knee=min(patch.hip-.1,bend(patch.knee,femur+kneeHang,21,6.7))
+        patch.hip=bend(reset?null:patch.hip,femur,23,5)
+        patch.knee=min(patch.hip-.1,bend(reset?null:patch.knee,femur+kneeHang,21,6.7))
         thigh.rotation.x=mix(thigh.rotation.x,patch.hip-hips.rotation.x,hang)
         thigh.rotation.z=mix(thigh.rotation.z,side*(.159+.14*tuck+.15*loft+.07*plunge)-.052*tether*hookX,hang)
         shin.rotation.x=mix(shin.rotation.x,patch.knee-patch.hip,hang)
@@ -58459,7 +58500,11 @@ function makeSkirt(api,hips){
         kneePoint.copy(shin.position).applyQuaternion(thigh.quaternion).applyQuaternion(hips.quaternion)
         const pivotX=planted.copy(thigh.position).applyQuaternion(hips.quaternion).x
         if(side*(pivotX+kneePoint.x)<6.49){
-          planted.set(dx,-h,dz).applyQuaternion(hips.quaternion).normalize()
+          // In a partial airborne pose the ankle is not at the IK target
+          // yet. Swivel around its solved location so bending the knee
+          // cannot yank the whole boot sideways on the way to contact.
+          planted.copy(foot.position).applyQuaternion(shin.quaternion).applyQuaternion(thigh.quaternion)
+            .applyQuaternion(hips.quaternion).add(kneePoint).normalize()
           const bias=planted.x*planted.dot(kneePoint)
           const a=kneePoint.x-bias,b=planted.y*kneePoint.z-planted.z*kneePoint.y
           const target=6.49*side-pivotX-bias
@@ -58822,8 +58867,10 @@ function makeSleeves(api,frame,arms){
     const bone=new T.Matrix4(),prev=new T.Matrix4()
     const delta=new Float32Array(3*N),velocity=new Float32Array(3*N)
     const rim=new Float32Array(3*(N+1))
-    let live=false
+    let live=false,lastTime=0
     return function simulate(s,dt,steps){
+      if((s.cut||s.t<lastTime)&&!s.study)live=false
+      lastTime=s.t
       if(s.study){
         if(!live)return
         for(let i=0;i<meshes.length;i++){
@@ -58842,7 +58889,7 @@ function makeSleeves(api,frame,arms){
       const gust=1.1*drive+2.5*dash+1.35*push
       const lift=charge*.98+raise*.5+hover*.37+jump*(fall*1.65-.6)+.97*land,swirl=max(-1,min(1,spin*.1))
       const breeze=wind*(.31+.49*charge)+.87*lean+side*(.34*lift+.58*push)
-      const force=gust*(direction<-.1?-1:1)+.54*wind
+      const force=gust*max(-1,min(1,direction*4))+.54*wind
       const k=245+charge*84,decay=exp(-17*h)
       const w=frame.matrixWorld.elements,unit=1/sqrt(w[1]*w[1]+w[5]*w[5]+w[9]*w[9])
       const gx=-w[1]*unit,gy=-w[5]*unit,gz=-w[9]*unit
@@ -58863,7 +58910,7 @@ function makeSleeves(api,frame,arms){
           const u=px-grip.x,v=py-grip.y,q=pz-grip.z
           const a=u*axis.x+v*axis.y+q*axis.z
           const dx=u-a*axis.x,dy=v-a*axis.y,dz=q-a*axis.z
-          const d=sqrt(dx*dx+dy*dy+1)
+          const d=sqrt(dx*dx+dy*dy+dz*dz+1)
           if(d<4.5){
             const f=(4.5-d)*.58/d
             ax+=dx*f;ay+=dy*f;az+=dz*f
@@ -58893,7 +58940,12 @@ function makeSleeves(api,frame,arms){
         const dx=delta[j],dy=delta[j+1],dz=delta[j+2]
         const u=m[0]*dx+m[1]*dy+m[2]*dz,v=m[4]*dx+m[5]*dy+m[6]*dz,q=m[8]*dx+m[9]*dy+m[10]*dz
         const f=1/sqrt(1+(u*u+q*q)/24)
-        rim[j]=u*f;rim[j+1]=v*(v<0?.27:.58)/sqrt(1+v*v/23);rim[j+2]=q*f
+        // A quick change of elbow pole can roll the local axes faster
+        // than the spring moves. Limit that last bit of cloth travel
+        // in cuff space, leaving the wrist and handle exactly in sync.
+        const a=u*f-rim[j],b=v*(v<0?.27:.58)/sqrt(1+v*v/23)-rim[j+1],c=q*f-rim[j+2]
+        const take=live?min(1,96*dt/sqrt(a*a+b*b+c*c+.000001)):1
+        rim[j]+=a*take;rim[j+1]+=b*take;rim[j+2]+=c*take
       }
       prev.copy(bone);live=true
       rim[N*3]=rim[0];rim[N*3+1]=rim[1];rim[N*3+2]=rim[2]
@@ -58927,15 +58979,31 @@ function weaverMotion(T){
  const sat=u=>min(1,max(0,u)),mix=(a,b,u)=>a+(b-a)*u
  const tilt=new T.Euler(),rotation=new T.Quaternion()
  let lastDrive=0,driftX=0,driftZ=0,change=0,walk=0,mx=0,mz=1,carry=0,start=0,brake=0,turn=0,pivot=0,air=0,fall=0,slide=0
+ let prevLand=0,impact=0,impactAge=0,coil=0
  function sample(dt,s,speed,spin,hover){
-  if(!s.swing||!s.flight||s.study||s.dead||dt>.2)tracing=holding=false
+  if(!s.swing||!s.flight||s.study||s.dead||s.cut||dt>.2)tracing=false
   seconds=min(.1,dt)
+  if(s.cut||s.study||s.dead||dt>.2){remember=false;carryTime=0}
+  else if(s.flight)carryTime=.32
+  else carryTime=max(0,carryTime-dt)
   const dx=s.mx??s.strafe??0,dz=s.mz??s.forward??0
   const magnitude=hypot(dx,dz),v=sat(s.speed||0)
   const advance=k=>1-exp(-k*dt)
-  if(s.study||dt>.2){
+  if(s.study||s.cut||dt>.2){
    mx=0;mz=1;lastDrive=0;walk=driftX=driftZ=change=0;carry=v;start=brake=turn=pivot=air=fall=slide=0
+   prevLand=impact=impactAge=coil=0
   }
+  // The controller reports an impulse on contact. Let the knees yield
+  // over the next few frames and extend through take-off. A buffered
+  // second jump reuses the same compression instead of doubling it.
+  const impulse=sat(s.land||0)
+  if(impulse>prevLand){impact=impulse;impactAge=0}
+  prevLand=impulse
+  if(impact)impactAge+=dt
+  if(s.jump||s.air||s.flight&&!s.grounded)impact=0
+  const compression=sat(impactAge<.060?impactAge/.060:1-(impactAge-.060)/.14)
+  coil=max(sat(s.coil||0),coil>.0001?coil*exp(-24*dt):0)
+  const land=max(0,impact*compression*compression*(3-2*compression)-(8/9)*coil)
   const abrupt=s.dash>0
   if(magnitude>.04){
    const r=advance(abrupt?55:26)
@@ -58973,7 +59041,7 @@ function weaverMotion(T){
   turn=mix(turn,target,advance(14))
   if(abs(turn)>.012)pivot=(pivot+dt*(7+3*abs(turn)+.81*abs(spin)))%(2*PI)
   else pivot=0
-  return {turn,pivot,mx,mz,jump:air,fall,vy:s.vy||0,land:sat(s.land||0),coil:sat(s.coil||0),
+  return {turn,pivot,mx,mz,jump:air,fall,vy:s.vy||0,land,coil,
           start,brake,slide,walk,mps,change,launch,driftX,driftZ,grounded:s.grounded}
  }
  function blendArm(obj,x,y,z,k){
@@ -59011,7 +59079,7 @@ function weaverMotion(T){
   across.set(0,1,0).transformDirection(basis)
   grip(left,k,-1)
  }
- function grip(arm,k,sign){
+ function grip(arm,k,sign,hang=0){
   // The thumb lies on the handle axis. Solve the wrist, then the elbow
   // circle with an outward and downward pole so the two cuffs separate.
   knuckle.z=sign>0?-2:-1.84
@@ -59024,7 +59092,7 @@ function weaverMotion(T){
   const distance=min(42.39,max(.3,line.length()))
   line.normalize()
   const along=(21.3*21.3-21.1*21.1+distance*distance)/(2*distance)
-  pole.set(sign*.87,-1,holding?-.53:.22)
+  pole.set(sign*.87,-1,.22-.75*hang)
   pole.addScaledVector(line,-pole.dot(line)).normalize()
   elbow.copy(line).multiplyScalar(along).addScaledVector(pole,Math.sqrt(max(0,21.3*21.3-along*along)))
   bicep.setFromUnitVectors(down,u.copy(elbow).normalize())
@@ -59038,8 +59106,8 @@ function weaverMotion(T){
  }
  // The root already includes the board's pitch and bank. Load the rear
  // foot into a dive, then let the arms reach up as the ribs catch air.
- function ride(m,hips,body,head,breath,push,look){
-  const {flight:k,bank,dive,sail,glide,shot}=m
+ function ride(m,hips,body,head,breath,push,look,k){
+  const {bank,dive,sail,glide,shot}=m
   hips.position.lerp(target.set(1.1+3.6*bank,102.3-11*dive-12.6*glide-4*shot+1.3*sail+.53*breath,
    1.1+5.4*dive-3.3*glide-1.7*sail+1.5*push),k)
   blendArm(hips,-.021-.115*dive-.064*glide+.037*sail,.38-.21*dive-.17*shot-.1*bank,.045-.056*bank,k)
@@ -59050,22 +59118,18 @@ function weaverMotion(T){
   blendArm(head,.017+.627*dive+.213*glide-.161*sail-.018*shot,
    .031+.21*shot-.099*bank+.27*look,.25*bank-.036+.013*breath,k)
  }
- const aim=v()
- function steer(m,hips,body,left,right,axis,breath,push){
-  const {flight:k,bank,dive,sail,glide,shot}=m
+ const aim=v(),sailAxis=v(),sailGrip=v()
+ function steer(m,left,breath,push,k){
+  const {bank,dive,sail,glide,shot}=m
   // Sweep out round the shoulder before laying the folded canopy aft.
   // This keeps the crook outside the ribs in either transition direction.
   const arc=sin(PI*dive)
   aim.set(.264+.061*dive+.167*sail+.22*shot-.095*bank+.44*arc,
    1-.791*dive-.157*glide,.227+.836*dive-.948*glide+.178*shot).normalize()
-  axis.lerp(aim,k).normalize()
-  // The parasol axis lives in the mount frame. Transform it back into
-  // shoulder space before turning the palm and solving the leading elbow.
-  across.copy(axis).applyQuaternion(rotation.copy(hips.quaternion).multiply(body.quaternion).invert())
-  socket.set(7.8+17*dive+24*sail+23*shot-1.3*glide+1.6*bank+18.5*arc,
+  sailAxis.copy(aim)
+  sailGrip.set(7.8+17*dive+24*sail+23*shot-1.3*glide+1.6*bank+18.5*arc,
    24.7-22*dive+31*sail+12.7*glide-2.7*shot+1.2*breath+1.5*push,
    -22.6+57.1*dive+14*sail+14*shot-13.5*glide+1.4*push)
-  grip(right,k,1)
   // The left hand steers against the wind. It releases first to balance
   // a dive or a climb, and reaches out through the shot on cast.
   const guide=sat(1.9*(sail+dive+shot)),extend=shot*(.42+.58*push)
@@ -59095,14 +59159,14 @@ function weaverMotion(T){
    .24*tether-.21*side-.31*loft-.2*exchange,.17*pull-.11*side-.16*loft,k)
  }
  const reachLast=v(),tipLast=v(),path=q(),zero=q()
- let tracing=false,holding=false,seconds=0
- const leftAim=[q(),q(),q()],rightAim=[q(),q(),q()]
- function carryThrough(arm,prior,k){
+ let tracing=false,remember=false,seconds=0,carryTime=0
+ const lastAxis=v(),leftAim=[q(),q(),q()],rightAim=[q(),q(),q()]
+ function carryThrough(arm,prior){
   // Limit axial roll too: a fast side swap can change the elbow pole
   // even while the hand itself is moving only a short distance.
   function solve(part,i,rate){
    const a=prior[i],b=part.quaternion
-   if(!tracing||k<.85)a.copy(b)
+   if(!remember||!carryTime)a.copy(b)
    else b.copy(a.rotateTowards(b,rate*seconds))
   }
   solve(arm.upper,0,11)
@@ -59118,8 +59182,8 @@ function weaverMotion(T){
   last.applyQuaternion(zero.identity().slerp(path,min(1-exp(-rate*seconds),limit*seconds/max(.00001,angle)))).normalize()
   goal.copy(last)
  }
- function stow(m,hips,body,right,axis){
-  const {swing:k,tether,tuck,rush,hookX,yank,pull,carryWaist:waist,sweep,catchWind:open,plunge}=m
+ function stow(m,right,arcIn){
+  const {tether,tuck,rush,hookX,yank,pull,carryWaist:waist,sweep,catchWind:open,plunge}=m
   // Sweep the closed shaft out past the right elbow, clear of both
   // the hanging arm and the ribbon. Its origin still follows the palm.
   const arc=sin(PI*sweep),flick=m.flick||0
@@ -59129,8 +59193,9 @@ function weaverMotion(T){
   aim.x+=.83*arc+.17*flick
   aim.lerp(target.set(.34,1,.44),open).normalize()
   followDirection(tipLast,aim,25,10.6)
-  axis.lerp(aim,k).normalize()
-  across.copy(axis).applyQuaternion(rotation.copy(hips.quaternion).multiply(body.quaternion).invert())
+  sailAxis.lerp(aim,arcIn)
+  sailAxis.x+=.64*sin(PI*arcIn)
+  sailAxis.normalize()
   socket.set(27-6*pull,-23+8*rush-6*yank+18*plunge,17+8*rush+10*pull+3*yank)
    .normalize().multiplyScalar(37+6*pull+4*yank)
   socket.lerp(target.set(13,-23,8),waist)
@@ -59140,10 +59205,39 @@ function weaverMotion(T){
   // Flick the wrist outwards without disturbing the loaded left shoulder.
   socket.x+=5*flick;socket.z-=9*flick;socket.y+=3*flick
   socket.applyQuaternion(rotation).add(right.upper.position)
-  holding=true
-  grip(right,k,1)
-  holding=false
-  carryThrough(right,rightAim,k)
+  // Keep the crook clear of her ribs when changing shoulders. A single
+  // wrist target gives the elbow one plane to bend in across both poses.
+  sailGrip.lerp(socket,arcIn)
+  sailGrip.x+=16*sin(PI*arcIn)
+ }
+ function carryProp(m,hips,body,right,axis){
+  const flight=m.flight||0,hang=flight?(m.swing||0)/flight:0
+  if(flight){
+   rotation.copy(hips.quaternion).multiply(body.quaternion).invert()
+   if(hang)stow(m,right,hang)
+   axis.lerp(sailAxis,flight).normalize()
+  }
+  // Carry the tip around the grip even when a spell or a new hook
+  // interrupts the previous sweep. The hand remains the shaft origin.
+  if(remember&&carryTime){
+   const angle=lastAxis.angleTo(axis)
+   if(angle>1e-6){
+    path.setFromUnitVectors(lastAxis,axis)
+    const u=min(1,9.6*seconds/angle,1-exp(-48*seconds)+.009/angle)
+    axis.copy(lastAxis).applyQuaternion(zero.identity().slerp(path,u)).normalize()
+   }
+  }
+  lastAxis.copy(axis)
+  if(flight){
+   across.copy(axis).applyQuaternion(rotation)
+   socket.copy(sailGrip)
+   grip(right,flight,1,hang)
+  }
+  carryThrough(right,rightAim)
+ }
+ function finishReach(left){
+  carryThrough(left,leftAim)
+  remember=true
  }
  // A basis around the elbow plane has no up-vector flip at the
  // bottom of the arc, even if the attached line points straight up.
@@ -59154,7 +59248,12 @@ function weaverMotion(T){
   q.setFromRotationMatrix(basis.makeBasis(bendAxis,armY,armZ))
  }
  function reach(m,hips,body,left){
-  const {swing:k,thread:t,tension,loft,climb,hookAimX:x,hookY:y,hookAimZ:z,yank,plunge,catchWind:open}=m
+  const {swing,thread,tension,loft,climb,hookAimX:x,hookY:y,hookAimZ:z,yank,plunge,catchWind:open}=m
+  // A launch starts with the palm by the chest, already facing the pin.
+  // Reach before the shoulder loads, without swinging down to the hip.
+  const t=m.heaving?.82+.18*thread:thread
+  const lead=m.heaving?sat(m.hookAge/.105):0
+  const k=max(lead*lead*(3-2*lead),swing+(.74+.26*t)*swing*(1-swing))
   const cross=max(0,x),sweep=t*(1-t)
   // For a hook across the body, let the elbow lead in front of the
   // face. A little clearance leaves the line at the fingertips.
@@ -59202,10 +59301,9 @@ function weaverMotion(T){
   left.lower.quaternion.slerp(forearm,k)
   left.wrist.quaternion.slerp(wrist,k)
   left.fingers.rotation.x=mix(left.fingers.rotation.x,.15*t-.098*loft,k)
-  carryThrough(left,leftAim,k)
   tracing=true
  }
- return {sample,upper,support,ride,steer,suspend,stow,reach}
+ return {sample,upper,support,ride,steer,suspend,carryProp,reach,finishReach}
 }
 
 ;
@@ -59508,11 +59606,23 @@ function createWeaver(){
  let staffRoll=0,staffPitch=0,cycle=0,speed=0,lean=0,direction=0,hover=0,raise=0,death=0,fold=0,stroke=0,drawn=0,spin=0,lastYaw=0
  let skim=0,exchange=0,load=0,drag=0,jolt=0,carryWaist=0,trailHand=0,recoverArm=0,catchWind=0
  let thread=0,shoulder=0,loft=0,kick=0,arc=0,tension=0,hookSide=0,hookBack=0,press=0,drop=0
- let hookAimX=0,hookY=1,hookAimZ=0
+ let hookAimX=0,hookY=1,hookAimZ=0,airspeed=0,liftSpeed=0
  function update(dt,s){
   const t=s.time||0,charge=s.charge||0,dash=s.dash||0,hurt=s.hurt||0,release=s.release||0
   const flight=s.study||s.dead?0:sat(s.flight||0)
   const swing=flight*sat(s.swing||0)
+  // Only the glider's share belongs to the board pose. A takeoff on a
+  // line should not pass through half of a gliding crouch.
+  const glider=swing===1?0:(flight-swing)/(1-swing)
+  if(s.cut){
+   spin=0;lastYaw=root.rotation.y
+   airspeed=s.mps||0;liftSpeed=s.vy||0
+   catchWind=swing?sat(s.catchWind||0):0
+   skim=exchange=load=drag=jolt=carryWaist=trailHand=recoverArm=thread=shoulder=loft=kick=arc=tension=hookSide=hookBack=press=drop=0
+   hookAimX=hookAimZ=0;hookY=1
+  }
+  airspeed=mix(airspeed,s.mps||0,1-Math.exp(-dt*19))
+  liftSpeed=mix(liftSpeed,s.vy||0,1-Math.exp(-dt*24))
   const bank=flight?max(-.75,min(.75,s.bank||0)):0,burst=flight?sat(s.burst||0):0
   const flow=1-Math.exp(-11*dt),wind=sin(t*3.67)*(s.study?.12:1),breath=sin(t*2.44)*(s.study?.13:1)
   speed=mix(speed,sat(s.speed||0),flow);lean=mix(lean,s.strafe||0,flow)
@@ -59522,14 +59632,19 @@ function createWeaver(){
   const shot=flight?eased(max(raise*1.35,stroke*1.17)):0
   const sailUp=flight?eased(s.sail||0)*(1-shot):0
   const dive=flight?eased((s.dive||0)*1.21)*(1-shot-sailUp):0
-  const glide=flight?eased(max((s.mps||0)/16,burst))*(1-shot-sailUp-dive):0
+  const glide=flight?eased(max(airspeed/16,burst))*(1-shot-sailUp-dive):0
   // Keep the parasol open above the shoulder. Only gather its ribs to
   // pass through a dash, or turn it edge-on in a strong headwind.
   const gather=sat(.10*raise+.14*drawn+.19*stroke+.84*dash+.22*speed*(1-(s.jump||0)))
   const trim=.14*(1-sailUp-shot)+.86*dive-.072*glide
   const windTarget=swing?sat(s.catchWind||0)*(1-sat(s.tether||0))*(1-dive):0
   catchWind=swing?mix(catchWind,windTarget,1-Math.exp(-dt*(windTarget>catchWind?17:15))):0
-  fold=mix(fold,mix(mix(gather,trim,flight),1-.61*eased((catchWind-.22)/.78),swing),1-Math.exp(-dt*(10+5*flight+8*swing)))
+  // Gather the ribs before sweeping behind the head. On the way back
+  // let the handle come up past her shoulder before filling the canopy.
+  const closing=s.lineActive??!!swing
+  const tucked=closing?1:eased(swing/.39)
+  const fabric=mix(mix(gather,trim,flight),1-.61*eased((catchWind-.22)/.78),tucked)
+  fold=s.cut?fabric:mix(fold,fabric,1-Math.exp(-dt*(closing&&fabric>fold?29:12+5*flight+6*swing)))
   drawn=mix(drawn,charge,1-Math.exp(-dt*(s.casting?18:6)))
   stroke=mix(stroke,sat(release*1.85),1-Math.exp(-dt*(release>.48?29:11)))
   const push=stroke
@@ -59542,7 +59657,7 @@ function createWeaver(){
   if(flight)Object.assign(action,{flight,bank,sail:sailUp,dive,burst,glide,shot})
   if(swing){
    const attached=sat(s.tether||0),slack=sat(s.tension||0),launch=sat(s.launch||0)*(1-attached)
-   const climb=max(-1,min(1,action.vy/22)),rush=sat(action.mps/28)
+   const climb=max(-1,min(1,liftSpeed/22)),rush=sat(airspeed/28)
    const travel=max(-1,min(1,s.phase??climb)),snap=sat(s.snap||0)*attached
    if(attached>.015){hookAimX=s.hookX||0;hookY=s.hookY??1;hookAimZ=s.hookZ||0}
    // A low cut sends the chest down the tangent. A high cut buys time
@@ -59585,7 +59700,7 @@ function createWeaver(){
    const sweep=eased(recoverArm*1.97)*(1-tether)*(1-plunge)
    // launch in the ground controller means a new stride. The separate
    // loft envelope controls the release and the following free arc.
-   Object.assign(action,{swing,exchange,skim,flick:s.flick||0,tether,thread,tension,loft,climb,rush,tuck,kick,plunge,pull,yank,arc,carryWaist,sweep,catchWind,
+   Object.assign(action,{swing,heaving:s.heaving,hookAge:s.hookAge,exchange,skim,flick:s.flick||0,tether,thread,tension,loft,climb,rush,tuck,kick,plunge,pull,yank,arc,carryWaist,sweep,catchWind,
     hookX:hookSide,hookZ:hookBack,hookAimX,hookY,hookAimZ})
   }else skim=exchange=load=drag=jolt=carryWaist=trailHand=recoverArm=thread=shoulder=loft=kick=arc=tension=hookSide=hookBack=press=drop=0
   const {mx,mz,jump,fall,turn,pivot,start,brake,land,coil,slide,walk,mps,driftX,driftZ,change}=action
@@ -59627,7 +59742,7 @@ function createWeaver(){
   head.rotation.set((rest?0:.008)+.085*drawn-.062*push-.76*body.rotation.x-.08*poise+.11*vault*(1-1.8*fall),
     -.9*(hips.rotation.y+body.rotation.y)-.09*lean+.054*drift*poise+.29*turn+.29*(s.lookAhead||0),
     .016*breath-.63*body.rotation.z-.049*poise-.086*turn,'YXZ')
-  if(flight)motion.ride(action,hips,body,head,breath,push,s.lookAhead||0)
+  if(glider)motion.ride(action,hips,body,head,breath,push,s.lookAhead||0,glider)
   if(swing)motion.suspend(action,hips,body,head,breath)
   left.upper.position.set(-12.7,24,0)
   if(swing){
@@ -59671,16 +59786,17 @@ function createWeaver(){
   axis.set(mix(.21+.08*walk*gait+staffRoll+.038*tilt*poise+.16*a+.12*push+sail*(.21-.18*mx)+.16*turn,.16+.05*mx,vault),
            mix(.98+.024*lag-.14*push-.115*sail-.28*slide,.99,vault),
            mix(.124+.108*walk*gait+staffPitch+.034*tilt*poise-.02*a+.23*push+sail*(.065+.046*mz)+.27*slide*mz,.28+.1*fall,vault)).normalize()
-  if(flight)motion.steer(action,hips,body,left,right,axis,breath,push)
-  if(swing)motion.stow(action,hips,body,right,axis)
+  if(flight)motion.steer(action,left,breath,push,glider)
+  if(!rest)motion.carryProp(action,hips,body,right,axis)
   grasp.getWorldPosition(local);frame.worldToLocal(local)
   shaft.position.copy(local)
   shaft.quaternion.setFromUnitVectors(Y,axis)
   shaft.rotateY(mix(.23+.052*tilt-.58*a+.55*push-.1*drive-.51*turn+.34*vault,.21+.41*bank+.17*dive+.037*wind,flight))
   if(!rest){
-   const free=sat(max(raise*1.42,push*1.7,flight*(sailUp+dive+shot)*2.4))
+   const free=sat(max(raise*1.42,push*1.7,flight*(sailUp+dive+shot)*2.4,swing*2.5))
    motion.support(left,shaft,body,1-free*free*(3-2*free))
    if(swing)motion.reach(action,hips,body,left)
+   motion.finishReach(left)
   }
   // Familiar guards the opposite shoulder. Offset its beat from the body.
   pet.position.set(-61-4*sin(t*2.34)-15*raise-11*push-17*mx*drive-8*vault,186+5*sin(t*3.17)-24*raise+18*push-25*vault*(1-1.8*fall),6+6*wind+24*drive+21*slide)
@@ -59691,7 +59807,7 @@ function createWeaver(){
   }
   // Wind pressure follows travel speed, independent of the gait blend.
   const wake=mix(sat(speed*(1-.52*walk)+slide),sat(.22+.58*speed+.23*dive+.3*burst),flight)
-  const pose={...action,asc:max(0,root.position.y),t,dt,charge,hover,drive:wake,lean,dash,raise,push,wind,gait,cycle,direction,fold,study:rest,grip:local,axis,spin,still,lag,tilt,poise,canopy}
+  const pose={...action,cut:s.cut,asc:max(0,s.asc??root.position.y),t,dt,charge,hover,drive:wake,lean,dash,raise,push,wind,gait,cycle,direction,fold,study:rest,grip:local,axis,spin,still,lag,tilt,poise,canopy}
   skull(pose);hem(pose);umbrella(pose);flutter(pose);finish.charge(.8*charge+push)
   api.castGlow.setRGB(.35*hurt+.013*charge,.033*hurt,.028*hurt+.018*charge)
  }
@@ -65994,6 +66110,7 @@ function flightCamera(h,dt,manual){
  const fall=ease((-h.vy-2)/25),rise=ease((h.vy-2)/19)
  const low=1-ease((p.y-1.5)/5.4),skim=low*rush
  const arc=a.swing?clamp(a.glideRush||0):0
+ const takeoff=a.swing?ease(a.liftAfter||0):0
  const orbit=manual||a.freeAim||lens.airOrbit
  const focus=forced||(a.swing||orbit?null:locked)
  const attention=manual?0:focus?(forced?1:.56):0
@@ -66019,7 +66136,7 @@ function flightCamera(h,dt,manual){
  lens.flightPitch=lerp(lens.flightPitch??.22,angle,blend(orbit?13:8.6,dt))
  const armTilt=clamp(lens.flightPitch+lens.pitchOffset,a.swing?-.98:-.43,1.24)
  const sway=((a.swing?.18:.48)+lens.slide+1.16*lens.combat)*(.65+.35*clamp(aspect-1))
- const arm=a.swing?5.9-.78*rush-.28*skim+.22*a.tension-.25*a.snap+.20*rise:
+ const arm=a.swing?5.9-.78*rush-.28*skim+.22*a.tension-.25*a.snap+.20*rise+.46*takeoff:
   5.62-.92*rush+.45*low+1.08*lens.combat
  lens.airLength=lerp(lens.airLength,arm+.74*max(0,1.45-aspect),blend(11,dt))
  const length=lens.airLength,reach=length*cos(armTilt)
@@ -66050,7 +66167,7 @@ function flightCamera(h,dt,manual){
  const pitch=eyeAngle+error*cameraLimit(error,.0078*camera.fov,.27)*.76*(1-close)
  const bias=lerp(Math.atan2(sway,reach+7),turn(look,heading(pos,p)),close)
  const speedFov=ease((hypot(speed,.9*min(0,h.vy))-7)/33)
- const fov=a.swing?min(77,55+14.8*speedFov+2.1*fall+2.45*skim+3.6*arc+2.0*a.burst-1.15*rise):
+ const fov=a.swing?min(77,55+14.8*speedFov+2.1*fall+2.45*skim+3.6*arc+2.0*a.burst-1.15*rise+7.6*takeoff):
   54+12*rush+3.8*a.burst+3.4*skim+(cinema?3*a.dive:0)
  camera.fov=lerp(camera.fov,fov,blend(fov>camera.fov?8:5.4,dt))
  camera.rotation.set(-pitch,look+bias,-lens.airBank*(cinema?.107:.032),'YXZ')
@@ -66313,7 +66430,7 @@ function startSwing(free=false){
  if(!free&&(mode==='end'||mode==='pause'||portrait.active||!silk.grips.size))return
  silk.pending=false
  const a=air,h=player,takeoff=!a.active
- const jump=h.jump
+ const jump=h.jump,fromFloor=h.p.y-(h.floorY||0)
  const prior=h.vy,tilt=lens.inputPitch,manual=lens.manual
  if(takeoff)flyToggle()
  if(!a.active)return
@@ -66324,15 +66441,16 @@ function startSwing(free=false){
  const yaw=Math.atan2(-direction.x,-direction.z)
  Object.assign(a,{swing:true,landing:false,course:yaw,yaw,age:0,rate:0,speed:h.v.length(),
   anchor:null,nextHook:null,tether:0,tension:0,launch:0,glideRush:0,fallStart:h.p.y,fallSpeed:0,hookAge:0,rope:0,phase:-1,snap:0,catchWind:0,released:10,exitRise:0,exitSide:0,recross:0,
+  groundPull:false,skyPull:false,liftBeat:0,liftAfter:0,heave:null,
   chain:0,lastPin:null,lastNormal:null,taut:false,sail:0,burst:0,dive:0,bridge:0,hookDir:V(0,1,0),flare:0,kick:0,
   wasLow:false,probe:0,freeAim:manual>0||abs(turn(look,yaw))>.72,skim:0,shakeAge:2,wall:0})
  h.coast=0;h.vy=prior;h.floorY=0
- // A push off the pavement is a single takeoff impulse, never a cruise
- // speed. A jump or a glider catch carries its own entry velocity.
- if(!free&&takeoff&&(!jump||h.p.y<1.65)){
-  h.vy=max(prior,jump&&prior<0?14:20.5)
-  h.v.addScaledVector(direction,max(0,(movement.length()>.1?13:10.5)-h.v.length()))
-  a.burst=.35
+ // Push off just enough to clear the pavement. Reserve the main impulse
+ // for a successful pin, including a jump started on a high roof.
+ if(!free&&takeoff&&(!jump||fromFloor<1.65)){
+  a.groundPull=true
+  h.vy=max(prior,11.5)
+  h.v.addScaledVector(direction,max(0,7.3-h.v.length()))
  }
  a.speed=h.v.length()
  flightLabels(true)
@@ -66351,6 +66469,7 @@ function openGlider(){
 }
 function silkOff(){
  const a=air
+ a.groundPull=a.skyPull=false;a.liftBeat=a.liftAfter=0;a.heave=null
  a.swing=false;a.glideRush=0;a.tension=a.launch=a.tether=a.snap=a.phase=0;a.anchor=a.nextHook=null
  a.hookNormal=a.nextNormal=a.corner=null;a.catchWind=0;a.freeAim=false
  resetGrip();threadArt.clear()
@@ -66367,8 +66486,11 @@ function findWindow(h,a){
  if(heading.lengthSq()<.01)heading.copy(view)
  heading.normalize()
  const sideway=V(-heading.z,0,heading.x)
- const ahead=clamp(12+.43*speed+max(0,h.vy)*.63+min(0,h.vy)*.24,11,36)
- const rise=clamp(21+.22*speed-31*lens.pitchOffset+.21*max(0,h.vy),10,45)
+ // Lead the pin by the intended departure, not the short preparatory hop.
+ const pace=a.groundPull?max(speed,16):speed
+ const upSpeed=a.groundPull?max(h.vy,23):max(0,h.vy)
+ const ahead=clamp(12+.43*pace+upSpeed*.63+min(0,h.vy)*.24,11,36)
+ const rise=clamp(21+.22*pace-31*lens.pitchOffset+.21*upSpeed,10,45)
  const last=a.lastNormal
  const candidates=[]
  const ray=aim&&lens.pitchOffset<-.15?camera.getWorldDirection(V()):null
@@ -66412,6 +66534,11 @@ function findWindow(h,a){
     if(aim)cost+=abs(cross)*.92+(sight?-7:0)
     if(abs(across)>.14)cost-=clamp(cross*across*.65,-14,14)
     if(last&&last[axis]===normal)cost+=1.1
+    // Faster departures leave the rider closer to the previous wall.
+    // A neutral handover can still cross the street. Aimed shots and
+    // explicit lateral inputs always keep their original priority.
+    if(last&&!aim&&abs(across)<.14&&a.exitSide*off>0)
+     cost+=5.8*(1-ease((a.released-.67)/1.1))
     if(a.lastPin&&q.distanceToSquared(a.lastPin)<20)cost+=6
     const n=V();n[axis]=normal
     candidates.push({q,n,cost})
@@ -66437,6 +66564,25 @@ function throwLine(){
  const q=up(h.p,1.23)
  a.rope=a.anchor.distanceTo(q)
  a.hookDir.subVectors(a.anchor,q).normalize()
+ // The opening free fall has one assisted catch. Give it up on a dive:
+ // re-grabs and glider swaps cannot mint free uphill momentum.
+ const sky=a.skyPull?(1-ease((-h.vy-3)/10))*(1-ease((h.v.length()-21)/8)):0
+ if(a.groundPull||sky>0){
+  const ground=a.groundPull,weight=ground?1:sky
+  const forward=front(a.course),n=a.hookDir
+  const run=ground?clamp(movement.dot(forward)):0
+  const steer=.37-.19*run
+  const tangent=forward.multiplyScalar(1-steer).addScaledVector(V(n.x,0,n.z),steer).normalize()
+  const extra=ground?max(0,16.6-1.12*run-h.v.length()):7.3
+  // A running start carries more of the pull down the street, while
+  // a stationary cast can take the steeper arc.
+  const lift=ground?max(0,24+2.7*n.y-3.2*run-h.vy):10.5+5*n.y
+  a.heave=tangent.multiplyScalar(extra)
+  a.heave.y=lift
+  a.heave.multiplyScalar(weight)
+  a.catchTime=.05
+ }
+ a.groundPull=a.skyPull=false
  a.chain++;a.launch=0;a.tension=0
  a.lastPin=a.anchor;a.lastNormal=a.hookNormal
  wind.cue('lash',.9)
@@ -66444,6 +66590,7 @@ function throwLine(){
 function sever(quiet=false){
  const a=air
  if(!a.anchor)return
+ a.heave=null;a.liftBeat=0
  a.exitSide=side(a.course).dot(a.hookDir)
  a.anchor=null;a.corner=null;a.probe=0;a.released=0;a.exitRise=player.vy
  if(quiet)return
@@ -66494,6 +66641,23 @@ function constrainSilk(h,a,dt,steer){
  const off=side.dot(n),ahead=forward.dot(n)
  a.phase=clamp(-ahead*1.75,-1,1)
  if(a.hookAge<a.catchTime){a.rope=len;return}
+ // Integrate the exact fraction of the pull crossing this physics step.
+ // No delayed push survives a cut. Keep the later pendulum catch separate.
+ if(a.heave){
+  const elapsed=a.hookAge-a.catchTime,u=clamp(elapsed/.105),prior=clamp((elapsed-dt)/.105)
+  const stroke=ease(u)-ease(prior)
+  if(!prior&&stroke>0){
+   a.snap=.93;a.shakeAge=0
+   wind.cue('taut',1)
+   if(h.p.y-(openWorld?underFoot(h.p):0)<1.6)rainWake.plume(h.p,.76,.64,42)
+  }
+  const rope=a.heave
+  h.v.x+=stroke*rope.x;h.v.z+=stroke*rope.z;h.vy+=stroke*rope.y
+  a.liftBeat=4*u*(1-u)*clamp(rope.length()/12)
+  a.liftAfter=max(a.liftAfter,a.liftBeat)
+  a.burst=max(a.burst,.83*a.liftBeat)
+  if(u>=1)a.heave=null
+ }
  const descent=max(0,-h.vy),entrySq=h.v.lengthSq()+descent*descent
  const closing=h.v.dot(n)+n.y*h.vy
  const winch=13*ease(a.kick/.36)+ease((5.6-p.y)/4.2)*ease((.81-ahead)/.52)*3.6
@@ -66521,7 +66685,7 @@ function constrainSilk(h,a,dt,steer){
    wind.cue('taut',clamp(.47+moving/58))
   }
  }
- const load=clamp(impulse/(dt*48))
+ const load=max(a.liftBeat,clamp(impulse/(dt*48)))
  a.tension=lerp(a.tension,load,blend(load>a.tension?24:10,dt))
  if(a.taut&&!a.wasLow&&a.phase>=0){
   a.wasLow=true;a.burst=max(a.burst,.22+.42*clamp(moving/35))
@@ -66594,7 +66758,9 @@ function stepSwing(h,dt){
  a.age+=dt;a.released+=dt;a.shakeAge+=dt;a.amount=lerp(a.amount,1,blend(13,dt))
  for(const k of ['kick','flash','surge','flare','skid','wall'])a[k]=max(0,a[k]-dt)
  a.burst=max(0,a.burst-1.78*dt);a.launch=max(0,a.launch-1.56*dt)
- a.snap=max(0,a.snap-5.1*dt)
+ a.snap=max(0,a.snap-5.1*dt);a.liftAfter=max(0,a.liftAfter-dt*3.5)
+ if(dive||a.age>.28)a.skyPull=false
+ if(a.age>.16)a.groundPull=false
  a.dive=lerp(a.dive,dive?1:0,blend(10,dt))
  a.glideRush=max(0,a.glideRush-dt*2.45)
  if(h.vy>=0){a.fallStart=p.y;a.fallSpeed=0;a.brakeArc=0}
@@ -67065,11 +67231,14 @@ const threadArt=(()=>{
    // rapidly at the first impulse, then let the visible tension decay gently.
    const snap=1-smooth(tightAge/.16),sweep=1-smooth(passAge/.17)
    const approaching=!passed&&taut?smooth(1+a.phase/.32)*smooth((a.speed-10)/18):0
-   const stress=max(snap,.79*sweep,.67*approaching,1-smooth(grip/.18))
+   // First takeoff only. Wait for contact, then let the launch impulse
+   // pull the braid straight without a second layer of visual latency.
+   const pickup=impact?clamp(a.liftBeat||0):0
+   const stress=max(snap,.79*sweep,.67*approaching,1-smooth(grip/.18),pickup)
    const demand=impact?max(a.taut?.29:0,sqrt(load),stress):0
-   pull=lerp(pull,demand,blend(demand>pull?36:9,dt))
+   pull=max(pickup,lerp(pull,demand,blend(demand>pull?36:9,dt)))
    const spark=1-smooth(pulse/.25)
-   const slack=.68*(1-pull)*(1-pull)+.31*(1-smooth(age/(travel+.08)))
+   const slack=.68*(1-pull)*(1-pull)+.31*(1-smooth(age/(travel+.08)))*(1-pickup)
    // Carry one highlight through a wrapped corner. At the wrist it
    // settles just in time for an upward throw; zip sends it back out.
    const crest=grip<.14?grip/.14:1-pulse/(taut?.135:.2)
@@ -67082,7 +67251,13 @@ const threadArt=(()=>{
    }else strand(h.hand,tip,t,pull,slack,1,crest,false,stress)
    if(stress>.04){
     point.copy(h.hand).addScaledVector(axis,.168)
-    bead(point,axis,.046*stress,.078+.106*stress,pearl)
+    bead(point,axis,.046*stress+.012*pickup,.078+.106*stress+.078*pickup,pearl)
+    // Cinch the existing wrist seal around the loaded strand. A manual
+    // zip keeps its own expanding seal and always takes precedence.
+    if(pickup>.04&&grip>=.24){
+     const cinch=smooth((age-travel)/.10)
+     mark(palm,point,axis,.54-.32*cinch,-.48*cinch,.76*pickup)
+    }
    }
    bead(tip,axis,.058+.046*spark,reach<1?.29:.11,pearl)
    if(impact){
@@ -67142,7 +67317,7 @@ function openLaunch(rescue=false){
  Object.assign(air,{active:true,age:0,kick:0,skid:0,surge:0,flash:0,ride:0,inside:false,wind:V(),updraft:0,amount:1})
  switchBook(true)
  startSwing(true)
- Object.assign(air,{catchWind:1,released:.37,exitRise:10,freeAim:false})
+ Object.assign(air,{skyPull:true,catchWind:1,released:.37,exitRise:10,freeAim:false})
  lens.flightPitch=.37
 }
 function openRescue(){
@@ -67318,24 +67493,38 @@ canvas.onwheel=e=>{e.preventDefault();if(!portrait.active&&performance.now()>scr
 function leave(){if(portrait.active)portrait.toggle();if(mode==='play')pause();else clearInput()}
 addEventListener('blur',leave);addEventListener('pagehide',leave)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()})
-// Keep the outgoing body pose across release, new hand targets and
-// touchdown. Physics remains instantaneous; only the articulated pose lags.
-const swingPose={pitch:0,roll:0,fade:0,dir:V(0,1,0)}
-function poseRoot(h,dt){
+// The locomotor changes mode immediately. Keep separate clocks for leaving
+// the ground and transferring the load from the glider to the thread. A
+// reversal runs the same clock back from its current pose, even mid-catch.
+const swingPose={pitch:0,roll:0,wing:0,line:0,dir:V(0,1,0),last:V(),time:-1}
+function poseRoot(h,dt,above){
  const pose=swingPose,a=air
- if(!time||mode==='ready'){pose.pitch=pose.roll=pose.fade=0;pose.dir.set(0,1,0)}
+ const cut=pose.time<0||time<pose.time||pose.last.distanceToSquared(h.p)>144
+ pose.last.copy(h.p);pose.time=time;pose.cut=cut
+ const fresh=cut||mode==='ready'
+ const track=(v,goal,duration)=>fresh?goal:v+clamp(goal-v,-dt/duration,dt/duration)
+ // Prepare for contact only on a committed descent or an unhooked fall.
+ // A low pass with the line under tension must keep the legs tucked.
+ const free=a.active&&(a.landing||a.swing&&!a.anchor)
+ const before=free&&h.vy<-.5?ease(1-max(0,above-.055)/(-h.vy*.19)):0
+ const takeoff=pose.wing===0&&a.active
+ pose.wing=track(pose.wing,a.active?1-.58*before:0,a.active?.175:.118)
+ if(takeoff||fresh)pose.line=+a.swing
+ else if(a.active)pose.line=track(pose.line,+a.swing,a.swing?.205:.226)
+ if(!pose.wing)pose.line=0
+ pose.flight=ease(pose.wing)
+ pose.fade=ease(pose.line)
+ const alpha=fresh?1:blend(18,dt)
+ pose.dive=lerp(pose.dive||0,a.dive,alpha)
+ pose.sail=lerp(pose.sail||0,a.sail,alpha)
+ pose.burst=lerp(pose.burst||0,a.burst,alpha)
  const tilt=a.swing?.17*a.tether+.08*a.tension+.11*a.snap-.055*a.launch-.38*a.dive:-.27*a.dive+.095*a.sail
  if(a.swing){
   const next=a.hookDir
-  if(!pose.fade)pose.dir.copy(next)
+  if(fresh||takeoff)pose.dir.copy(next)
   else pose.dir.lerp(next,blend(24,dt)).normalize()
-  pose.fade=a.amount
- }else{
-  pose.fade*=exp(-dt*18)
-  if(pose.fade<.01)pose.fade=0
- }
- const alpha=pose.fade?blend(18,dt):1
- pose.pitch=lerp(pose.pitch,tilt,alpha)
+ }else if(!pose.fade)pose.dir.set(0,1,0)
+ pose.pitch=lerp(pose.pitch,tilt*(1-.72*before),alpha)
  pose.roll=lerp(pose.roll,-a.bank,alpha)
  rig.root.position.copy(h.p)
  rig.root.rotation.set(pose.pitch,h.yaw,pose.roll,'YXZ')
@@ -67345,7 +67534,8 @@ function renderFrame(dt,realDt=dt){
  const spec=air.active?spellBook[spellIndex]:storm?.spec||spellBook[spellIndex]
  const h=player,cast=h.casting,level=h.charge>=1?2:h.charge>.37?1:0
  const dir=h.dest.clone().sub(up(h.p,1.2)).normalize()
- const hook=poseRoot(h,dt)
+ const surface=openWorld?underFoot(h.p):0,above=h.p.y-surface
+ const hook=poseRoot(h,dt,above)
  const right=side(h.yaw),ahead=front(h.yaw),vx=h.moveX,vz=h.moveZ
  const x=right.x*vx+right.z*vz,z=ahead.x*vx+ahead.z*vz
  const pace=air.active?0:clamp(h.mps/locomotionLimit(x,z,h.walk)),inv=pace/(h.mps||1)
@@ -67354,13 +67544,13 @@ function renderFrame(dt,realDt=dt){
   flick:air.swing?sin(PI*clamp(air.flash/.28))**2:0,swing:swingPose.fade,tether:air.tether,tension:air.tension,launch:air.launch,snap:air.snap,phase:air.phase,catchWind:air.catchWind,
   exitRise:air.exitRise,exitSide:air.exitSide,recross:air.recross,hookAge:air.hookAge,
   hookX:hook?.x,hookY:hook?.y,hookZ:hook?.z,
-  flight:max(air.amount,swingPose.fade),bank:-swingPose.roll,dive:air.dive,sail:air.sail,burst:air.burst,
+  flight:swingPose.flight,bank:-swingPose.roll,dive:swingPose.dive,sail:swingPose.sail,burst:swingPose.burst,
+  asc:above,cut:swingPose.cut,lineActive:air.swing,heaving:!!air.heave,
   mps:h.mps,walk:h.walk,lookAhead:h.lookAhead,
   mx:h.dash>0?right.dot(h.dashDir):strafe,mz:h.dash>0?ahead.dot(h.dashDir):forward,
   jump:h.jump,vy:h.vy,coast:h.coast,land:h.land,coil:h.coil,grounded:h.grounded,air:!h.jump&&h.floating>.13,
   release:h.release,dash:h.dash/.32,hurt:h.hurt,aim:cast?1:0,pitch:cast?.45*h.charge:0,element:spec.element,dead:h.hp<=0})
  rig.root.updateMatrixWorld(true);rig.tip.getWorldPosition(h.tip);rig.hand.getWorldPosition(h.hand)
- const surface=openWorld?underFoot(h.p):0,above=h.p.y-surface
  heroShade.position.set(h.p.x,surface+.067,h.p.z);heroShade.scale.setScalar(1.6+above*.55);heroShade.material.opacity=openWorld?max(0,.78-.2*above):max(.03,.78-.2*h.p.y)
  handLight.position.copy(h.tip);handLight.color.setHex(cast?spec.color:0xffbe9c);handLight.intensity=cast?2.3+4.2*h.charge:.12
  flashLight.intensity*=exp(-dt*8)
