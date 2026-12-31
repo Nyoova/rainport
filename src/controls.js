@@ -35,6 +35,15 @@ $('#fly').onpointerdown=e=>{
  swingInput(true,'grip'+e.pointerId)
 }
 $('#fly').onlostpointercapture=e=>swingInput(false,'grip'+e.pointerId)
+$('#flightSwap').onpointerdown=e=>{
+ e.preventDefault()
+ if(!openWorld||mode==='pause'||mode==='end'||portrait.active)return
+ if(!air.active){flyToggle();return}
+ if(air.swing){openGlider();return}
+ e.currentTarget.setPointerCapture(e.pointerId)
+ swingInput(true,'swap'+e.pointerId)
+}
+$('#flightSwap').onlostpointercapture=e=>swingInput(false,'swap'+e.pointerId)
 $('#view').onclick=toggleView;$('#sound').onclick=soundToggle;$('#full').onclick=fullscreen;$('#pause').onclick=pause;$('#resume').onclick=pause;$('#retry').onclick=restart
 addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return
@@ -235,7 +244,7 @@ function frame(now){
 reset()
 renderFrame(1/60)
 if(location.hash==='#flight')flyToggle()
-if(openWorld)message('X 俯冲　·　按住空格挂线　·　松手抛出',3.6)
+if(openWorld)message(matchMedia('(pointer:coarse)').matches?'俯冲　·　按住牵线　·　松手抛出':'X 俯冲　·　按住空格挂线　·　松手抛出',3.6)
 else if(location.hash==='#swing')message('按住空格挂线　·　松开抛出',3)
 if(location.hash==='#portrait')portrait.turntable()
 if(location.hash==='#cast')portrait.cast()

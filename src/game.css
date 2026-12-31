@@ -143,10 +143,12 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
 .flying #guide{gap:13px;font-size:15px}
 @media(pointer:coarse){
  #airspeed{top:150px;bottom:auto;left:54px}
+ #touch #flightSwap{width:14vh;height:14vh;bottom:53vh;font-size:3.2vh;color:#b4f5ff;border-color:#9de4ff99}
  .flying #touch #plunge{display:block;width:14vh;height:14vh;bottom:39vh;right:calc(5vw + 21vh);font-size:3.2vh}
 }
 @media(pointer:coarse) and (orientation:portrait){
  #mapSwitch{font-size:36px;min-height:108px}
+ #touch #flightSwap{width:15vmin;height:15vmin;bottom:calc(12vh + 43vmin);font-size:4vmin}
  .flying #touch #plunge{width:15vmin;height:15vmin;bottom:calc(9vh + 34vmin);right:calc(5vw + 25vmin);font-size:4vmin}
 }
 #target.held{border-color:#fff0b8;box-shadow:0 0 0 2px #531a36,0 0 12px #ffce639c}

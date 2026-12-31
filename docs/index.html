@@ -147,10 +147,12 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
 .flying #guide{gap:13px;font-size:15px}
 @media(pointer:coarse){
  #airspeed{top:150px;bottom:auto;left:54px}
+ #touch #flightSwap{width:14vh;height:14vh;bottom:53vh;font-size:3.2vh;color:#b4f5ff;border-color:#9de4ff99}
  .flying #touch #plunge{display:block;width:14vh;height:14vh;bottom:39vh;right:calc(5vw + 21vh);font-size:3.2vh}
 }
 @media(pointer:coarse) and (orientation:portrait){
  #mapSwitch{font-size:36px;min-height:108px}
+ #touch #flightSwap{width:15vmin;height:15vmin;bottom:calc(12vh + 43vmin);font-size:4vmin}
  .flying #touch #plunge{width:15vmin;height:15vmin;bottom:calc(9vh + 34vmin);right:calc(5vw + 25vmin);font-size:4vmin}
 }
 #target.held{border-color:#fff0b8;box-shadow:0 0 0 2px #531a36,0 0 12px #ffce639c}
@@ -200,7 +202,7 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
 <div id="guide"></div>
 <div id="subtitle"></div></div>
 <div id="warnings"></div><div id="target"></div><div id="tags"></div><div id="numbers"></div>
-<div id="touch"><div id="stick"><i></i></div><button id="plunge">俯冲</button><button id="evade">瞬步</button><button id="jump">跳跃</button><button id="chant">吟唱</button><button id="swap">锁定</button></div>
+<div id="touch"><div id="stick"><i></i></div><button id="flightSwap" hidden>御风</button><button id="plunge">俯冲</button><button id="evade">瞬步</button><button id="jump">跳跃</button><button id="chant">吟唱</button><button id="swap">锁定</button></div>
 <div id="portrait"><button data-side="0">正面</button><button data-side="40">斜侧</button><button data-side="90">侧面</button><button data-side="180">背面</button><i></i><button id="detail">面部</button><button id="props">持伞</button><button id="movePose" title="步法、转身、跳跃、瞬步 X">试演身法</button><button id="castPose" title="循环施法 · 空格">试演施法</button><button id="stylePose" title="切换材质 B">赛璐璐</button><button id="spin" title="自动旋转 R">转台</button><button id="clay" title="切换素模 C">素模</button><i></i><button id="exitView">返回 <kbd>V</kbd></button></div>
 <div id="panel" hidden><article><small>织 法 之 书　 /　雨 港 浮 咏</small><h2></h2><p></p><div id="stats"></div><div class="options"><button id="resume">继续战斗</button><button id="retry">重新挑战</button><a id="panelMapSwitch"></a></div></article></div>
 </main><script>/*
@@ -63675,6 +63677,7 @@ const mapSwitch=$('#mapSwitch')
  nice($('#panelMapSwitch'),label)
  mapSwitch.title=$('#panelMapSwitch').title=openWorld?'回到封锁线，重新挑战三波守军':'从高空进入雨港，敌人会持续增援'
  if(openWorld){
+  $('#flightSwap').hidden=false
   document.title='织法之书 · 雨港浮咏 · 开放世界'
   $('#quest .place').innerHTML='雨港 <i>✦</i> 开放世界'
   $('#pips').hidden=true
@@ -63725,6 +63728,7 @@ const airGauge=$('#airspeed'),roofGap=$('#roofGap')
 if(openWorld)airGauge.classList.add('skyline')
 function flightLabels(on){
  const swing=on&&air.swing,catchable=swing
+ if(openWorld)nice($('#flightSwap'),on&&!swing?'牵线':'御风')
  game.classList.toggle('silk',swing)
  nice($('#fly').firstChild,on&&!swing?(air.landing?'取消降落 ':'降落 '):'血线 ')
  const key=on&&!swing?'U':'G'
@@ -67200,6 +67204,15 @@ $('#fly').onpointerdown=e=>{
  swingInput(true,'grip'+e.pointerId)
 }
 $('#fly').onlostpointercapture=e=>swingInput(false,'grip'+e.pointerId)
+$('#flightSwap').onpointerdown=e=>{
+ e.preventDefault()
+ if(!openWorld||mode==='pause'||mode==='end'||portrait.active)return
+ if(!air.active){flyToggle();return}
+ if(air.swing){openGlider();return}
+ e.currentTarget.setPointerCapture(e.pointerId)
+ swingInput(true,'swap'+e.pointerId)
+}
+$('#flightSwap').onlostpointercapture=e=>swingInput(false,'swap'+e.pointerId)
 $('#view').onclick=toggleView;$('#sound').onclick=soundToggle;$('#full').onclick=fullscreen;$('#pause').onclick=pause;$('#resume').onclick=pause;$('#retry').onclick=restart
 addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return
@@ -67400,7 +67413,7 @@ function frame(now){
 reset()
 renderFrame(1/60)
 if(location.hash==='#flight')flyToggle()
-if(openWorld)message('X 俯冲　·　按住空格挂线　·　松手抛出',3.6)
+if(openWorld)message(matchMedia('(pointer:coarse)').matches?'俯冲　·　按住牵线　·　松手抛出':'X 俯冲　·　按住空格挂线　·　松手抛出',3.6)
 else if(location.hash==='#swing')message('按住空格挂线　·　松开抛出',3)
 if(location.hash==='#portrait')portrait.turntable()
 if(location.hash==='#cast')portrait.cast()

@@ -14,6 +14,7 @@ const mapSwitch=$('#mapSwitch')
  nice($('#panelMapSwitch'),label)
  mapSwitch.title=$('#panelMapSwitch').title=openWorld?'回到封锁线，重新挑战三波守军':'从高空进入雨港，敌人会持续增援'
  if(openWorld){
+  $('#flightSwap').hidden=false
   document.title='织法之书 · 雨港浮咏 · 开放世界'
   $('#quest .place').innerHTML='雨港 <i>✦</i> 开放世界'
   $('#pips').hidden=true
@@ -64,6 +65,7 @@ const airGauge=$('#airspeed'),roofGap=$('#roofGap')
 if(openWorld)airGauge.classList.add('skyline')
 function flightLabels(on){
  const swing=on&&air.swing,catchable=swing
+ if(openWorld)nice($('#flightSwap'),on&&!swing?'牵线':'御风')
  game.classList.toggle('silk',swing)
  nice($('#fly').firstChild,on&&!swing?(air.landing?'取消降落 ':'降落 '):'血线 ')
  const key=on&&!swing?'U':'G'
