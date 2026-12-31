@@ -1,16 +1,23 @@
 // Rain Harbor. Metres, +Y up, north is -Z. Ground art is painted in
 // world coordinates. All the surrounding buildings share one window atlas.
-function createDistrict(scene) {
+function createDistrict(scene,openWorld=false) {
   const T=THREE, blocks=[], PI=Math.PI, signs=[-1,1]
   const streetExtensions=[],facades=[],buildings=[]
-  const bounds={minX:-136,maxX:136,minZ:-265,maxZ:78}
+  const bounds=openWorld?{minX:-576,maxX:576,minZ:-553,maxZ:535}:{minX:-136,maxX:136,minZ:-265,maxZ:78}
   // [centre, asphalt half-width]. The same grid drives the wet paint,
   // paving, building plots and street lights. Continue past the playable
   // perimeter so that a turnaround never exposes the back of the set.
   const avenues=[[-182,9],[-128,9],[-82,10],[0,14],[82,10],[128,9],[182,9]]
   const crossings=[[-315,9],[-237,9],[-159,9],[-81,9],[-7,10],[67,9],[141,9]]
+  if(openWorld){
+    for(const [x,r] of [[256,11],[334,9],[414,13],[492,9],[572,12],[662,10],[748,11]]){
+      avenues.unshift([-x,r]);avenues.push([x,r])
+    }
+    crossings.unshift([-727,10],[-639,12],[-549,10],[-471,9],[-393,13])
+    crossings.push([219,11],[297,9],[375,14],[453,10],[531,12],[621,10],[709,11])
+  }
   const lots=streets=>streets.slice(1).map(([c,r],i)=>[streets[i][0]+streets[i][1],c-r])
-  const columns=lots(avenues).slice(3),rows=lots(crossings)
+  const columns=lots(avenues).slice(avenues.length>>1),rows=lots(crossings)
   const onCrossing=(z,pad=0)=>crossings.some(([c,r])=>Math.abs(z-c)<r+pad)
   // Parking pockets are outside the flyable strip and between the fixed
   // shelters, lamp posts and railway footings.
@@ -22,11 +29,27 @@ function createDistrict(scene) {
   const box=(x,y,z,w,h,d,c,batch=trim,a=0)=>batch.push([x,y,z,w,h,d,c,a])
   function batch(data,unlit=false,cast=false,material=null) {
     const mat=material||(unlit?new T.MeshBasicMaterial():new T.MeshLambertMaterial())
+    // The original detailed junction is only visible on a handful of
+    // routes. Allow frustum culling to retire it, also in the mirror pass.
+    if(openWorld&&data.length>2000){
+      const chunks=new Map()
+      for(const item of data){
+        const key=Math.round(item[0]/300)*16+Math.round(item[2]/300)
+        if(!chunks.has(key))chunks.set(key,[])
+        chunks.get(key).push(item)
+      }
+      const factor=data===lamps?4.8:data===lit?2.25:1
+      for(const group of chunks.values())emit(group,mat,unlit,cast,factor)
+      return
+    }
+    return emit(data,mat,unlit,cast,data===lamps?4.8:data===lit?2.25:1)
+  }
+  function emit(data,mat,unlit,cast,factor){
     const mesh=new T.InstancedMesh(new T.BoxGeometry(),mat,data.length)
     const m=new T.Matrix4(),color=new T.Color()
     data.forEach(([x,y,z,w,h,d,c,a,tilt=0],i)=>{
       mesh.setMatrixAt(i,(tilt?m.makeRotationZ(tilt):m.makeRotationY(a)).scale(new T.Vector3(w,h,d)).setPosition(x,y,z))
-      mesh.setColorAt(i,color.set(c).multiplyScalar(data===lamps?4.8:data===lit?2.25:1))
+      mesh.setColorAt(i,color.set(c).multiplyScalar(factor))
     })
     mesh.castShadow=cast;mesh.receiveShadow=!unlit
     scene.add(mesh);return mesh
@@ -150,8 +173,13 @@ function createDistrict(scene) {
     // Backfill only beyond the atlas. Even a small depth bias on one
     // giant slab under the grid can hide the puddles at flight height.
     for(const s of signs){
-      box(300*s,-.18,-87,156,.32,536,0x343b43)
-      box(0,-.18,-87+346*s,756,.32,156,0x343b43)
+      if(openWorld){
+        box(932*s,-.2,-9,288,.32,1516,0x343b43)
+        box(0,-.2,-9+902*s,2152,.32,288,0x343b43)
+      }else{
+        box(300*s,-.18,-87,156,.32,536,0x343b43)
+        box(0,-.18,-87+346*s,756,.32,156,0x343b43)
+      }
     }
     const palette=[0x505860,0x5e6267,0x585e62,0x595f65]
     for(const s of signs)for(const [l,r] of columns)for(const [a,b] of rows){
@@ -161,7 +189,7 @@ function createDistrict(scene) {
       // Slightly recessed pavement within each plot. End it at the actual
       // street edge, never continuing a kerb across a side road.
       box(cx,.018,cz,w-.08,.019,d-.08,0x4d555c,pavers)
-      if(b===-246){
+      if(!openWorld&&b===-246){
         const n=Math.round((w-6)/5),tile=(w-6)/n
         for(let i=0;i<n;i++)for(let j=0;j<5;j++){
           const tint=j===3?0x414953:palette[(i*3+j)%4]
@@ -276,6 +304,10 @@ function createDistrict(scene) {
     pts.length=faces.length=uv.length=0
   }
   const iron=0x1a232b,steel=0x3e4851
+  // Freight sheds, copper works, the blue glass district, and the
+  // southern observatories share four families of aviation markings.
+  const ward=(x,z)=>z< -185?0:z>150?3:x< -182?1:x>182?2:4
+  const accents=[0xf9bb58,0xff753d,0x5af7f7,0xff628f,0xbad9ef]
   function tower(x,z,w,d,h,k,near=true){
     const frame=[0x34414c,0x252e38,0x2e3e49,0x433d3b][k]
     // Store every footprint once. facades remains the original avenue's
@@ -286,13 +318,14 @@ function createDistrict(scene) {
     const streetFacing=frontage>=16&&frontage<=21
     if(streetFacing)facades.push(shell)
     const entry=near?5.4:0,rows=Math.max(1,Math.round((h-entry)/3.48)),pitch=(h-entry)/rows
-    box(x,(h+entry)/2,z,w,h-entry,d,iron)
+    const bodyTop=openWorld?h-.24:h
+    box(x,(bodyTop+entry)/2,z,w,bodyTop-entry,d,iron)
     if(near){
       box(x,2.71,z,w-8.6,5.38,d-8.6,0x171c20)
       box(x,.12,z,w,.2,d,0x22282d,metal)
       box(x,5.25,z,w+.13,.32,d+.13,0x433d37)
     }
-    for(const s of signs){
+    if(!openWorld||z>=-185||h>=23)for(const s of signs){
       side(x,z+s*(d/2+.045),w,s>0?0:PI,near&&(s*z<0||Math.abs(z)<22))
       side(x+s*(w/2+.045),z,d,s*PI/2,near&&(s*x<0||Math.abs(x)<23))
     }
@@ -359,6 +392,20 @@ function createDistrict(scene) {
         detail(dx,4.24,.57,1.37,.065,.05,0xf6cd9a,lit)
       }
     }
+    if(openWorld){
+      // The flight solver and the artwork use the very same flat top.
+      // Keep the antennae and plant rooms out of the traversable deck.
+      const style=ward(x,z),light=accents[style]
+      box(x,h-.26,z,w+.36,.48,d+.36,steel,metal)
+      box(x,h-.62,z,w+.28,.19,d+.28,light,lit)
+      if(style===2||style===3){
+        for(const s of signs){
+          const height=style===3?h*.64:h*.36
+          box(x+s*w*.5,h-height*.5-.7,z+s*d*.5,.22,height,.22,light,lit)
+        }
+      }
+      return
+    }
     box(x,h,z,w+.6,.36,d+.6,steel,metal)
     box(x,h+1.28,z,w*.78,2.23,d*.74,0x252d33)
     box(x,h+3.15,z,w*.41,2.2,d*.52,0x3c464f)
@@ -366,6 +413,160 @@ function createDistrict(scene) {
       box(x,h+7.4,z,.19,10,.19,iron)
       box(x,h+12.45,z,.21,.19,.21,0xf95537,lamps)
     }
+  }
+  function buildWards(){
+    for(const s of signs)for(const [l,r] of columns)for(const [a,b] of rows){
+      if(l===14&&(a===3||b===-17))continue
+      const at=(a+b)*.5,belt=ward(s*(l+r)*.5,at)
+      const far=l>=584||a>=543||b<=-559
+      // Give the piers and the foundries long roofs. Break the south
+      // skyline into smaller paired needles separated by service alleys.
+      const split=r-l>45&&(l===14||belt===3||belt===2&&rnd()<.65)
+      const nx=far||!split?1:2,nz=far?1:2
+      const gap=rand(5.6,8.4),stepX=(r-l-8+gap)/nx,stepZ=(b-a-8+gap)/nz
+      const tooth=(Math.floor(Math.abs(at)/75)+(s<0?1:0)+Math.round(l/76))%2
+      for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+        const w=stepX-gap-rand(.1,2.5),d=stepZ-gap-rand(.1,2.5)
+        const x=s*(l+4+stepX*(i+.5)-gap*.5),z=a+4+stepZ*(j+.5)-gap*.5
+        const high=(i+j+tooth)%2===0
+        let h
+        switch(ward(x,z)){
+          case 0:
+            // Low sheds alternate with hoist houses high enough to
+            // catch the next line all the way down to the waterfront.
+            h=high?rand(26,40):rand(8,18)
+            if(z< -455&&!high)h=rand(8,12)
+            if(z> -246)h+=8
+            break
+          case 1:h=high?rand(48,76):rand(15,34);break
+          case 2:h=high?rand(83,113):rand(35,57);break
+          case 3:{
+            const crown=Math.abs(z-355)<88
+            h=high?rand(crown?121:94,crown?145:122):rand(49,84)
+            if(l===14&&i===0&&high&&a===306)h=145
+            break
+          }
+          default:h=high?rand(72,98):rand(39,64)
+        }
+        tower(x,z,w,d,Math.round(h),pick([0,1,2,3]),false)
+      }
+    }
+  }
+  function markRoofs(){
+    // One sheet for all the flat aviation paint, inset skylights and
+    // street-level loading bays. The lights occupy a separate mask so
+    // wet concrete remains readable underneath the runway lamps.
+    const size=384,g=sheet(size*4,size*4),light=sheet(size*4,size*4)
+    for(let col=0;col<4;col++)for(let row=0;row<4;row++){
+      const signal=['#ffb650','#ff8b52','#65e8ff','#ff719e'][col]
+      const paint=['#dfa461','#c96441','#4cb6ca','#ba5568'][col]
+      const deck=['#454d55','#514947','#364757','#414152'][col]
+      const rect=(x,y,w,h,c,emit=false)=>{
+        g.fillStyle=c;g.fillRect(x,y,w,h)
+        if(emit){light.fillStyle=c;light.fillRect(x,y,w,h)}
+      }
+      for(const ctx of [g,light]){
+        ctx.save();ctx.translate(col*size,row*size)
+        ctx.beginPath();ctx.rect(0,0,size,size);ctx.clip()
+        ctx.fillStyle='#000';ctx.fillRect(0,0,size,size)
+      }
+      rect(0,0,size,size,deck)
+      for(let x=0;x<size;x+=32)for(let y=0;y<size;y+=32){
+        rect(x,y,32,1,'#1e232955')
+        rect(x,y,1,32,'#12162652')
+        rect(x+2,y+2,29,29,pick(['#b4bdd109','#131d280a','#ceced40b']))
+      }
+      for(let i=0;i<1450;i++)rect(rnd()*size,rnd()*size,rand(1,4),rand(1,3),pick(['#161d2924','#a7a7bc16']))
+      if(row===3){
+        // The dock walls have shutters, warning stripes and a lit
+        // clerestory in place of an office slab of miniature windows.
+        rect(0,0,384,72,'#26333e')
+        rect(0,66,384,13,paint)
+        for(let x=0;x<384;x+=12)rect(x,80,2,290,'#20263688')
+        for(let x=12;x<373;x+=24){
+          rect(x,17,21,34,'#171d22')
+          rect(x+1,19,19,30,pick(['#897052','#364450','#637782','#626666']),true)
+        }
+        for(const x of [24,212]){
+          rect(x,142,148,242,'#1a232b')
+          rect(x+6,149,136,217,'#2d3540')
+          for(let j=0;j<33;j++)rect(x+7,150+j*6,134,2,'#454b51')
+          rect(x+18,130,112,5,signal,true)
+          rect(x+6,220,136,18,'#17202c')
+          for(let j=0;j<4;j++)rect(x+11+j*32,223,28,12,'#546375')
+          for(let j=0;j<5;j++){
+            rect(x-6,295+j*15,7,7,paint)
+            rect(x+148,295+j*15,7,7,paint)
+          }
+        }
+      }else{
+        for(let j=0;j<4;j++){
+          for(const ctx of [g,light]){ctx.translate(size,0);ctx.rotate(PI/2)}
+          rect(7,7,370,8,'#263440')
+          rect(15,17,354,2,'#b2c4cba6')
+          rect(20,21,49,4,paint);rect(21,21,4,49,paint)
+          for(let x=30;x<370;x+=46)rect(x,9,8,3,signal,true)
+        }
+        if(row===0){
+          for(const [r,w,c] of [[136,8,paint],[125,2,'#d5d9c9'],[85,2,'#909598']]){
+            g.beginPath();g.arc(192,192,r,0,PI*2);g.strokeStyle=c;g.lineWidth=w;g.stroke()
+          }
+          for(let j=0;j<24;j++){
+            const a=j*PI/12
+            rect(190+149*Math.cos(a),190+149*Math.sin(a),5,5,signal,true)
+          }
+          rect(144,132,19,120,'#deded3');rect(221,132,19,120,'#deded3')
+          rect(160,183,64,18,'#deded3')
+        }else if(row===1){
+          for(const x of [41,262]){
+            rect(x,44,81,296,'#1d2937')
+            for(let j=0;j<9;j++){
+              rect(x+4,49+32*j,73,27,'#3d5364')
+              rect(x+4,49+32*j,73,4,'#627782')
+              rect(x+42,49+32*j,3,26,'#1f2e3a')
+            }
+          }
+          rect(135,49,4,286,paint);rect(245,49,4,286,paint)
+          for(let j=0;j<4;j++)rect(189,50+77*j,6,52,'#c1c6ca99')
+        }else{
+          for(const y of [44,308]){
+            for(let x=41;x<330;x+=15)rect(x,y,9,30,'#19252f')
+            rect(38,y+12,308,5,'#667480')
+          }
+          for(const x of [39,334]){
+            rect(x,105,10,174,paint)
+            for(let i=0;i<4;i++)rect(x+2,113+i*45,6,23,signal,true)
+          }
+          for(let i=0;i<3;i++){
+            g.beginPath();g.moveTo(134,165+i*51);g.lineTo(192,127+i*51);g.lineTo(250,165+i*51)
+            g.strokeStyle=i===0?paint:'#83909b';g.lineWidth=10;g.stroke()
+          }
+        }
+      }
+      g.restore();light.restore()
+    }
+    for(const {x,z,w,d,h} of buildings){
+      const col=ward(x,z)%4,u=col*.25+.002
+      const ratio=Math.min(w,d)/Math.max(w,d)
+      const row=ratio>.69&&rnd()<.36?0:rnd()<.5?1:2,v=.75-row*.25+.002
+      const dx=w/2+.18,dz=d/2+.18,n=pts.length/3
+      pts.push(x-dx,h,z+dz,x+dx,h,z+dz,x+dx,h,z-dz,x-dx,h,z-dz)
+      uv.push(u,v,u+.246,v,u+.246,v+.246,u,v+.246)
+      faces.push(n,n+1,n+2,n,n+2,n+3)
+      if(z< -185&&h<23){
+        for(const a of [0,PI/2,PI,3*PI/2]){
+          const span=a%PI===0?w:d,len=a%PI===0?d:w
+          const count=Math.max(1,Math.round(span/19))
+          for(let i=0;i<count;i++){
+            const off=span*((i+.5)/count-.5)
+            quad(x+Math.sin(a)*(len*.5+.04)+Math.cos(a)*off,0,z+Math.cos(a)*(len*.5+.04)-Math.sin(a)*off,
+              span/count,h-.32,a,u,.002,u+.246,.248)
+          }
+        }
+      }
+    }
+    flush(finish({map:map(g,8),emissiveMap:map(light,8),emissive:0xffffff,
+      emissiveIntensity:1.62,roughness:.49,metalness:.19,envMapIntensity:.4},.18))
   }
   // The four landmark corners and the railway portals remain in place.
   // Beyond the junction no tower straddles a travel lane.
@@ -377,6 +578,8 @@ function createDistrict(scene) {
   ])tower(...p)
   const originalSeed=seed
   seed=240101
+  if(openWorld)buildWards()
+  else{
   for(const s of signs)for(const [l,r] of columns)for(const [a,b] of rows){
     if(l===14&&(a===3||b===-17))continue
     // The northern turnaround opens into a plaza in front of the last row.
@@ -407,15 +610,22 @@ function createDistrict(scene) {
   }
   seed=originalSeed
   tower(0,98,18,19,40,1,false)
+  }
   flush(finish({map:map(skin,8),emissiveMap:map(glow,8),emissive:0xffffff,
     emissiveIntensity:2.35,roughness:.31,metalness:.28,envMapIntensity:.41},.155))
+  if(openWorld){
+    markRoofs()
+    seed=originalSeed
+  }
   // A second landmark identifies the return route when the camera turns.
   const navy=0x18222e
-  box(0,41,98,15,2,16,steel)
-  box(0,44,98,11,4,12,navy)
-  box(0,47,98,6,2,8,steel)
-  box(0,53,98,.45,11,.45,steel)
-  box(0,58.56,98,.25,.25,.25,0xff4a2c,lamps)
+  if(!openWorld){
+    box(0,41,98,15,2,16,steel)
+    box(0,44,98,11,4,12,navy)
+    box(0,47,98,6,2,8,steel)
+    box(0,53,98,.45,11,.45,steel)
+    box(0,58.56,98,.25,.25,.25,0xff4a2c,lamps)
+  }
   const posters=sheet(2048,1024)
   function ad(id,x,y,z,w,h,a=0,twoSided=false){
     const u=(id%4)*.25,v=.5-(id>>2)*.5
@@ -461,7 +671,7 @@ function createDistrict(scene) {
     }
     g.restore()
   }
-  ad(0,0,18,88,10,10,PI)
+  if(!openWorld)ad(0,0,18,88,10,10,PI)
   ad(2,-24,4.61,-18.28,5.4,.91)
   ad(6,25,4.6,-18.27,5.9,.93)
   ad(4,-19.34,4.62,-26,5.66,.78,PI/2)
@@ -636,7 +846,7 @@ function createDistrict(scene) {
     }
     // Only put cars in traffic lanes beyond the flight limits [-265,78].
     for(const [i,z] of bays[s<0?0:1].entries())sedan(s*15.02,z,-s,i+(s>0?1:0),true)
-    for(const [i,z] of [-278,-294,-311,83.6].entries())
+    if(!openWorld)for(const [i,z] of [-278,-294,-311,83.6].entries())
       sedan(s*[10.1,6.1,2.05,10.1][i],z+(s>0?1.34:0),-s,i+(s>0?3:1),false)
     for(const z of [-96,-50,34,79]){
       const x=s*15.7
@@ -651,7 +861,7 @@ function createDistrict(scene) {
   // Side-on parallax for the fast stretch. Only the street face needs
   // extruded ribs, light strips and canopies. Nothing spans the flight lane.
   for(const {x,z,w,d,h} of facades){
-    if(z> -90)continue
+    if(z> -90||openWorld&&z< -185)continue
     const s=Math.sign(x),wall=Math.abs(x)-w/2,face=s*(wall-.16)
     const k=(Math.round(-z/23)+(s>0?1:0))%4
     const light=[0xffcc88,0x8fc6fa,0xe47862,0xeed9ac][k]
@@ -685,7 +895,7 @@ function createDistrict(scene) {
   // are identifiable from both travel directions, even above sign height.
   for(const {x,z,w,d,h} of buildings){
     const ax=Math.abs(x),s=Math.sign(x)
-    if(ax>170||ax<14||z< -302||z>118)continue
+    if(ax>170||ax<14||z<(openWorld?-185:-302)||z>118)continue
     const light=s<0?0xffbe75:0x74cfff
     const id=(ax>118?7:s<0?6:5),band=h/Math.round(h/3.48)
     const tz=crossings.find(([c])=>Math.abs(z-c)-d/2<17)
@@ -708,6 +918,47 @@ function createDistrict(scene) {
       box(edge+q*.36,band*3,z,.068,.09,d,light,lit)
       ad(id,edge+q*.39,4.2,z,d*.29,1.7,q*PI/2)
       if(side===s)ad(id,edge+q*.39,band*4,z+d*.26,4.2,6.6,q*PI/2)
+    }
+  }
+  if(openWorld){
+    // Give the outer streets their own shop silhouettes, also visible
+    // when the rider dives below the level of the roof beacons.
+    for(const {x,z,w,d,h} of buildings){
+      const style=ward(x,z)
+      if(style===4||Math.abs(x)>590||Math.abs(z)>564||style===0&&h<23)continue
+      const facingX=rnd()<.5,axis=facingX?x:z
+      let nearest=Infinity
+      for(const [center] of facingX?avenues:crossings)
+        if(Math.abs(center-axis)<Math.abs(nearest))nearest=center-axis
+      const s=Math.sign(nearest),a=facingX?s*PI/2:s<0?PI:0
+      const dx=facingX?s:0,dz=facingX?0:s,len=facingX?w:d,span=facingX?d:w
+      const u=x+dx*len*.5,v=z+dz*len*.5,accent=accents[style]
+      const face=(y,depth,width,height,thickness,color,pool=trim)=>
+        box(u+dx*depth,y,v+dz*depth,width,height,thickness,color,pool,a)
+      const wide=style<2||rnd()<.4
+      face(4.82,.65,span*.81,.33,1.38,iron)
+      face(4.76,1.36,span*.78,.115,.084,accent,lit)
+      if(wide){
+        const tag=style===0?4:style===1?6:2
+        ad(tag,u+dx*.34,5.18,v+dz*.34,Math.min(11,span*.66),1.56,a)
+      }else{
+        const y=h*(style===3?.36:.19),size=Math.min(span*.48,10)
+        ad(style===2?7:5,u+dx*.36,y,v+dz*.36,size,size*1.38,a)
+        face(y-.2,.23,size+.2,.22,.28,accent,lit)
+      }
+    }
+    for(const s of signs)for(const [l,r] of columns)for(const [a,b] of rows){
+      if(l>=584||a>=543||b<=-559||r<=170&&a> -196&&b<128)continue
+      for(const dir of signs){
+        const wall=dir<0?l:r
+        if(wall>=70&&wall<=140||wall===14&&a>=-330&&b<=59)continue
+        const x=s*(wall-dir*1.34),z=dir<0?a+5:b-5,q=s*dir
+        const lampColor=ward(x,z)===2?0xade3ff:0xffdea6
+        box(x,3.07,z,.14,6.14,.14,iron)
+        box(x+q*.84,6.12,z,1.82,.16,.3,steel)
+        box(x+q*1.31,6.02,z,.84,.12,.29,lampColor,lamps)
+        lightHeads.push([x+q*1.31,5.96,z])
+      }
     }
   }
   // Compact lamps are pooled like the original avenue lights. Keep
@@ -802,5 +1053,5 @@ function createDistrict(scene) {
     express.visible=Math.abs(express.position.x)<42
   }
   update(0,0)
-  return {blocks,facades,buildings,bounds,update,streetExtensions}
+  return {blocks,facades,buildings,bounds,update,streetExtensions,avenues,crossings}
 }

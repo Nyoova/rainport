@@ -124,6 +124,7 @@ function fragment(p,c,size,push,glow=false,stretch=1){
  shards.push({p:p.clone(),c,size:size*(glow?.69:.64),push,glow,t:life,life,w:stretch,spin:range(-10,10),r:random()*TAU})
 }
 function crack(p,r=1,element='fire'){
+ if(openWorld&&p.y>3.8)return
  if(r<.6)return
  const sc={x:p.x,z:p.z,marks:[],time:9}
  for(let j=0;j<16;j++){
@@ -206,10 +207,52 @@ function deckRay(a,b,pad=0){
  return cameraHit(start,end,{x:0,z:48,w:48,d:6.72,h:5},pad)
 }
 function streetBlocked(a,b){
- for(const o of streetSolids)if(cameraHit(a,b,o,.06)<.9999)return true
+ if(openWorld){
+  if(cityRay(a,b,.06,false)<.9999)return true
+ }else for(const o of streetSolids)if(cameraHit(a,b,o,.06)<.9999)return true
  return deckRay(a,b,.06)<.9999
 }
 const streetSolids=[...district.buildings,...viaduct]
+// Neighbourhood lookups share the actual tower footprints. Expand the
+// bin assignment for the rider, the camera boom and roof-edge contacts.
+const blockGrid=new Map(),emptyBlock=[]
+const cell=n=>Math.floor(n/40),cellKey=(i,j)=>i*512+j
+if(openWorld)for(let id=0;id<streetSolids.length;id++){
+ const b=streetSolids[id]
+ for(let i=cell(b.x-b.w*.5-3);i<=cell(b.x+b.w*.5+3);i++)
+  for(let j=cell(b.z-b.d*.5-3);j<=cell(b.z+b.d*.5+3);j++){
+   const k=cellKey(i,j)
+   if(!blockGrid.has(k))blockGrid.set(k,[])
+   blockGrid.get(k).push(id)
+  }
+}
+function nearBlock(x,z){return blockGrid.get(cellKey(cell(x),cell(z)))||emptyBlock}
+function cityRay(a,b,pad,wide){
+ let t=1
+ const walls=wide?cameraWalls:streetSolids
+ const endX=cell(max(a.x,b.x)),endZ=cell(max(a.z,b.z))
+ for(let i=cell(min(a.x,b.x));i<=endX;i++)
+  for(let j=cell(min(a.z,b.z));j<=endZ;j++)
+   for(const id of blockGrid.get(cellKey(i,j))||emptyBlock){
+    const o=walls[id]
+    if(min(a.y,b.y)<=o.h+pad)t=min(t,cameraHit(a,b,o,pad))
+   }
+ return t
+}
+function roofAt(x,z,pad=0){
+ if(!openWorld)return 0
+ let floor=0
+ for(const id of nearBlock(x,z)){
+  if(id>=district.buildings.length)continue
+  const b=streetSolids[id]
+  if(abs(x-b.x)<=b.w*.5+pad&&abs(z-b.z)<=b.d*.5+pad)floor=max(floor,b.h)
+ }
+ return floor
+}
+function underFoot(p,pad=.24){
+ const floor=roofAt(p.x,p.z,pad)
+ return floor<=p.y+.005?floor:0
+}
 function resolveStreet(p,v,r){
  const bounds=district.bounds
  let hit=false
@@ -224,8 +267,10 @@ function resolveStreet(p,v,r){
  if(p.x>bounds.maxX)slide('x',bounds.maxX,-1)
  if(p.z<bounds.minZ)slide('z',bounds.minZ,1)
  if(p.z>bounds.maxZ)slide('z',bounds.maxZ,-1)
- for(const o of streetSolids){
-  if(p.y>o.h+.08)continue
+ const places=openWorld?nearBlock(p.x,p.z):streetSolids
+ for(const obj of places){
+  const o=openWorld?streetSolids[obj]:obj
+  if(openWorld?p.y>=o.h-.001:p.y>o.h+.08)continue
   const dx=p.x-o.x,dz=p.z-o.z,rx=o.w*.5+.38+r,rz=o.d*.5+.38+r
   const ox=rx-abs(dx),oz=rz-abs(dz)
   if(ox<=0||oz<=0)continue
@@ -245,7 +290,7 @@ function blockPush(p,r,hero=false){
   if(X<Z)p.x+=Math.sign(dx||1)*X
   else p.z+=Math.sign(dz||1)*Z
  }
- if(hero)resolveStreet(p,player.v,r)
+ if(hero||openWorld)resolveStreet(p,hero?player.v:null,r)
  else{p.x=clamp(p.x,-18.6,18.6);p.z=clamp(p.z,-32,20)}
 }
 // Shared pose, independent plated silhouette. +Z is the backpack side.

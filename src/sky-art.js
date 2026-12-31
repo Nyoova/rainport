@@ -163,7 +163,8 @@ const skyArt=(()=>{
   mat.forceSinglePass=true
   const mesh=new T.InstancedMesh(geo,mat,capacity)
   mesh.frustumCulled=false;mesh.renderOrder=2;mesh.count=0
-  root.add(mesh)
+  if(openWorld)scene.add(mesh)
+  else root.add(mesh)
   return mesh
  }
 
@@ -361,7 +362,7 @@ const skyArt=(()=>{
  let dial,wake,flow,flakes,wisps
  function currents(air,t,amount){
   const columns=air.columns
-  if(!columns?.length||!air.active){
+  if(!columns?.length||(!air.active&&!openWorld)){
    if(flow)flow.visible=false
    return
   }
@@ -377,8 +378,10 @@ const skyArt=(()=>{
   for(let i=0;i<columns.length;i++){
    const column=columns[i]
    const {x,z,r}=column,base=column.base??.045,height=column.height??22
+   if(openWorld&&(flat(column,player.p)>94||player.p.y>height+66))continue
    tmp.makeScale(r,height,r).setPosition(x,base,z)
    flow.setMatrixAt(flow.count++,tmp)
+   if(openWorld&&(!air.active||air.swing))continue
    // An intermittent chain of glints races upwards along each air lane.
    for(let k=0;k<22;k++){
     const j=k+37*i,u=fract(t*(.36+.19*rand(j+83))+rand(j+32))
@@ -396,6 +399,11 @@ const skyArt=(()=>{
   if(flakes)flakes.mesh.count=0
  }
  function draw(dt,t,h,air){
+  if(openWorld&&(!air.active||air.swing)){
+   if(root.visible)clear()
+   currents(air,t,1)
+   return
+  }
   if(!air?.active||air.amount<.003){if(root.visible)clear();return}
   if(!dial){
    dial=engrave();metalwork()

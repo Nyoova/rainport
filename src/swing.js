@@ -1,6 +1,7 @@
 // Blood silk. A press owns one cast and one fixed attachment. A cut
 // returns the same world-space velocity to the ballistic controller.
 const silk={hold:0,threshold:.12,pending:false,buffer:0,grips:new Set()}
+const silkLimit=openWorld?66:53
 function swingInput(down,id='Space'){
  const a=air
  if(!down){
@@ -11,6 +12,7 @@ function swingInput(down,id='Space'){
   return
  }
  if(mode==='end'||mode==='pause'||portrait.active)return
+ if(openWorld&&a.active)begin()
  if(id==='Space')keys.add('Space')
  if(a.active&&!a.swing&&id==='Space')return // classic glider sail
  if(silk.grips.has(id))return
@@ -33,8 +35,8 @@ function resetGrip(){
  silk.pending=false;silk.hold=silk.buffer=0;silk.grips.clear()
  if(air.swing)sever(true)
 }
-function startSwing(){
- if(mode==='end'||mode==='pause'||portrait.active||!silk.grips.size)return
+function startSwing(free=false){
+ if(!free&&(mode==='end'||mode==='pause'||portrait.active||!silk.grips.size))return
  silk.pending=false
  const a=air,h=player,takeoff=!a.active
  const jump=h.jump
@@ -50,20 +52,22 @@ function startSwing(){
   anchor:null,nextHook:null,tether:0,tension:0,launch:0,glideRush:0,fallStart:h.p.y,fallSpeed:0,hookAge:0,rope:0,phase:-1,snap:0,catchWind:0,released:10,exitRise:0,exitSide:0,recross:0,
   chain:0,lastPin:null,lastNormal:null,taut:false,sail:0,burst:0,dive:0,bridge:0,hookDir:V(0,1,0),flare:0,kick:0,
   wasLow:false,probe:0,freeAim:manual>0||abs(turn(look,yaw))>.72,skim:0,shakeAge:2,wall:0})
- h.coast=0;h.vy=prior
+ h.coast=0;h.vy=prior;h.floorY=0
  // A push off the pavement is a single takeoff impulse, never a cruise
  // speed. A jump or a glider catch carries its own entry velocity.
- if(takeoff&&(!jump||h.p.y<1.65)){
+ if(!free&&takeoff&&(!jump||h.p.y<1.65)){
   h.vy=max(prior,jump&&prior<0?14:20.5)
   h.v.addScaledVector(direction,max(0,(movement.length()>.1?13:10.5)-h.v.length()))
   a.burst=.35
  }
  a.speed=h.v.length()
  flightLabels(true)
+ if(free){silk.buffer=0;return}
  silk.buffer=.12
  throwLine()
 }
 function openGlider(){
+ if(openWorld)begin()
  const a=air,h=player
  silkOff()
  a.speed=h.v.length();a.burst=.5
@@ -126,7 +130,7 @@ function findWindow(h,a){
     const off=rx*sideway.x+rz*sideway.z
     if(lead<2.2||lead<dist*.16)continue
     const dh=rise+.19*(dist-24)
-    q.y=clamp(p.y+dh,10,b.h-1)
+    q.y=clamp(p.y+dh,min(10,b.h-1),b.h-1)
     const cross=rx*right.x+rz*right.z
     // Prefer a grazing wall when travelling down a street. A wall
     // directly across the trajectory would hide the pin after passing it.
@@ -174,7 +178,7 @@ function sever(quiet=false){
 }
 function zipLine(h,a){
  const dir=a.anchor?a.hookDir.clone():front(look)
- h.v.addScaledVector(V(dir.x,0,dir.z),a.anchor?8:10).clampLength(0,53)
+ h.v.addScaledVector(V(dir.x,0,dir.z),a.anchor?8:10).clampLength(0,silkLimit)
  h.vy=min(24,h.vy+2+dir.y*8)
  a.burst=1;a.kick=.42
  wind.cue('zip',1);fx.burst('dash',h.p,.68)
@@ -256,12 +260,12 @@ function bankDrop(h,a,energy,fraction){
  const v=h.v,speed=v.length()
  if(speed<4||energy<=0)return
  const carry=ease((a.fallStart-h.p.y-.35)/5.8)
- const gain=min(53,sqrt(speed*speed+energy*fraction*carry))
+ const gain=min(silkLimit,sqrt(speed*speed+energy*fraction*carry))
  if(gain>speed)v.multiplyScalar(gain/speed)
 }
-function landSilk(h,a){
+function landSilk(h,a,floor=0){
  const along=h.v.length(),hard=ease((-h.vy-6)/29)
- h.p.y=h.vy=0;h.grounded=true;h.land=.26+.58*hard;h.release=0
+ h.p.y=h.floorY=floor;h.vy=0;h.grounded=true;h.land=.26+.58*hard;h.release=0
  // Let the leading boot skim through the spray. A backward input,
  // jump, cast, or dash can break this carry immediately.
  h.coast=(.17+.095*ease((along-5)/28))*(1-.21*hard)*ease((along-6)/8)
@@ -353,11 +357,13 @@ function stepSwing(h,dt){
  // time. The high ceiling softens after a deliberate upward release.
  const g=dive?56:27+4*ease((-h.vy-7)/18)-a.catchWind*min(13,v.length()*.48)
  const oldVy=h.vy
- // Folding out of a steep dive must not erase the last 7 m/s before
- // the line loads. Ease back to the lower terminal speed in free fall.
- h.vy=!dive&&h.vy<-42?-42+(h.vy+42)*exp(-dt*1.1):max(dive?-49:-42,h.vy-dt*g)
- if(p.y>34&&h.vy>0)h.vy*=exp(-dt*(p.y-34)*.31)
- v.clampLength(0,53)
+ // Keep the deeper skyline dives useful past the old ceiling. Bleed
+ // surplus airspeed gradually rather than discarding it on key-up.
+ const terminal=openWorld?54:42,plunge=openWorld?68:49
+ h.vy=!dive&&h.vy<-terminal?-terminal+(h.vy+terminal)*exp(-dt*1.1):max(dive?-plunge:-terminal,h.vy-dt*g)
+ const ceiling=openWorld?169:34
+ if(p.y>ceiling&&h.vy>0)h.vy*=exp(-dt*(p.y-ceiling)*.31)
+ v.clampLength(0,silkLimit)
  const x0=p.x,y0=p.y,z0=p.z,r=.78
  p.addScaledVector(v,dt);p.y+=h.vy*dt
  if(a.anchor)constrainSilk(h,a,dt,steer)
@@ -400,6 +406,16 @@ function stepSwing(h,dt){
   const fast=ease((v.length()-16)/24),fall=ease((a.fallStart-p.y)/13)
   const rounded=1-ease((-h.vy-1)/12)
   a.glideRush=max(a.glideRush,rounded*fall*(.26+.74*fast))
+ }
+ if(openWorld&&h.vy<=0){
+  const roof=roofAt(p.x,p.z,.24)
+  if(roof>0&&y0>=roof-.005){
+   if(!a.anchor&&p.y<=roof){landSilk(h,a,roof);return}
+   if(a.anchor&&p.y<roof+1.02){
+    bankDrop(h,a,h.vy*h.vy,.78)
+    p.y=max(roof,min(roof+1.02,y0));h.vy=0
+   }
+  }
  }
  const deck=sweepSilkDeck(h,x0,y0,z0,r),y=p.y
  const wall=resolveStreet(p,v,r)

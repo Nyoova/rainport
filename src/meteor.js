@@ -77,7 +77,7 @@ const meteorArt=(()=>{
   let n=0
   for(const e of foes){
    const d=flat(p,e.p)
-   if(e.dead||d>radius)continue
+   if(e.dead||d>radius||!castTier(p,e.p))continue
    const old=a.rain.damage.get(e)||0
    const dmg=final?[34,78,143][a.level]:min(cap-old,Math.round((6+15*s)*(1-.32*d/radius)))
    if(dmg<=0)continue
@@ -87,18 +87,18 @@ const meteorArt=(()=>{
    e.force.copy(e.p).sub(p).setY(0).normalize().multiplyScalar(force)
    hit(e,dmg,final);n++
   }
-  for(const b of props)if(b.hp>0&&!b.carried&&flat(p,b)<radius*(final?.79:.9)&&
+  if(!spellDeck(p))for(const b of props)if(b.hp>0&&!b.carried&&flat(p,b)<radius*(final?.79:.9)&&
     (b.kind!=='car'||a.level>0))smash(b,p)
-  crack(p,final?6.5*s:1.47*r)
+  if(!spellDeck(p))crack(p,final?6.5*s:1.47*r)
   fx.burst('fire',p,final?6.2*s:1.48*r)
-  rainWake.plume(p,final?4*s:1.12*r,final?2*s:r,final?560:62)
+  if(!spellDeck(p))rainWake.plume(p,final?4*s:1.12*r,final?2*s:r,final?560:62)
   if(final){
    boom(s,p,'fire');wind.cue('slam',s);WarAudio.reaction('crush',0)
    slow=max(slow,.26);halt=max(halt,.06);slam=1
    if(n>1)message('星陨  × '+n,1.2)
   }else{
    rattle(.14*r);wind.cue('crunch',.41*r)
-   flashLight.color.setHex(0xff7523);flashLight.position.copy(p);flashLight.position.y=1.4
+   flashLight.color.setHex(0xff7523);flashLight.position.copy(p);flashLight.position.y=spellDeck(p)+1.4
    flashLight.intensity=max(flashLight.intensity,36*r)
   }
  }
@@ -129,7 +129,7 @@ const meteorArt=(()=>{
     if(age<1)for(let i=0;i<48;i++){
      const angle=2.4*i+b,z=seed(i+17),x=sin(angle),y=cos(angle)
      const d=r*(.54+smooth(age*.86)*(1.84+z*2.12))
-     const height=.117+r*(2.4+4*z)*age*(1-age)
+     const height=spellDeck(p)+.117+r*(2.4+4*z)*age*(1-age)
      const w=r*(1-age)*(.035+.071*z)
      ;(i%3?fire:stone).put(p.x+x*d,height,p.z+y*d,w,w*(i%5?1.53:2.56),w*.84,
        i%3?lava[age>.62?1:age>.3?3:i%5?4:5]:rock[2],age*9+z,angle,-age*4)
@@ -143,11 +143,11 @@ const meteorArt=(()=>{
    for(let i=0;i<52;i++){
     const angle=i*TAU/52+b+t*.27
     const x=sin(angle),z=cos(angle)
-    fire.put(p.x+ring*x,.089,p.z+ring*z,ring*.113,.034,(.045+.067*f)*lit,
+    fire.put(p.x+ring*x,spellDeck(p)+.089,p.z+ring*z,ring*.113,.034,(.045+.067*f)*lit,
      i%4?0xff6e16:0xffd686,0,angle)
     if(!(i%4)){
      const d=ring*(1.17-.38*f)
-     fire.put(p.x+d*x,.102,p.z+d*z,.092*lit,.063,r*.42,lava[4],0,angle)
+     fire.put(p.x+d*x,spellDeck(p)+.102,p.z+d*z,.092*lit,.063,r*.42,lava[4],0,angle)
     }
    }
    if(f<=0)continue

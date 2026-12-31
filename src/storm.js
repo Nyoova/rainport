@@ -5,6 +5,12 @@ const ash=batch(2300,false,false),veins=batch(1250,true)
 const funnelShadow=floorMark(softMap)
 let storm=null
 const wind=createWind()
+// castSurface raises the targeting reticle 14 cm above the current deck.
+// The four ground spells share its floor, even if the caster jumps away.
+const spellDeck=p=>openWorld&&p.y>1?p.y-.14:0
+function castTier(p,q){
+ return !openWorld||abs(p.y-q.y)<=7&&!streetBlocked(up(p,.65),up(q,.65))
+}
 const windSeed=Array.from({length:2200},(_,i)=>({a:random()*TAU,r:random(),t:random(),d:random(),w:random(),v:random()}))
 function axis(a,h,t){
  const f=min(1,h/8)*min(1,a.elapsed*1.9),s=a.scale
@@ -88,7 +94,7 @@ function animateWind(dt,t,tip){
  const height=(.01+36*smooth(u/1.03))*(.19+.81*ease(end/.63))
  const strength=fade*smooth(u/.34)
  coreShell(a,span,height,strength);haze(a,span,height,strength)
- funnelShadow.position.copy(a.p);funnelShadow.position.y=.081;funnelShadow.scale.setScalar(20*s*span)
+ funnelShadow.position.copy(a.p);funnelShadow.position.y=spellDeck(a.p)+.081;funnelShadow.scale.setScalar(20*s*span)
  funnelShadow.material.opacity=strength
  for(let i=0;i<windSeed.length;i++){
   const q=windSeed[i],low=i>1500,cloud=i>1870
@@ -142,12 +148,12 @@ function stormPhysics(a,dt){
  const {p,elapsed:t,time:left,scale:s}=a
  const radius=a.radius*smooth(t/.92)
  if(left>.72){
-  for(const o of props)if(o.hp>0&&!o.carried&&flat(p,o)<radius){
+  if(!spellDeck(p))for(const o of props)if(o.hp>0&&!o.carried&&flat(p,o)<radius){
    if(o.kind==='car'&&a.level<1)continue
    catchObject(a,o,V(o.x,0,o.z),o.kind==='car')
    if(o.kind!=='cone'){wind.cue('crunch',s*.68);rattle(.12)}
   }
-  for(const e of foes)if(!e.dead&&!e.carried&&flat(e.p,p)<radius){
+  for(const e of foes)if(!e.dead&&!e.carried&&flat(e.p,p)<radius&&castTier(p,e.p)){
    e.warn=0;e.cd=1.1
    if(e.kind==='boss'||e.kind==='guard'&&a.level<1)e.flinch=max(e.flinch,.52)
    else catchObject(a,e,e.p,false)
@@ -156,7 +162,7 @@ function stormPhysics(a,dt){
  a.tick-=dt
  if(a.tick<=0&&left>.48){
   a.tick=.52
-  for(const e of foes)if(!e.dead&&(e.carried||flat(e.p,p)<radius)){
+  for(const e of foes)if(!e.dead&&(e.carried||flat(e.p,p)<radius&&castTier(p,e.p))){
    hit(e,(a.level===2?7:a.level===1?6:5),false)
   }
  }
@@ -169,7 +175,7 @@ function stormPhysics(a,dt){
   const q=c.v
   q.x=lerp(p.x,ax.x,f)+r*sin(phase)
   q.z=lerp(p.z,ax.z,f)+r*cos(phase)
-  q.y=lerp(c.start.y,ax.y,f)*(1-crash)
+  q.y=lerp(c.start.y,ax.y,f)*(1-crash)+spellDeck(p)*crash
   if(o.p){
    o.p.copy(q);o.tumble=c.t*c.spin*(1-crash);o.yaw=phase+1
   }else{
@@ -182,19 +188,20 @@ function stormPhysics(a,dt){
 function collapse(a){
  const {p,scale:s}=a
  for(const o of a.held){
-  if(o.p||o.kind==='car')rainWake.plume(o.p||o,o.p ? .43 : 1.6,o.p?1.06:1.51,o.p?62:240)
+  if(!spellDeck(p)&&(o.p||o.kind==='car'))rainWake.plume(o.p||o,o.p ? .43 : 1.6,o.p?1.06:1.51,o.p?62:240)
   o.carried=null
-  if(o.p){o.tumble=0;o.p.y=o.kind==='drone'?2.85:0}
+  if(o.p){o.tumble=0;o.p.y=spellDeck(p)+(o.kind==='drone'?2.85:0)}
   else smash(o,p)
  }
  let n=0
- for(const e of foes)if(!e.dead&&flat(e.p,p)<=a.radius*1.19){
+ for(const e of foes)if(!e.dead&&flat(e.p,p)<=a.radius*1.19&&castTier(p,e.p)){
   const force=e.kind==='boss'?1:7
   e.force.copy(e.p).sub(p).setY(0).normalize().multiplyScalar(force)
   e.warn=0;e.stun=.98;e.flinch=1
   hit(e,[31,76,140][a.level],true);n++
  }
- fx.burst('void',p,6.7*s,V(0,1,0));crack(p,6.9*s);rainWake.plume(p,4*s,1.38*s,600)
+ fx.burst('void',p,6.7*s,V(0,1,0))
+ if(!spellDeck(p)){crack(p,6.9*s);rainWake.plume(p,4*s,1.38*s,600)}
  wind.cue('slam',s);boom(s,p,'void');WarAudio.reaction('crush',0)
  slow=.24;halt=.052;slam=1
  if(n>1)message('坠击  × '+n,1.2)

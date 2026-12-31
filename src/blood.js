@@ -126,7 +126,7 @@ const bloodArt=(()=>{
   const heavy=last||b.index%3===0
   const dmg=last?[31,66,94][level]:[8,11,13][level]
   for(const e of foes){
-   if(e.dead||flat(e.p,p)>r*(last?1.13:1))continue
+   if(e.dead||flat(e.p,p)>r*(last?1.13:1)||!castTier(p,e.p))continue
    if(heavy){
     e.warn=0;e.stun=last?.82:.21
     e.force.subVectors(e.p,p).setY(0).normalize().multiplyScalar((last?9:1.6)*(e.kind==='boss'?.21:1))
@@ -136,13 +136,13 @@ const bloodArt=(()=>{
   // Break street furniture in an expanding front, spreading fragmentation
   // over several beats instead of rebuilding every vehicle on the first.
   const limit=r*(last?1:.31+.71*(b.index+1)/b.count)
-  for(const o of props)if(o.hp>0&&!o.carried&&flat(o,p)<limit&&(level||o.kind!=='car'))smash(o,p)
+  if(!spellDeck(p))for(const o of props)if(o.hp>0&&!o.carried&&flat(o,p)<limit&&(level||o.kind!=='car'))smash(o,p)
   if(!last){
-   rainWake.plume(p,s*.45,s*.79,38)
+   if(!spellDeck(p))rainWake.plume(p,s*.45,s*.79,38)
    wind.cue('crunch',s*(heavy?.85:.49))
    rattle((heavy?.22:.095)*s)
    flashLight.position.copy(up(p,1.7));flashLight.color.setHex(0xff1041);flashLight.intensity=max(flashLight.intensity,42*s)
-   if(heavy)crack(p,1.8*s)
+   if(heavy&&!spellDeck(p))crack(p,1.8*s)
   }
  }
  function step(a,dt){
@@ -153,19 +153,19 @@ const bloodArt=(()=>{
  }
  function crown(p,r,v,w,n,full=false){
   if(v<=0||v>=1)return
-  const lift=sin(PI*v),size=r*(.18+.82*smooth(v))
+  const lift=sin(PI*v),size=r*(.18+.82*smooth(v)),floor=spellDeck(p)
   for(let j=0;j<n;j++){
    const a=TAU*j/n,x=sin(a),z=cos(a),tr=rand(j+19)
    const reach=size*(1+.036*sin(9*a+v*6))
    const h=w*lift*(.17+.59*tr+.23*cos(5*a+v*8))
    const dx=p.x+x*reach,dz=p.z+z*reach
-   light.put(dx,.12,dz,reach*6.5/n,.062*lift,.134*lift,j%4?scarlet:silver,0,a)
+   light.put(dx,floor+.12,dz,reach*6.5/n,.062*lift,.134*lift,j%4?scarlet:silver,0,a)
    if(h>.03){
-    shade.put(dx,.1+h*.45,dz,reach*5.85/n,h,.095*lift,j%3?ruby:0x3b081d,.26,a)
-    light.put(dx+x*h*.14,.11+h,dz+z*h*.14,reach*5/n,.04*lift,.1*lift,j%8?scarlet:0xff9bad,.26,a)
+    shade.put(dx,floor+.1+h*.45,dz,reach*5.85/n,h,.095*lift,j%3?ruby:0x3b081d,.26,a)
+    light.put(dx+x*h*.14,floor+.11+h,dz+z*h*.14,reach*5/n,.04*lift,.1*lift,j%8?scarlet:0xff9bad,.26,a)
     if((full||j%3===1)&&tr>.28){
-     at.set(dx,.03,dz)
-     top.set(dx+x*h*.61,.09+h*(1.38+tr),dz+z*h*.61)
+     at.set(dx,floor+.03,dz)
+     top.set(dx+x*h*.61,floor+.09+h*(1.38+tr),dz+z*h*.61)
      spear(top,at,w*.139*lift)
     }
    }
@@ -212,7 +212,7 @@ const bloodArt=(()=>{
      for(let j=0;j<4;j++){
       const ang=q.seed+j*1.57,d=f*(.62+rand(q.seed+j)*1.24)*s
       const c=(1-f)*w
-      light.put(q.to.x+d*sin(ang),.09+sin(PI*f)*(.4+.56*rand(q.seed-j))*s,q.to.z+d*cos(ang),c*.35,c*.39,c*1.84,j===0?silver:scarlet,2*f-.85,ang)
+      light.put(q.to.x+d*sin(ang),spellDeck(q.to)+.09+sin(PI*f)*(.4+.56*rand(q.seed-j))*s,q.to.z+d*cos(ang),c*.35,c*.39,c*1.84,j===0?silver:scarlet,2*f-.85,ang)
      }
     }
    }
@@ -246,7 +246,7 @@ const bloodArt=(()=>{
  function finish(a){
   const {p,scale:s}=a
   strikeRing(a,true)
-  crack(p,s*6.6);rainWake.plume(p,s*3.27,1.52*s,468)
+  if(!spellDeck(p)){crack(p,s*6.6);rainWake.plume(p,s*3.27,1.52*s,468)}
   fx.burst('blood',p,6.8*s,yAxis)
   wind.cue('slam',s);boom(s,p,'fire');flashLight.color.setHex(0xff1237)
   WarAudio.reaction('crush',0)

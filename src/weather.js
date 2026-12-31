@@ -103,7 +103,8 @@ const weather=(()=>{
   uniforms:{t:seaClock,h:{value:V()},wind:{value:0},vortex:{value:V()}},transparent:true,depthWrite:false,
   vertexShader:`uniform float t,wind;uniform vec3 h,vortex;attribute float tip;varying float a;
   void main(){vec3 p=position;float s=fract(p.x*13.+p.z*73.);float speed=mix(13.,19.,s);
-   p.y=mod(p.y-t*speed,22.);p.x=mod(p.x+t*1.44-h.x+21.,42.)-21.+h.x;p.z=mod(p.z-h.z+21.,42.)-21.+h.z;
+   float base=${openWorld?'max(0.,h.y-9.)':'0.'};
+   p.y=base+mod(p.y-t*speed-base,22.);p.x=mod(p.x+t*1.44-h.x+21.,42.)-21.+h.x;p.z=mod(p.z-h.z+21.,42.)-21.+h.z;
    vec2 r=p.xz-vortex.xz;
    float influence=wind*(1.-smoothstep(2.,18.,length(r)));
    float spin=influence*(.7+.3*s)*p.y*.22;
@@ -140,7 +141,7 @@ const weather=(()=>{
   ${celCode}
   uniform sampler2D depthMap,bloom,veil;uniform float rush,pop;
   varying vec2 uv0;
-  float depthAt(vec2 p){return 28./(400.-texture2D(depthMap,p).x*399.93);}
+  float depthAt(vec2 p){return ${openWorld?'47.25/(675.-texture2D(depthMap,p).x*674.93)':'28./(400.-texture2D(depthMap,p).x*399.93)'};}
   float ao(float d){
    if(d>74.)return 1.;
    float amount=0.;

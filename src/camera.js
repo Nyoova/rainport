@@ -126,7 +126,8 @@ function cameraHit(a,b,o,pad=0){
 }
 function cameraOccluded(from,to){
  if(deckRay(from,to)<1)return true
- for(const o of cameraWalls)if(cameraHit(from,to,o)<1)return true
+ if(openWorld){if(cityRay(from,to,0,true)<1)return true}
+ else for(const o of cameraWalls)if(cameraHit(from,to,o)<1)return true
  for(const o of district.blocks)if(o.w>=.8&&cameraHit(from,to,o)<1)return true
  for(const o of props){
   if(o.carried||o.hp<=0||o.h<1.2)continue
@@ -141,6 +142,7 @@ function cameraLimit(delta,room,band){
 }
 function wallFraction(a,b,pad=.21){
  let stop=deckRay(a,b,pad)
+ if(openWorld)return min(stop,cityRay(a,b,pad,true))
  for(const o of cameraWalls)stop=min(stop,cameraHit(a,b,o,pad))
  return stop
 }
@@ -216,7 +218,7 @@ function framing(dt){
    cut.yaw=turn(cut.look,camera.rotation.y)
   }
   cut.mode=mode
-  lens.at.copy(p);lens.height=p.y;lens.clearanceLift=lens.clearWait=0
+  lens.at.copy(p);lens.height=mode||!openWorld?p.y:p.y-(player.floorY||0);lens.clearanceLift=lens.clearWait=0
   if(!mode){lens.airOrbit=false;lens.airBank=0;lens.airLength=5.7}
  }
  frameRig(dt)
@@ -261,7 +263,8 @@ function frameRig(dt){
  // A jump opens the frame once. Follow the broad arc, keeping boot
  // contact and takeoff compression out of the camera path.
  lens.arcFollow=lerp(lens.arcFollow,h.jump||h.coil>0?1:0,blend(h.jump?11:6,dt))
- lens.height=lerp(lens.height,p.y,blend(6.8+2.4*lens.arcFollow,dt))
+ const levelY=openWorld?h.floorY||0:0
+ lens.height=lerp(lens.height,p.y-levelY,blend(6.8+2.4*lens.arcFollow,dt))
  const active=lens.boom,hold=lens.focus
  const near=lens.combat*(1-ease((distance-2.6)/6.2))
  const retreat=mode==='ready'?0:walk*.47+near*1.22+pressure*.45
@@ -276,9 +279,9 @@ function frameRig(dt){
  // vertical bob from feet and animation never enters the boom pivot.
  const f=front(look),right=side(look)
  lens.at.lerp(p,blend(h.dash>0?18:25,dt))
- const pivot=V(lens.at.x,1.48+lens.height*.59,lens.at.z)
+ const pivot=V(lens.at.x,levelY+1.48+lens.height*.59,lens.at.z)
  const level=lerp(3.07+.65*spread+.79*lens.pull+lens.height*.53,2.28+lens.height*.91,hold)
- const height=lerp(level,1.06+max(0,lens.height-.24)*.27,active)
+ const height=levelY+lerp(level,1.06+max(0,lens.height-.24)*.27,active)
  const tilt=lens.pitchOffset
  const arm=(z*cos(tilt)-(height-pivot.y)*sin(tilt))
  const pos=pivot.clone().addScaledVector(f,-arm).addScaledVector(right,sway)

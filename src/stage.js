@@ -4,7 +4,8 @@ const turn=(a,b)=>Math.atan2(sin(b-a),cos(b-a))
 const heading=(a,b)=>Math.atan2(a.x-b.x,a.z-b.z),front=a=>V(-sin(a),0,-cos(a)),side=a=>V(cos(a),0,-sin(a))
 const ground=p=>V(p.x,.042,p.z),up=(p,y)=>V(p.x,p.y+y,p.z),flat=(p,q)=>hypot(p.x-q.x,p.z-q.z)
 const range=(l,h)=>l+(h-l)*random(),pick=a=>a[Math.floor(random()*a.length)]
-const game=$('#game'),canvas=$('#scene'),scene=new T.Scene(),camera=new T.PerspectiveCamera(52,1,.07,400)
+const openWorld=new URLSearchParams(location.search).get('world')==='open'
+const game=$('#game'),canvas=$('#scene'),scene=new T.Scene(),camera=new T.PerspectiveCamera(52,1,.07,openWorld?675:400)
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
 renderer.outputColorSpace=T.SRGBColorSpace
 renderer.shadowMap.enabled=true
@@ -35,7 +36,7 @@ function frameBudget(dt){
  const next=mean>.031?max(minScale,quality*.84):spare>=4?min(1,quality/.84):quality
  if(abs(next-quality)>.004){quality=next;spare=0;resize()}
 }
-scene.fog=new T.FogExp2(0x9cb3c8,.0117)
+scene.fog=new T.FogExp2(0x9cb3c8,openWorld?.0055:.0117)
 const sun=new T.DirectionalLight(0xffead0,2.12)
 sun.position.set(-25,44,-72)
 sun.target.position.set(0,0,-7)
@@ -46,7 +47,7 @@ sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.036;sun.shadow
 const rim=new T.DirectionalLight(0xb4d7ff,.74);rim.position.set(1,.55,.2)
 const handLight=new T.PointLight(0xffb32f,3.5,5,1.7),flashLight=new T.PointLight(0xff9b43,0,14,1.6)
 scene.add(sun,sun.target,rim,new T.HemisphereLight(0xd6e6ff,0xa2aabd,1.56),handLight,flashLight)
-const sky=new T.Mesh(new T.SphereGeometry(290,32,20),new T.ShaderMaterial({
+const sky=new T.Mesh(new T.SphereGeometry(openWorld?590:290,32,20),new T.ShaderMaterial({
  side:T.BackSide,depthWrite:false,
  vertexShader:'varying vec3 d;void main(){d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:`varying vec3 d;
@@ -64,7 +65,7 @@ const sky=new T.Mesh(new T.SphereGeometry(290,32,20),new T.ShaderMaterial({
  }`
 }))
 sky.renderOrder=1;scene.add(sky)
-const district=createDistrict(scene),rig=createWeaver(),fx=createRites(scene)
+const district=createDistrict(scene,openWorld),rig=createWeaver(),fx=createRites(scene)
 scene.add(rig.root)
 const box=new T.BoxGeometry(),basis=new T.Object3D(),tint=new T.Color()
 function batch(limit,unlit=false,shadow=true){

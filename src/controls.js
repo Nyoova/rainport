@@ -48,7 +48,7 @@ addEventListener('keydown',e=>{
  if(k==='KeyM'){soundToggle();return}
  if(k==='KeyR'&&(mode==='end'||mode==='pause')){restart();return}
  if(mode==='pause'||mode==='end')return
- if(/^(Key[WASDX]|Arrow)/.test(k)){if(!k.startsWith('Arrow')&&k!=='KeyX')begin();keys.add(k);keyMotion()}
+ if(/^(Key[WASDX]|Arrow)/.test(k)){if(!k.startsWith('Arrow')&&(k!=='KeyX'||openWorld))begin();keys.add(k);keyMotion()}
  if(/^(Digit|Numpad)[1-4]$/.test(k)){selectSpell(Number(k.slice(-1))-1);return}
  if(k==='KeyG')swingInput(true,'KeyG')
  if(k==='KeyU'){if(air.swing)openGlider();else flyToggle()}
@@ -114,7 +114,7 @@ for(const [id,key] of [['#jump','Space'],['#plunge','KeyX']]){
  b.onpointerdown=e=>{
   e.preventDefault();b.setPointerCapture(e.pointerId)
   if(key==='Space')swingInput(true)
-  else if(air.active)keys.add(key)
+  else if(air.active){if(openWorld)begin();keys.add(key)}
  }
  b.onlostpointercapture=()=>key==='Space'?swingInput(false):keys.delete(key)
 }
@@ -182,7 +182,8 @@ function renderFrame(dt,realDt=dt){
   jump:h.jump,vy:h.vy,coast:h.coast,land:h.land,coil:h.coil,grounded:h.grounded,air:!h.jump&&h.floating>.13,
   release:h.release,dash:h.dash/.32,hurt:h.hurt,aim:cast?1:0,pitch:cast?.45*h.charge:0,element:spec.element,dead:h.hp<=0})
  rig.root.updateMatrixWorld(true);rig.tip.getWorldPosition(h.tip);rig.hand.getWorldPosition(h.hand)
- heroShade.position.set(h.p.x,.067,h.p.z);heroShade.scale.setScalar(1.6+h.p.y*.55);heroShade.material.opacity=max(.03,.78-.2*h.p.y)
+ const surface=openWorld?underFoot(h.p):0,above=h.p.y-surface
+ heroShade.position.set(h.p.x,surface+.067,h.p.z);heroShade.scale.setScalar(1.6+above*.55);heroShade.material.opacity=openWorld?max(0,.78-.2*above):max(.03,.78-.2*h.p.y)
  handLight.position.copy(h.tip);handLight.color.setHex(cast?spec.color:0xffbe9c);handLight.intensity=cast?2.3+4.2*h.charge:.12
  flashLight.intensity*=exp(-dt*8)
  const power=storm?storm.scale*ease(storm.elapsed/.83)*ease(storm.time/.65):0
@@ -191,13 +192,17 @@ function renderFrame(dt,realDt=dt){
  const shadowX=h.p.x-clamp(h.p.x,-10,10)
  sun.position.x=-25+shadowX;sun.target.position.x=shadowX
  sun.position.z=-72+shadowZ;sun.target.position.z=-7+shadowZ
+ if(openWorld){
+  sun.position.y=h.p.y+44;sun.target.position.y=h.p.y
+  scene.fog.density=.0089-.0045*ease((h.p.y-2)/76)
+ }
  sun.intensity=2.12-power*.64;rim.intensity=.74+power*.26
  district.update(dt,time);drawFoes(dt,time);rubble(dt);animateWind(dt,time,h.tip)
  if(storm)storm.spec.art?.draw(storm,dt,time)
  for(const a of skyCasts)a.spec.art.draw(a,dt,time)
  fx.update(dt,time,{hero:h.p,tip:h.tip,hand:h.hand,charge:h.charge,casting:cast,release:h.release,element:spec.element,target:h.dest,dir,radius:1+3*h.charge,level})
  framing(realDt)
- if(!air.swing)skyArt.draw(dt,time,h,air)
+ if(!air.swing||openWorld)skyArt.draw(dt,time,h,air)
  threadArt.draw(dt,time,h,air)
  rainWake.draw(dt,time);drawHud(dt);weather.draw(time,power)
 }
@@ -230,7 +235,8 @@ function frame(now){
 reset()
 renderFrame(1/60)
 if(location.hash==='#flight')flyToggle()
-if(location.hash==='#swing')message('按住空格挂线　·　松开抛出',3)
+if(openWorld)message('X 俯冲　·　按住空格挂线　·　松手抛出',3.6)
+else if(location.hash==='#swing')message('按住空格挂线　·　松开抛出',3)
 if(location.hash==='#portrait')portrait.turntable()
 if(location.hash==='#cast')portrait.cast()
 if(location.hash==='#idle')portrait.idle()

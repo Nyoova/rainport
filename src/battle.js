@@ -33,24 +33,30 @@ function reset(){
  clearSpells();storm=forced=locked=null;rainWake.clear()
  keys.clear();joystick.set(0,0,0);fx.clear();wind.stop();WarAudio.cancel()
  layout();obstacles=[...district.blocks,...props]
+ if(openWorld)openLaunch()
  spawn();mode='ready';initCamera()
 }
 function spawn(){
  stageClear=false;stageKills=0;countdown=0;age=0;forced=null
+ if(openWorld){openPatrol.start();return}
  for(const [type,x,z] of waves[stage]){
-  const [name,hp,size]=options[type],kind=['inf','gun','guard','drone','boss'][type]
-  const p=V(x,kind==='drone'?3:0,z)
+  const p=V(x,type===3?3:0,z)
   if(stage&&flat(p,player.p)<7)p.z+=p.z<player.p.z?-8:8
-  blockPush(p,.45*size)
-  const e={p,name,hp,max:hp,size,kind,phase:random()*6,yaw:PI,walk:0,cd:1.5+random()*3,flinch:0,stagger:0,flash:0,tumble:0,stun:0,
-    warn:0,aim:V(),deadT:0,dead:false,force:V(),shade:floorMark(softMap),mark:floorMark(warningMap),inner:floorMark(warningMap),tag:document.createElement('div')}
-  e.tag.className='tag'+(type===4?' strong':'')
-  e.tag.innerHTML='<span></span><div class="line"><b></b></div>'
-  $('#tags').append(e.tag)
-  foes.push(e)
+  blockPush(p,.45*options[type][2])
+  spawnFoe(type,p)
  }
  locked=foes.find(e=>!e.dead)
  if(stage){message(stage===1?'防暴部队抵达':'天线术士降临',1.7);player.hp=min(120,player.hp+32)}
+}
+function spawnFoe(type,p){
+ const [name,hp,size]=options[type],kind=['inf','gun','guard','drone','boss'][type]
+ const e={p,name,hp,max:hp,size,kind,phase:random()*6,yaw:PI,walk:0,cd:1.5+random()*3,flinch:0,stagger:0,flash:0,tumble:0,stun:0,
+   warn:0,aim:V(),deadT:0,dead:false,force:V(),shade:floorMark(softMap),mark:floorMark(warningMap),inner:floorMark(warningMap),tag:document.createElement('div')}
+ e.tag.className='tag'+(type===4?' strong':'')
+ e.tag.innerHTML='<span></span><div class="line"><b></b></div>'
+ $('#tags').append(e.tag)
+ foes.push(e)
+ return e
 }
 // The brass diamond is a soft suggestion. Only the player can ask for
 // orbit movement. A spell in flight never owns either the next lock or input.
@@ -77,7 +83,8 @@ function spellStop(from,p){
 function canAim(e,wide=false){
  if(!e||e.dead||e.carried)return false
  const {d,ang}=heroThreat(e)
- if(d>35||abs(ang)>(wide?1.32:.76))return false
+ if(abs(ang)>(wide?1.32:.76)||d>(openWorld&&air.active?52:35))return false
+ if(openWorld&&(!air.active&&abs(e.p.y-(player.floorY||0))>9||player.p.distanceTo(e.p)>(air.active?52:36)))return false
  const at=aimHeight(e),point=at.clone().project(camera)
  if(point.z<0||point.z>1||abs(point.x)>(wide?1:.91)||abs(point.y)>1)return false
  return !cameraOccluded(camera.position,at)&&!streetBlocked(up(player.p,1.2),at)
@@ -87,7 +94,8 @@ function preferredTarget(wide){
  for(const e of foes){
   if(!canAim(e,wide))continue
   const {d,ang}=heroThreat(e)
-  const score=abs(ang)*3.8+min(32,d)*.048+(d<1.15?.8:0)-(e.kind==='boss'?.61:0)
+  const vertical=openWorld?abs(e.p.y-player.p.y)*.038:0
+  const score=abs(ang)*3.8+min(32,d)*.048+vertical+(d<1.15?.8:0)-(e.kind==='boss'?.61:0)
     -(e.warn>0?.16:0)-(locked===e?(player.casting?.61:.27):0)
   if(score<rank){best=e;rank=score}
  }
@@ -121,7 +129,7 @@ function changeTarget(sign=1){
 }
 function target(dt=0){
  if(forced){
-  if(forced.dead||forced.carried||flat(forced.p,player.p)>39)breakLock()
+  if(forced.dead||forced.carried||(openWorld?forced.p.distanceTo(player.p)>(air.active?58:39):flat(forced.p,player.p)>39))breakLock()
   else{
    lens.obscured=cameraOccluded(camera.position,aimHeight(forced))?lens.obscured+dt:0
    if(lens.obscured>.58)breakLock()
@@ -129,10 +137,14 @@ function target(dt=0){
  }
  if(stageClear){breakLock();locked=null}
  else locked=forced||preferredTarget(false)
- if(locked)return air.active?aimHeight(locked):ground(locked.p)
+ if(locked)return air.active?aimHeight(locked):castSurface(locked.p)
  // When the composition contains no suitable enemy the ground point
  // follows the view. Never cast at a foe behind the player's back.
- return ground(player.p).addScaledVector(front(look),clamp(14-lens.pitchOffset*19,4.5,24))
+ return castSurface(player.p).addScaledVector(front(look),clamp(14-lens.pitchOffset*19,4.5,24))
+}
+function castSurface(p){
+ if(!openWorld)return ground(p)
+ return V(p.x,(player.floorY||0)+.14,p.z)
 }
 function startSpell(){
  begin()
@@ -152,7 +164,7 @@ function releaseSpell(){
  const p=target()
  player.casting=false;player.release=1
  const q=player.charge,level=q>=.999?2:q>=.37?1:0,life=[2.25,3.9,6.15][level]
- spellStop(ground(player.p),p)
+ spellStop(castSurface(player.p),p)
  player.dest.copy(p)
  const scale=[.39,.68,1][level]
  const spec=spellBook[spellIndex],dir=ground(p).sub(ground(player.p))
@@ -176,6 +188,7 @@ function requestJump(){
  if(mode==='play'&&!player.coil)player.jumpBuffer=.13
 }
 function updateLift(h,dt){
+ const floor=openWorld?h.floorY||0:0
  // Keep the spell's lift independent of the jump. A cast started in
  // flight can catch the descent, without resetting vertical momentum.
  const targetLift=h.casting?(.14+1.38*smooth(h.charge)):storm?max(.22,1.32*clamp(1-storm.elapsed/1.42)):0
@@ -190,20 +203,20 @@ function updateLift(h,dt){
   h.coil+=dt/.075
   if(h.coil>=1){
    h.jump=1;h.coil=0;h.vy=8.2;h.land=0
-   if(h.p.y<.08)rainWake.plume(h.p,.14,.37,22,h.v.clone().normalize())
+   if(h.p.y-floor<.08)rainWake.plume(h.p,.14,.37,22,h.v.clone().normalize())
   }
  }
  // Height and velocity use the exact constant-gravity trajectory.
  if(h.jump){
   h.p.y+=dt*(h.vy-10.5*dt)
   h.vy-=21*dt
-  if(h.vy<=0&&h.p.y<=h.floating){
+  if(h.vy<=0&&h.p.y<=floor+h.floating){
    if(!h.floating)h.land=clamp(-h.vy/8.2)
    h.jump=0;h.vy=0
   }
  }
- if(!h.jump)h.p.y=h.floating+.17*sin(PI*h.dash/.32)
- h.grounded=!h.jump&&h.p.y<.04
+ if(!h.jump)h.p.y=floor+h.floating+.17*sin(PI*h.dash/.32)
+ h.grounded=!h.jump&&h.p.y-floor<.04
 }
 // Elliptical speed limits keep a diagonal input from stretching the stride.
 function locomotionLimit(x,z,walk){
@@ -238,7 +251,7 @@ function dash(){
  h.dashDir.copy(move).normalize();h.dash=.32;h.coast=0;h.safe=.47;h.stacks--
  h.v.multiplyScalar(.3)
  fx.burst('dash',h.p,1.22);WarAudio.cast({form:'dash'},0)
- if(foes.some(e=>e.warn>0&&e.warn<.33&&flat(e.aim,h.p)<e.area+.6)){
+ if(foes.some(e=>e.warn>0&&e.warn<.33&&flat(e.aim,h.p)<e.area+.6&&(!openWorld||abs(e.aim.y-h.p.y)<2))){
   slow=.43;h.charge=h.casting?1:h.charge;message('完美瞬步',.78)
   WarAudio.proc('quicken',0)
  }
@@ -275,10 +288,14 @@ function strike(e){
   WarAudio.element('fire',0,true)
  }
  // Jumping clears low strikes. The boss lightning fills the column.
- if(flat(player.p,q)<=e.area&&player.safe<=0&&(boss||(air.active?abs(player.p.y-q.y)<1.8:!player.jump||player.p.y<.88))&&!streetBlocked(q,up(player.p,1))){
+ const sameLevel=openWorld?abs(player.p.y-q.y)<(air.active?1.8:.98):air.active?abs(player.p.y-q.y)<1.8:!player.jump||player.p.y<.88
+ if(flat(player.p,q)<=e.area&&player.safe<=0&&(boss||sameLevel)&&!streetBlocked(q,up(player.p,1))){
   const amount=boss?25:e.kind==='guard'?16:9
   player.hp=max(0,player.hp-amount);player.hurt=1;player.safe=.61;rattle(.4);WarAudio.hurt(0,amount)
-  if(!player.hp)finish(false)
+  if(!player.hp){
+   if(openWorld)openPatrol.rescuePending=true
+   else finish(false)
+  }
  }
 }
 // The drone's hull needs more clearance around corners than its shots.
@@ -323,6 +340,9 @@ const droneDetour=(()=>{
    goal=end;next.set(map);next[goal]=queue[0]=goal
    for(let i=0,n=1;i<n;i++){
     const cur=queue[i]
+    // In free roam only nearby patrols pursue. Do not flood the
+    // kilometre-wide city just to find the way around one corner.
+    if(openWorld&&(abs(cur%w-goal%w)>42||abs(cur-goal)>42*w))continue
     for(const d of steps)if(!next[cur+d]){next[cur+d]=cur;queue[n++]=cur+d}
    }
   }
@@ -340,6 +360,7 @@ function enemyStep(e,dt){
  e.flinch*=exp(-dt*7)
  if(e.dead){e.deadT+=dt;e.p.addScaledVector(e.force,dt);return}
  if(e.carried)return
+ if(openWorld){openPatrol.move(e,dt);return}
  const boss=e.kind==='boss',guard=e.kind==='guard',drone=e.kind==='drone',gun=e.kind==='gun'
  const d=flat(e.p,player.p),outside=!inCordon(player.p)||!inCordon(e.p)
  const chase=drone&&(air.active||outside)
@@ -437,6 +458,12 @@ function groundTravel(h,dt){
  }else h.p.addScaledVector(h.v,dt)
  updateLift(h,dt)
  blockPush(h.p,.34,true)
+ if(openWorld&&h.floorY>0&&underFoot(h.p,.25)<h.floorY-.01){
+  // Step off a roof in free fall, carrying the last step or dash.
+  if(h.dash>0)h.v.copy(h.dashDir).multiplyScalar(12+14*h.dash/.32)
+  startSwing(true)
+  return
+ }
  const aim=target(dt)
  h.dest.lerp(storm&&!forced?storm.p:aim,blend(14,dt))
  turnPlayer(h,dt)
@@ -452,6 +479,7 @@ function updateBattle(dt){
   if(e.deadT>.52){clearEnemy(e);foes.splice(i,1)}
  }
  chain=max(0,chain-dt);if(chain<=0)combo=0
+ if(openWorld){openPatrol.update(dt);return}
  if(!stageClear&&!foes.length&&!storm){
   stageClear=true;countdown=stage===2?1.3:2
   if(stage!==2)message('封锁线突破',1.25)

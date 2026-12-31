@@ -11,6 +11,7 @@ const rainWake=(()=>{
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const tint=[0x53728f,0xa6c3dc,0x86abc8,0x6d90ad,0xdff8ff,0x839bba,0xb9d6f4]
  function plume(p,r,strength,n,dir=null){
+  if(openWorld&&p.y>3.8)return
   rings[cursor++%rings.length].set(p.x,p.z,time,min(2,strength))
   for(let i=0;i<n;i++){
    const a=rand()*TAU,d=r*(.61+.39*rand()),velocity=(.65+rand()*3.4)*strength
@@ -47,7 +48,7 @@ const rainWake=(()=>{
    const w=b.w*(1-.58*ease(u*14/b.vy))
    bits.put(b.x+b.vx*u,y,b.z+b.vz*u,w,w*(1+abs(b.vy-u*16.6)*.39),w,b.c,b.phase+3*u,b.phase,u)
   }
-  if(storm){
+  if(storm&&(!openWorld||storm.p.y<1)){
    const a=storm,t=a.elapsed,s=a.scale*smooth(t/.75)*ease(a.time/.54)
    for(let i=0;i<1820&&s>.03;i++){
     const k=windSeed[i],h=(k.d+t*(.96+k.w*.56))%1,angle=k.a-t*2.3-h*1.4

@@ -79,6 +79,9 @@ const iceArt=(()=>{
  }
  function init(a){
   clear()
+  // The wave is modelled on a local y=0 plane. Only the casting hand
+  // and the victims arrive in world coordinates.
+  for(const m of meshes)m.position.y=spellDeck(a.p)
   const d=flat(a.p,a.origin)
   a.ice={length:d,heading:Math.atan2(a.dir.x,a.dir.z),travel:clamp(d/48,.18,.56),
    pulse:0,touched:new Set(),impact:false,fracture:false}
@@ -97,12 +100,12 @@ const iceArt=(()=>{
   const {ice:b,p,scale:s,level:k}=a
   if(!b.impact&&a.elapsed>=b.travel){
    b.impact=true
-   rainWake.plume(p,2.9*s,1.42,300,a.dir)
-   crack(p,4*s,'ice');fx.burst('ice',p,2.8*s)
+   if(!spellDeck(p)){rainWake.plume(p,2.9*s,1.42,300,a.dir);crack(p,4*s,'ice')}
+   fx.burst('ice',p,2.8*s)
    WarAudio.element('ice',0);rattle(.29*s)
    flashLight.position.copy(up(p,1.3));flashLight.color.setHex(0x66d6ff);flashLight.intensity=95*s
   }
-  for(const o of props){
+  if(!spellDeck(p))for(const o of props){
    if(o.hp<=0||o.carried||o.kind==='car'&&k===0||!reaches(a,o,.33))continue
    smash(o,a.origin)
   }
@@ -113,12 +116,12 @@ const iceArt=(()=>{
    b.pulse++
    if(b.pulse%2){
     WarAudio.element('ice',0,true)
-    rainWake.plume(p,1.5*s,.81,80,a.dir)
+    if(!spellDeck(p))rainWake.plume(p,1.5*s,.81,80,a.dir)
     rattle(.11*s)
    }
   }
   for(const e of foes){
-   if(e.dead||e.carried||!reaches(a,e.p,.42*e.size))continue
+   if(e.dead||e.carried||!reaches(a,e.p,.42*e.size)||!castTier(p,e.p))continue
    if(!b.touched.has(e)){
     b.touched.add(e);a.held.push(e)
     e.warn=0;e.cd=max(.8,e.cd)
@@ -146,7 +149,7 @@ const iceArt=(()=>{
   // the first impacts and split the road into two rows of leaning shards.
   const spill=ease((1.12-u)/.45)*fade
   if(spill>0){
-   const palm=player.hand
+   const palm=openWorld?up(player.hand,-spellDeck(p)):player.hand
    for(let k=0;k<3;k++){
     from.copy(palm)
     for(let j=1;j<=32;j++){
@@ -244,7 +247,7 @@ const iceArt=(()=>{
    if(e.dead||!e.stun)continue
    for(let j=0;j<5;j++){
     const w=e.size*fade,ang=TAU*j/5+e.phase
-    spire(e.p.x+.52*w*sin(ang),e.p.y,e.p.z+.52*w*cos(ang),.26*w,
+    spire(e.p.x+.52*w*sin(ang),e.p.y-spellDeck(p),e.p.z+.52*w*cos(ang),.26*w,
      (1.1+.32*(j%3))*w,.12+.71*burst,ang,.06,1.32)
    }
   }
@@ -258,7 +261,7 @@ const iceArt=(()=>{
  function finish(a){
   const {p,scale:s}=a
   let n=0
-  for(const e of foes)if(!e.dead&&(a.ice.touched.has(e)||flat(e.p,p)<a.radius)){
+  for(const e of foes)if(!e.dead&&(a.ice.touched.has(e)||flat(e.p,p)<a.radius)&&castTier(p,e.p)){
    e.force.copy(e.p).sub(p).setY(0).normalize().multiplyScalar(e.kind==='boss'?1:6)
    e.warn=0;e.stun=.54
    hit(e,[32,79,136][a.level],true)
@@ -266,8 +269,7 @@ const iceArt=(()=>{
    n++
   }
   fx.burst('ice',p,5.8*s)
-  rainWake.plume(p,3.7*s,1.57*s,490)
-  crack(p,6.6*s,'ice')
+  if(!spellDeck(p)){rainWake.plume(p,3.7*s,1.57*s,490);crack(p,6.6*s,'ice')}
   WarAudio.element('ice',0);boom(s,p,'ice')
   flashLight.color.setHex(0x70dcff)
   slow=max(slow,.21);halt=max(halt,.048);slam=1

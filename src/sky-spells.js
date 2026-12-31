@@ -102,6 +102,7 @@ const skyBook=(()=>{
   hit(e,Math.round(amount),heavy)
  }
  function breakStreet(c,r,amount){
+  if(openWorld&&c.y>4)return
   for(const o of props){
    if(o.carried||o.hp<=0||flat(o,c)>r+.32*min(o.w,o.d))continue
    o.hp-=amount
@@ -259,8 +260,13 @@ const skyBook=(()=>{
    const last=i===8,side=last?0:i%2?1:-1,z=2.2+i*2.45
    const p=floorAt(a.origin).addScaledVector(course,z).addScaledVector(right,side*(1.1+.12*i))
    const origin=up(a.origin,1.05).addScaledVector(course,z*.42).addScaledVector(right,side*3.2)
-   spellStop(floorAt(a.origin),p)
    spellStop(a.origin,origin)
+   if(openWorld){
+    // Each bomb sees the first roof along its own descent.
+    const roof=roofAt(p.x,p.z,.13)
+    if(roof<origin.y)p.y=roof+.14
+    spellStop(origin,p)
+   }else spellStop(floorAt(a.origin),p)
    a.bombs.push({origin,p,start:.057*i,time:.32+.079*i,last,r:(last?6.4:4.25)*a.scale})
   }
  },a=>{
@@ -269,7 +275,7 @@ const skyBook=(()=>{
    b.fired=true
    const {p,r,last}=b
    for(const e of foes){
-    if(!alive(e)||flat(e.p,p)>r+.47*e.size||e.p.y>r+1||streetBlocked(p,aimHeight(e)))continue
+    if(!alive(e)||flat(e.p,p)>r+.47*e.size||(openWorld?abs(e.p.y-p.y):e.p.y)>r+1||streetBlocked(p,aimHeight(e)))continue
     const old=a.wounds.get(e)||0
     const amount=min(155-old,(last?89:54)*(.76+.24*a.scale))
     if(amount<1)continue
@@ -317,7 +323,12 @@ const skyBook=(()=>{
  // The wind seals close from the outside in. Pull enemies toward the eye
  // before its expansion knocks them back through the collapsing sigils.
  const tempest=art(3700,a=>{
-  a.eye=spellStop(floorAt(a.origin),floorAt(a.p))
+  if(openWorld){
+   const center=a.p.clone()
+   if(a.target?.kind==='drone')center.y=max(.14,center.y-2.5)
+   else center.y=underFoot(center)+.14
+   a.eye=spellStop(a.origin,center)
+  }else a.eye=spellStop(floorAt(a.origin),floorAt(a.p))
   a.range=8.4+5.2*a.scale;a.pulses=0;a.flash=false
   fx.burst('dash',a.eye,2.1)
  },(a,dt)=>{
@@ -326,7 +337,7 @@ const skyBook=(()=>{
   const pulse=a.elapsed>=.24+.41*a.pulses&&a.pulses<3
   if(pulse){a.pulses++;rainWake.plume(c,r*.63,.84,138);rattle(.12);light(up(c,2),sun,93)}
   for(const e of foes){
-   if(!alive(e)||flat(e.p,c)>r+.4*e.size||streetBlocked(c,aimHeight(e)))continue
+   if(!alive(e)||flat(e.p,c)>r+.4*e.size||openWorld&&abs(e.p.y-c.y)>15||streetBlocked(c,aimHeight(e)))continue
    const dir=c.clone().sub(e.p).setY(0).normalize()
    if(burst){
     strike(e,82+55*a.scale,dir.multiplyScalar(-15),.83,true)

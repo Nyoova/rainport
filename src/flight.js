@@ -31,8 +31,9 @@ function flightCamera(h,dt,manual){
  const lift=clamp((lens.height-p.y)*.43,-.42,.56)
  const down=Math.atan2(max(0,p.y-(focus?.p.y||0)),max(5,lens.range))
  const reaching=a.swing&&a.anchor?1-ease((a.hookAge-.12)/.5):0
- const swing=.167+.246*fall+.10*a.dive-.143*rise-.112*reaching-.077*skim-.048*arc
- const glide=clamp(.17+.027*p.y-.078*rush-.091*clamp(h.vy/10,-1,1)+.095*a.dive,.07,.78)
+ const vista=openWorld?ease((p.y-14)/52):0
+ const swing=.167+.246*fall+.10*a.dive-.143*rise-.112*reaching-.077*skim-.048*arc+vista*(.18+.115*fall)
+ const glide=clamp(.17+.027*(openWorld?min(15,p.y):p.y)-.078*rush-.091*clamp(h.vy/10,-1,1)+.095*a.dive,.07,.78)
  const angle=lerp(orbit?.12:a.swing?swing:glide,clamp(down+.056,.08,.94),lens.combat)
  lens.flightPitch=lerp(lens.flightPitch??.22,angle,blend(orbit?13:8.6,dt))
  const armTilt=clamp(lens.flightPitch+lens.pitchOffset,a.swing?-.98:-.43,1.24)
@@ -142,7 +143,7 @@ function fireSky(){
  if(spec.id==='tempest'){
   // Lift through the arc. The player still owns the line after the cast.
   if(air.swing){
-   h.v.addScaledVector(front(air.course),3).clampLength(0,53)
+   h.v.addScaledVector(front(air.course),3).clampLength(0,silkLimit)
    air.speed=h.v.length()
   }else air.speed=max(air.speed,min(28,air.speed+3))
   h.vy=max(h.vy,12.6);air.surge=.74;air.burst=1
@@ -196,7 +197,7 @@ function stepFlight(h,dt){
  a.sail=lerp(a.sail,sail?1:0,blend(9,dt));a.dive=lerp(a.dive,dive?1:0,blend(9,dt))
  a.wind.set(1.75*sin(.1*p.z+1.6*time)+.87*sin(time*2.26),0,1.64*cos(.28*p.x+time))
  let lift=0
- for(const c of a.columns)lift=max(lift,1-ease((flat(c,p)/c.r-.42)/.64))
+ for(const c of a.columns)lift=max(lift,openWorld?(dive?0:thermalStrength(c,p)):1-ease((flat(c,p)/c.r-.42)/.64))
  if(lift>.51&&!a.inside&&!a.landing){
   a.inside=true;a.burst=max(.68,a.burst);a.speed=max(a.speed,min(28,a.speed+2.7))
   h.vy=max(h.vy,dive?1:sail?11.5:7.8);wind.cue('ready')
@@ -222,12 +223,14 @@ function stepFlight(h,dt){
   if(brake>.9)a.speed=max(0,a.speed-19*dt)
  }
  airCourse(h,dt,steer,throttle,brake)
- const skim=1-ease((p.y-1.2)/2.5)
+ const floor=openWorld?underFoot(p,.21):0,clearance=p.y-floor,ceiling=openWorld?176:19
+ const skim=1-ease((clearance-1.2)/2.5)
  let desired=-2.6+.56*sin(time*3.15+p.x*.5)+1.14*sin(p.z*.36+time*.82)-abs(a.bank)*.87
- desired+=brake*((4.1-p.y)*1.5+2.6)+lift*(13+5*a.sail)+a.sail*(2.25+.37*a.speed)-a.dive*12
+ desired+=brake*(openWorld?2.6:(4.1-p.y)*1.5+2.6)+lift*(13+5*a.sail)+a.sail*(2.25+.37*a.speed)-a.dive*12
+ if(openWorld)desired+=a.sail*(7.2+lift*13)+lift*6
  desired+=skim*(5+12*a.dive)
  if(a.surge>0)desired=max(desired,9*a.surge)
- if(a.landing)desired=-clamp(2.4+p.y*1.85,2.4,13)
+ if(a.landing)desired=-clamp(2.4+clearance*1.85,2.4,openWorld?28:13)
  // Reserve a flight corridor around the elevated railway and train.
  // Low passes stay below the deck. A high approach clears the roofs.
  const gap=abs(p.x)<24?abs(p.z-48):100
@@ -243,7 +246,7 @@ function stepFlight(h,dt){
   if(arrival>7.3&&p.y+timeLeft*14>=11.85)a.bridge=1
   if(arrival<5.9&&p.y-timeLeft*14<=2.35)a.bridge=-1
  }
- desired=min(desired,max(-10,(19-p.y)*3))
+ desired=min(desired,max(-10,(ceiling-p.y)*3))
  h.vy=lerp(h.vy,desired,blend(a.age<.42||a.flare>0?1.15:dive?4.8:3.25,dt))
  // Spend the remaining vertical clearance at a bounded speed. Reserve
  // room for a late kick at 28 m/s plus tailwind. Constrain velocity, so
@@ -255,7 +258,7 @@ function stepFlight(h,dt){
   const limit=((a.bridge>0?11.85:2.35)-p.y)/(dt+horizon)
   h.vy=a.bridge>0?max(h.vy,limit):min(h.vy,limit)
  }
- h.vy=clamp(h.vy,-p.y/dt,p.y>19.001?Infinity:(19-p.y)/dt)
+ h.vy=clamp(h.vy,-clearance/dt,p.y>ceiling+.001?Infinity:(ceiling-p.y)/dt)
  p.y+=h.vy*dt
  // The ground solver would resolve a car under the landing circle in
  // one large sideways jump. Let the descending plate shatter it first.
@@ -265,18 +268,18 @@ function stepFlight(h,dt){
    if(abs(p.x-o.x)<o.w*.5+.48&&abs(p.z-o.z)<o.d*.5+.48)smash(o,p)
   }
  }
- if(a.landing&&p.y<.08){
+ if(a.landing&&p.y<floor+.08){
   a.active=a.landing=false;a.flash=0;castId=null;switchBook(false)
-  h.v.clampLength(0,5);h.p.y=h.vy=0;h.grounded=true;h.land=1;h.release=0
+  h.v.clampLength(0,5);h.floorY=h.p.y=floor;h.vy=0;h.grounded=true;h.land=1;h.release=0
   blockPush(h.p,.34,true);rainWake.plume(h.p,.54,.42,44)
   a.amount=a.sail=a.dive=a.bank=a.burst=0
   skyArt.clear();wind.cue('crunch',.44)
   return
  }
  if(!a.landing){
-  if(p.y<1.08&&a.age>.28){
+  if(p.y<floor+1.08&&a.age>.28){
    if(h.vy<-4){a.skid=.28;a.burst=max(a.burst,.65);wind.cue('crunch',.49)}
-   p.y=1.08;h.vy=dive?1.4:4.8
+   p.y=floor+1.08;h.vy=dive?1.4:4.8
   }
   if(p.y<2.1&&a.speed>10){
    for(const o of props)if(o.hp>0&&!o.carried&&p.y<o.h+.8&&flat(p,o)<2.3)smash(o,p)
