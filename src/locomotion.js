@@ -10,7 +10,7 @@ function weaverMotion(T){
   if(!s.swing||!s.flight||s.study||s.dead||s.cut||dt>.2)tracing=false
   seconds=min(.1,dt)
   if(s.cut||s.study||s.dead||dt>.2){remember=false;carryTime=0}
-  else if(s.flight)carryTime=.32
+  else if(s.flight||s.rite?.ritual)carryTime=.32
   else carryTime=max(0,carryTime-dt)
   const dx=s.mx??s.strafe??0,dz=s.mz??s.forward??0
   const magnitude=hypot(dx,dz),v=sat(s.speed||0)
@@ -23,13 +23,18 @@ function weaverMotion(T){
   // over the next few frames and extend through take-off. A buffered
   // second jump reuses the same compression instead of doubling it.
   const impulse=sat(s.land||0)
-  if(impulse>prevLand){impact=impulse;impactAge=0}
+  if(impulse>prevLand){impact=.42+.58*impulse;impactAge=0}
+  else if(impact)impactAge+=dt
   prevLand=impulse
-  if(impact)impactAge+=dt
-  if(s.jump||s.air||s.flight&&!s.grounded)impact=0
-  const compression=sat(impactAge<.060?impactAge/.060:1-(impactAge-.060)/.14)
+  if(s.jump||s.air||s.dead||s.flight&&!s.grounded||impactAge>=.445)impact=0
+  // Heel closes first. The pelvis compresses a frame or two before the
+  // shoulders; the parasol is the last mass to reverse direction.
+  const pulse=(x,d)=>{const a=sat(x/d);return a*a*(3-2*a)}
+  const weight=impact*(1-.48*sat(s.dash||0))
+  const heelLift=weight*(1-pulse(impactAge,.14))
+  const brace=weight*pulse(impactAge-.018,.121)*(1-pulse(impactAge-.139,.306))
   coil=max(sat(s.coil||0),coil>.0001?coil*exp(-24*dt):0)
-  const land=max(0,impact*compression*compression*(3-2*compression)-(8/9)*coil)
+  const land=max(0,weight*pulse(impactAge+.012,.117)*(1-pulse(impactAge-.105,.295))-.54*coil)
   const abrupt=s.dash>0
   if(magnitude>.04){
    const r=advance(abrupt?55:26)
@@ -67,8 +72,8 @@ function weaverMotion(T){
   turn=mix(turn,target,advance(14))
   if(abs(turn)>.012)pivot=(pivot+dt*(7+3*abs(turn)+.81*abs(spin)))%(2*PI)
   else pivot=0
-  return {turn,pivot,mx,mz,jump:air,fall,vy:s.vy||0,land,coil,
-          start,brake,slide,walk,mps,change,launch,driftX,driftZ,grounded:s.grounded}
+  return {turn,pivot,mx,mz,jump:air,fall,vy:s.vy||0,land,coil,brace,heelLift,
+          start,brake,slide,walk,mps,change,launch,driftX,driftZ,landing:s.landing,asc:s.asc,grounded:s.grounded}
  }
  function blendArm(obj,x,y,z,k){
   if(k>.0001)obj.quaternion.slerp(rotation.setFromEuler(tilt.set(x,y,z,obj.rotation.order)),sat(k))
@@ -92,6 +97,10 @@ function weaverMotion(T){
   const rush=slide*loose
   blendArm(right.upper,.65-.13*mx,.08,.56+.08*mx,rush)
   blendArm(right.lower,1.88,.54,-.11,rush)
+  const cushion=m.brace*loose
+  blendArm(right.upper,.67,.025,.58,cushion)
+  blendArm(right.lower,1.74,.47,-.19,cushion)
+  blendArm(right.wrist,-.44,.38,-.13,cushion)
  }
  const v=()=>new T.Vector3(),q=()=>new T.Quaternion()
  const pole=v(),target=v(),line=v(),dir=v(),elbow=v(),w=v(),u=v(),side=v(),across=v()
@@ -329,5 +338,76 @@ function weaverMotion(T){
   left.fingers.rotation.x=mix(left.fingers.rotation.x,.15*t-.098*loft,k)
   tracing=true
  }
- return {sample,upper,support,ride,steer,suspend,carryProp,reach,finishReach}
+ // Keep the shoulders on opposing arcs. The weight transfer starts at
+ // the belt, the shoulder opens to cast and the sleeve follows the wrist.
+ function chantSpine(c,m,hips,body,head,breath){
+  const {ritual:k,levitate:lift,prep,open,gather,unfurl,settle,recoil,follow,age}=c
+  const windup=open*gather,turn=(.24*open+.20*windup)*(1-unfurl)
+  const accent=.48+.52*gather,wave=sin(age*2.9-.36)
+  const release=accent*unfurl
+  const lower=k*(1-m.jump)*(1-m.slide)
+  hips.position.x+=lower*(1.8*open+1.28*lift*wave-3.2*release)
+  hips.position.y+=lower*(1.81*lift-4.75*prep-11.7*settle+1.1*recoil)
+  hips.position.z+=lower*(3.2*turn+1.7*prep-4.7*release+2.2*recoil+4.1*settle)
+  blendArm(hips,.024+.05*lift-.082*release-.081*settle,
+    .31-.24*open-.31*release-.21*recoil+.12*follow,
+    .033+.049*open-.105*release-.032*recoil,lower)
+  const trunk=k*(1-.72*m.slide)
+  blendArm(body,-.143*prep+.084*open+.052*windup-.284*release+.045*recoil-.259*c.brace+.019*breath,
+    -.32+.22*open+turn-.33*release+.078*follow,
+    -.04-.10*open+.15*release-.051*recoil+.025*lift*wave,trunk)
+  // Her eyes stay on the point of impact as the shoulders reverse.
+  blendArm(head,-.12*prep-.076*open+.086*windup+.048*release-.04*settle-.61*body.rotation.x,
+    -.8*(hips.rotation.y+body.rotation.y)+.065*open-.072*unfurl,
+    .037*open-.105*release-.49*body.rotation.z,trunk)
+ }
+ function chantParasol(c,hips,body,right,axis){
+  const {ritual:k,open,gather,unfurl,recoil,follow,settle,age}=c
+  const rise=gather*open,arc=sin(age*2.69-.71)
+  // Angle the canopy out to her right. It trails the turn and catches
+  // air during descent, leaving the hand and silhouette visible from behind.
+  aim.set(.32+.33*open+.14*rise+.22*recoil+.14*follow+.19*c.brace,
+   1-.27*open-.18*rise-.39*recoil+.05*settle,
+   .15+.32*open+.15*rise+.26*recoil+.054*arc+.23*c.brace).normalize()
+  axis.lerp(aim,k).normalize()
+  across.copy(axis).applyQuaternion(rotation.copy(hips.quaternion).multiply(body.quaternion).invert())
+  socket.set(11+16*open+7*rise+8*unfurl+13*follow,
+   23-9*open+9*rise-9*recoil+6*follow+2*arc-5*c.brace,
+   -23+13*open+10*rise+14*recoil+6*follow)
+  grip(right,k,1)
+ }
+ // Two-link reach in the facing frame. The palm first cradles the seal,
+ // unfolds in the direction of fire and closes only as the arm returns.
+ function offer(c,hips,body,left){
+  const {ritual:k,open,gather,extend,recoil,follow,levitate,settle,age}=c
+  const draw=open*gather,lift=sin(age*2.95-.31)
+  rotation.copy(hips.quaternion).multiply(body.quaternion).invert()
+  line.set(9-34*open-3*draw,-5+6*open+17*draw+1.45*lift*levitate,-19-2*open+6*draw)
+  line.lerp(target.set(-2,4-2*gather,-41.3),extend)
+  line.lerp(target.set(-23,-17,-21),follow*(1-extend))
+  const balance=levitate*(1-open)*(1-extend)*(1-follow)
+  line.x-=24*balance+19*c.brace
+  line.y-=9*balance+10*c.brace
+  const span=min(41.95,line.length())
+  dir.copy(line).normalize()
+  pole.set(-.94,-1,.13+.38*draw)
+  pole.addScaledVector(dir,-pole.dot(dir)).normalize()
+  dir.applyQuaternion(rotation);pole.applyQuaternion(rotation)
+  bendAxis.crossVectors(pole,dir).normalize()
+  const d=(21.3*21.3-21.1*21.1+span*span)/(2*span)
+  elbow.copy(dir).multiplyScalar(d).addScaledVector(pole,Math.sqrt(max(0,21.3*21.3-d*d)))
+  along(bicep,elbow)
+  along(forearm,line.copy(dir).multiplyScalar(span).sub(elbow))
+  // Ease the palm's bend relative to the forearm, keeping finger tips
+  // in front of the cuff even when the elbow is nearly straight.
+  palm.copy(forearm).multiply(rotation.setFromEuler(tilt.set(-.27-.52*open+.58*extend+.27*follow,
+    -.29-.57*draw+.68*extend,.18-.21*open+.2*recoil,'ZXY')))
+  wrist.copy(forearm).invert().multiply(palm)
+  forearm.premultiply(rotation.copy(bicep).invert())
+  left.upper.quaternion.slerp(bicep,k)
+  left.lower.quaternion.slerp(forearm,k)
+  left.wrist.quaternion.slerp(wrist,k)
+  left.fingers.rotation.x=mix(left.fingers.rotation.x,.65-.37*open-.53*extend+.16*follow,k)
+ }
+ return {sample,upper,support,ride,steer,suspend,carryProp,reach,finishReach,chantSpine,chantParasol,offer}
 }

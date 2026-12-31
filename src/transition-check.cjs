@@ -81,7 +81,7 @@ async function main(){
  await page.route('**/*',route=>route.fulfill({body:html,contentType:'text/html; charset=utf-8'}))
  if(process.argv.includes('--launch')){
   for(const open of [false,true]){
-   await page.goto('http://localhost/rainport/'+(open?'?world=open':'')+'#swing')
+   await page.goto('http://localhost/rainport/?world='+(open?'open':'classic')+'#swing')
    let top
    for(const fps of [60,30])for(const [key,run,cut] of [['KeyG',false,false],['Space',true,false],['KeyG',false,true]]){
     const data=await page.evaluate(arg=>window.launchProbe(arg),{fps,key,run,cut})

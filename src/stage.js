@@ -4,7 +4,10 @@ const turn=(a,b)=>Math.atan2(sin(b-a),cos(b-a))
 const heading=(a,b)=>Math.atan2(a.x-b.x,a.z-b.z),front=a=>V(-sin(a),0,-cos(a)),side=a=>V(cos(a),0,-sin(a))
 const ground=p=>V(p.x,.042,p.z),up=(p,y)=>V(p.x,p.y+y,p.z),flat=(p,q)=>hypot(p.x-q.x,p.z-q.z)
 const range=(l,h)=>l+(h-l)*random(),pick=a=>a[Math.floor(random()*a.length)]
-const openWorld=new URLSearchParams(location.search).get('world')==='open'
+// Every public link, including the turntable exit, leads to the city.
+// The isolated three-wave arena stays available for combat regression.
+const requestedWorld=new URLSearchParams(location.search).get('world')
+const openWorld=requestedWorld!=='classic'&&location.href!=='about:blank'
 const game=$('#game'),canvas=$('#scene'),scene=new T.Scene(),camera=new T.PerspectiveCamera(52,1,.07,openWorld?675:400)
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
 renderer.outputColorSpace=T.SRGBColorSpace

@@ -28,7 +28,7 @@ function openLaunch(rescue=false){
   look=z< -280?PI:0
  }else h.p.set(x,72,z)
  Object.assign(h,{floorY:0,vy:0,grounded:false,walk:0,moveX:0,moveZ:0,mps:0,lookAhead:0,
-  yaw:look,jump:0,jumpBuffer:0,coast:0,land:0,coil:0,dash:0,floating:0,release:0,safe:3.2,stacks:2,hp:120,hurt:0,recovery:0})
+  rite:null,delivery:null,chantAge:0,casting:false,charge:0,yaw:look,jump:0,jumpBuffer:0,coast:0,land:0,coil:0,dash:0,floating:0,release:0,safe:3.2,stacks:2,hp:120,hurt:0,recovery:0})
  h.v.copy(front(look)).multiplyScalar(20)
  h.dest.copy(h.p).addScaledVector(front(look),22)
  Object.assign(air,{active:true,age:0,kick:0,skid:0,surge:0,flash:0,ride:0,inside:false,wind:V(),updraft:0,amount:1})

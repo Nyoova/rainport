@@ -99,7 +99,7 @@ function flyToggle(){
  }
  if(h.casting){h.casting=false;WarAudio.cancel()}
  castId=null
- Object.assign(h,{jumpBuffer:0,jump:0,land:0,coast:0,coil:0,floating:0,grounded:false,dash:0,charge:0,release:0,walk:0,lookAhead:0,
+ Object.assign(h,{rite:null,delivery:null,chantAge:0,jumpBuffer:0,jump:0,land:0,coast:0,coil:0,floating:0,grounded:false,dash:0,charge:0,release:0,walk:0,lookAhead:0,
   vy:max(10,h.vy),safe:max(.42,h.safe)})
  const yaw=h.v.length()>1.2?Math.atan2(-h.v.x,-h.v.z):look
  Object.assign(air,{active:true,landing:false,age:0,yaw,course:yaw,rate:0,speed:max(10,h.v.length()),burst:.62,
@@ -271,7 +271,8 @@ function stepFlight(h,dt){
  }
  if(a.landing&&p.y<floor+.08){
   a.active=a.landing=false;a.flash=0;castId=null;switchBook(false)
-  h.v.clampLength(0,5);h.floorY=h.p.y=floor;h.vy=0;h.grounded=true;h.land=1;h.release=0
+  h.land=.31+.69*ease((-h.vy-1.5)/9)
+  h.v.clampLength(0,5);h.floorY=h.p.y=floor;h.vy=0;h.grounded=true;h.release=0
   blockPush(h.p,.34,true);rainWake.plume(h.p,.54,.42,44)
   a.amount=a.sail=a.dive=a.bank=a.burst=0
   skyArt.clear();wind.cue('crunch',.44)

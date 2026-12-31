@@ -26,17 +26,8 @@ button{cursor:pointer;color:inherit;border:0;background:none;font:inherit;paddin
 .left,.right,#banner,#guide,#subtitle,#readout{position:absolute}
 .left{left:48px}.right{right:48px}
 #quest{top:38px;display:flex;align-items:center;gap:13px}
-#quest .meta{min-width:232px;white-space:nowrap}
+#quest .meta{white-space:nowrap}
 #goal em b{font-weight:normal;font-variant-numeric:tabular-nums}
-#mapSwitch,#panelMapSwitch{color:inherit;text-decoration:none;cursor:pointer;touch-action:manipulation}
-#mapSwitch{pointer-events:auto;display:flex;align-items:center;gap:.62em;white-space:nowrap;min-height:44px;padding:.55em .92em;
- color:#ffebb9;font:bold 18px var(--serif);letter-spacing:.09em;text-shadow:0 2px 3px #0d0d20;
- border:1px solid #ffdf98bf;background:linear-gradient(110deg,#34253ef5,#171529de);
- box-shadow:inset 0 0 0 3px #221e31,inset 0 0 0 4px #ffdd9f38,0 3px 9px #0b051a5e}
-#mapSwitch svg{width:1em;height:1em;color:var(--ice)}
-#mapSwitch:is(:hover,:focus-visible){background:#443151;color:#fff5cd;border-color:var(--gold)}
-#mapSwitch:focus-visible,#panelMapSwitch:focus-visible{outline:2px solid var(--ice);outline-offset:4px}
-#mapSwitch:active{transform:translateY(2px)}
 #quest:before,#meter:before,#actions:before{content:"";z-index:-1;position:absolute;inset:-43px -84px;background:radial-gradient(ellipse at center,#100e23a0 8%,transparent 71%);pointer-events:none}
 #quest:before{inset:-68px -141px -47px -161px}
 .seal{color:#ffdb94;width:65px;height:65px;filter:drop-shadow(0 2px 2px #08030b)}.seal:before{position:absolute;content:"";inset:12px;transform:rotate(45deg);background:linear-gradient(145deg,#29345b,#100d27);border:1px solid #daaa61;z-index:-1}
@@ -106,8 +97,8 @@ h2{font:bold clamp(36px,6vw,72px) var(--serif);margin:18px 0 10px;letter-spacing
 article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
 #stats{color:#dacdff;margin:0 0 27px}
 .options{display:flex;justify-content:center;flex-wrap:wrap;gap:12px}
-.options :is(button,a){min-width:140px;border:1px solid #ecd097;background:#28253f;padding:10px 20px;font:600 17px var(--serif)}
-.options button:first-child:not([hidden]),.options button:hover,#panelMapSwitch:hover{color:#25162c;background:#ffe3a6}
+.options button{min-width:140px;border:1px solid #ecd097;background:#28253f;padding:10px 20px;font:600 17px var(--serif)}
+.options button:first-child:not([hidden]),.options button:hover{color:#25162c;background:#ffe3a6}
 #touch{display:none}#stick,#touch button{pointer-events:auto;position:absolute}
 #warnings{pointer-events:none;position:absolute;inset:0}
 #warnings div{position:absolute;left:50%;top:57%;transform-origin:0 0}
@@ -115,8 +106,6 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
 #warnings i+i{background:#28132e;top:calc(-19vmin - 16px)}
 @media(pointer:coarse){#view{font-size:18px}}
 @media(pointer:coarse){
- #mapSwitch{font-size:26px;min-height:72px}
- #quest .meta{min-width:268px}
  #touch{display:block}#guide,#actionHint,#blinks kbd,.spellKey kbd,.spellCaption i{display:none}#meter{bottom:30px}#rightTop button,#quest .place{font-size:21px}#rightTop kbd{display:none}
  #actions{--gem:106px;left:50%;right:auto;transform:translateX(-50%);bottom:24px}
  .spellCaption{justify-content:center;margin-bottom:13px}#spell{font-size:28px}
@@ -151,7 +140,6 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
  .flying #touch #plunge{display:block;width:14vh;height:14vh;bottom:39vh;right:calc(5vw + 21vh);font-size:3.2vh}
 }
 @media(pointer:coarse) and (orientation:portrait){
- #mapSwitch{font-size:36px;min-height:108px}
  #touch #flightSwap{width:15vmin;height:15vmin;bottom:calc(12vh + 43vmin);font-size:4vmin}
  .flying #touch #plunge{width:15vmin;height:15vmin;bottom:calc(9vh + 34vmin);right:calc(5vw + 25vmin);font-size:4vmin}
 }
@@ -174,11 +162,11 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
 @media(max-height:520px){
  article{padding:10px 0}h2{font-size:31px;margin:8px 0}
  article p{font-size:13px;line-height:1.7;margin:8px 0}#stats{font-size:12px;margin-bottom:12px}
- .options :is(button,a){padding:7px}
+ .options button{padding:7px}
 }
 @media(max-width:490px){
  .options{gap:6px}
- .options :is(button,a){font-size:14px;min-width:0;padding:12px}
+ .options button{font-size:14px;min-width:0;padding:12px}
 }
 </style></head>
 <body>
@@ -187,9 +175,8 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
 <div id="veil"></div><div id="damage"></div>
 <div id="interface">
 <div id="quest" class="left"><div class="seal"><svg viewBox="0 0 80 80" stroke="currentColor" fill="none"><circle cx="40" cy="40" r="27"/><circle cx="40" cy="40" r="19" stroke-dasharray="1 3"/><path d="M40 1L68 40 40 79 12 40Z M4 40H76 M40 9V70" stroke-width="1.4"/><path d="M40 12L47 39 40 59 33 39Z" fill="#acfbff"/><path d="M16 40L39 35 63 40 40 45Z" fill="#fff0c0"/></svg></div>
-<div class="meta"><div class="place">现代地球 <i>✦</i> 雨港</div><h1 id="goal">突破封锁线</h1><div id="pips"></div></div>
-<a id="mapSwitch" hidden><span></span><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10H17M11 4L17 10L11 16" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></a></div>
-<div id="rightTop" class="right"><button id="fly" aria-keyshortcuts="G" title="按住挂线，松开抛出 · U 御风">血线 <kbd>G</kbd></button><button id="display">角色 <kbd>V</kbd></button><button id="mouseView">鼠标跟随 <kbd>Z</kbd></button><button id="view">演出镜头 <kbd>C</kbd></button><button id="sound">声音 <kbd>M</kbd></button><button id="full">全屏 <kbd>F</kbd></button><button id="pause">暂停 <kbd>Esc</kbd></button></div>
+<div class="meta"><div class="place">现代地球 <i>✦</i> 雨港</div><h1 id="goal"></h1><div id="pips"></div></div></div>
+<div id="rightTop" class="right"><button id="fly" aria-keyshortcuts="G" title="按住挂线，松开抛出 · U 御风">血线 <kbd>G</kbd></button><button id="display">角色 <kbd>V</kbd></button><button id="mouseView" aria-keyshortcuts="Z" aria-pressed="true">跟随已开 <kbd>Z</kbd></button><button id="view">演出镜头 <kbd>C</kbd></button><button id="sound">声音 <kbd>M</kbd></button><button id="full">全屏 <kbd>F</kbd></button><button id="pause">暂停 <kbd>Esc</kbd></button></div>
 <div id="combo" class="right"><b></b> 连击 <small></small></div>
 <div id="airspeed" class="left" hidden><div><b></b> km/h　<em></em><span id="roofGap" hidden></span></div><i></i><small></small></div>
 <div id="meter" class="left"><div class="health"><i>✦</i><b>织法师</b><span id="hpText"></span></div>
@@ -204,7 +191,7 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
 <div id="warnings"></div><div id="target"></div><div id="tags"></div><div id="numbers"></div>
 <div id="touch"><div id="stick"><i></i></div><button id="flightSwap" hidden>御风</button><button id="plunge">俯冲</button><button id="evade">瞬步</button><button id="jump">跳跃</button><button id="chant">吟唱</button><button id="swap">锁定</button></div>
 <div id="portrait"><button data-side="0">正面</button><button data-side="40">斜侧</button><button data-side="90">侧面</button><button data-side="180">背面</button><i></i><button id="detail">面部</button><button id="props">持伞</button><button id="movePose" title="步法、转身、跳跃、瞬步 X">试演身法</button><button id="castPose" title="循环施法 · 空格">试演施法</button><button id="stylePose" title="切换材质 B">赛璐璐</button><button id="spin" title="自动旋转 R">转台</button><button id="clay" title="切换素模 C">素模</button><i></i><button id="exitView">返回 <kbd>V</kbd></button></div>
-<div id="panel" hidden><article><small>织 法 之 书　 /　雨 港 浮 咏</small><h2></h2><p></p><div id="stats"></div><div class="options"><button id="resume">继续战斗</button><button id="retry">重新挑战</button><a id="panelMapSwitch"></a></div></article></div>
+<div id="panel" hidden><article><small>织 法 之 书　 /　雨 港 浮 咏</small><h2></h2><p></p><div id="stats"></div><div class="options"><button id="resume">继续战斗</button><button id="retry">重新挑战</button></div></article></div>
 </main><script>/*
 The MIT License
 
@@ -58188,6 +58175,7 @@ function makeSkirt(api,hips){
   const bounded=(x,r)=>max(-r,min(r,x))
   function clothStep({walk=0,dt=0,t=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,
     flight=0,bank=0,dive=0,sail=0,burst=0,
+    ritual=0,levitate=0,gather=0,unfurl=0,recoil=0,settle:touch=0,
     swing=0,loft=0,tuck=0,rush=0,hookX=0,tether=0,yank=0,plunge=0,kick=0,
     wind=0,gait=0,cycle=0,direction=0,fold=0,study=false,cut=false,axis,grip,spin=0,
     mx=lean,mz=direction,turn:pivotTurn=0,pivot=0,start=0,brake=0,coil=0,land=0,jump=0,vy=0}){
@@ -58208,13 +58196,19 @@ function makeSkirt(api,hips){
     const px=(grip?.x||0)+53*(axis?.x||0),pz=(grip?.z||0)+53*(axis?.z||0)
     const range=max(18,hypot(px,pz)),wx=px/range,wz=pz/range
     const gust=bounded(spin,18),castImpulse=max(0,push-oldPush)
-    const impact=max(0,land-lastLand)
-    oldPush=push;lastLand=land
-    swirl=(swirl+seconds*(2.7+charge*3.1+.4*gust))%(2*PI)
-    const casting=clamp(charge+.36*raise+.14*fold)
+    const compression=max(land,.74*touch*ritual)
+    const impact=max(0,compression-lastLand)
+    oldPush=push;lastLand=compression
+    // Hold the train aloft in a steady updraft. On release the loose
+    // silk trails the hands, then the spring carries it past touchdown.
+    const chant=ritual*(1-flight)*(1-jump),float=chant*levitate
+    swirl=(swirl+seconds*(2.7+charge*3.1+.4*gust-3.9*float*gather))%(2*PI)
+    const casting=mix(clamp(charge+.36*raise+.14*fold),levitate*(.71-.25*gather)+.46*unfurl,chant)
+    const airLift=mix(hover*3.3+charge*3.8+push*7.5,
+      levitate*(4.1+2.4*gather+.46*sin(1.98*t))+4.5*unfurl+1.8*recoil+2.4*touch,chant)
     // Rising air cups the skirt on descent. On contact the waist stops
     // first; the ring carries the remaining momentum through the pleats.
-    const flare=.45+hover*3.3+drive*1.7+dash*3.1+charge*3.8+push*7.5+
+    const flare=.45+airLift+drive*1.7+dash*3.1+
       jump*(4.3-3.2*bounded(vy/8,1))+2.3*coil+3.6*land+2*abs(pivotTurn)+
       flight*(1.2+3.3*dive+1.3*burst-.64*sail)+swing*(2.7*tuck+3*loft+.8*rush)
     for(const p of hoop){
@@ -58226,7 +58220,8 @@ function makeSkirt(api,hips){
         swing*((6.1*rush+2.4*loft+4*yank)*p.c-4.6*hookX*tether*p.s+2.7*rush*cos(3*p.a-12*t))+
         2.1*pivotTurn*sin(p.a-pivot)+jump*(1.4*p.s+2*p.c)+
         gait*(1.24*sin(cycle)*p.s-1.6*cos(2*cycle)*p.b[3])+
-        casting*(2.6*local+1.5*sin(2*p.a-swirl*.76))+gusts+push*(6.8*p.c+3.5*p.s)
+        casting*(2.6*local+1.5*sin(2*p.a-swirl*.76))+gusts+push*(6.8*p.c+3.5*p.s)+
+        float*((2.3+2.1*recoil)*p.c-1.3*p.s+1.2*sin(2*p.a-2.1*t))
       p.velocity+=castImpulse*(47+19*local)+impact*(53-13*wake)
     }
     // Semi-implicit substeps. Update every velocity before advancing
@@ -58265,10 +58260,10 @@ function makeSkirt(api,hips){
       contact(calfPoint.add(kneePoint))
     }
     const stride=max(0,cos(2*(cycle+.47-.72*direction)))
-    fore=max(fore,gait*(.033+.082*stride)*(1-.55*walk)+.044*coil)
+    fore=max(fore,gait*(.033+.082*stride)*(1-.55*walk)+.044*coil,float*(.064+.036*gather))
     // Pin the first centimetres to the girdle. Momentum goes into the
     // train rather than rotating the waistband against the bodice.
-    aft=max(aft,.1*drive+.075*dash+flight*(.063+.12*dive)+
+    aft=max(aft,float*(.099+.063*gather+.17*recoil),.1*drive+.075*dash+flight*(.063+.12*dive)+
       swing*(.25*rush+.09*plunge+.055*loft+.07*yank))
     const settle=(a,b,v)=>a+bounded((b-a)*(1-Math.exp(-seconds*(abs(b)>abs(a)?52:v))),8*seconds)
     frontLift=settle(frontLift,min(1.62,fore),13)
@@ -58289,7 +58284,8 @@ function makeSkirt(api,hips){
     }
   }
   const frame=hips.parent,root=frame?.parent,unit=frame?.scale.x||.0105
-  let previousCycle=null,previousTime=0,lastRate=0,airCarry=0
+  let previousCycle=null,previousTime=0,lastRate=0,airCarry=0,backHeel=0,skid=0
+  const surfaceNormal=new T.Vector3(),sole=new T.Vector3()
   for(const leg of legs)leg.patch={held:false,x:0,z:0,yaw:0,dx:0,dz:0,da:0,arc:0,raise:0}
   // The foot plants at a world-space point, so an abrupt yaw change does
   // not rotate both boots with the pelvis. Release the pin for a genuine
@@ -58336,9 +58332,18 @@ function makeSkirt(api,hips){
     const shift=abs(turn),across=abs(mx),fall=ease((5-vy)/11)
     const {flight=0,dive=0,bank=0,sail=0,burst=0,swing:line=0,tuck=0,tether=0,rush=0,
       hookX=0,loft=0,climb=0,yank=0,kick=0,plunge=0,pull=0,catchWind=0}=state
+    const {ritual=0,levitate=0,gather:hold=0,unfurl=0,recoil=0,prep=0,settle=0,
+      heelLift=0,brace=0,landing=false}=state
+    const chant=ritual*(1-flight)*(1-jump)*(1-slide)
+    // Count down to actual contact, not the end of the glider blend.
+    // Only a committed descent gets this reach; a tethered low pass
+    // keeps the boots tucked, even centimetres above the street.
+    const approaching=vy<0&&!state.grounded&&(landing||jump>.1)
+    const descend=approaching?ease(1-max(0,asc-.055)/max(.54,-vy*(landing?.27:.225))):0
+    const heelDelay=max(descend,heelLift)
     // Reach for the surface ahead of the upper body. During a direct
     // thread catch never route the boots through the glider stance.
-    const support=ease((flight-.27)/.73)
+    const support=state.grounded&&heelLift?0:min(1-descend,ease((flight-.27)/.73))
     const hang=flight?support*line/flight:0
     const mounted=hang>=1?0:(support-hang)/(1-hang)
     // Silk sways a fraction of a beat later than the planted pelvis.
@@ -58359,13 +58364,29 @@ function makeSkirt(api,hips){
     // Reach down during descent, before the collision root touches down.
     // Keep the first stride compact until the pelvis takes the load.
     const liftOff=jump*ease(asc/mix(.38,1.12,fall))
-    const air=clamp(liftOff+hover)*(1-mounted)
+    const air=clamp(liftOff+hover*(1-chant))*(1-mounted)
     const moving=gait*(1-shift)*(1-.85*land)*(1-.7*coil)
     const {walk=0,mps=gait*7.8,dt=0,t:now=0,study=false}=state
     const reset=study||state.cut||dt>.13||previousCycle===null||now<previousTime
+    // At rest both soles keep their eventual idle marks from the first
+    // plant. With speed the lead foot only holds a short weight transfer,
+    // then the passing leg must be free to take the following stride.
+    const rolling=ease((mps-.4)/4.1)
+    const pressure=max(land,brace,settle)
+    // A fast thread exit glides on the opposite foot. Place it ahead
+    // before the cut and let the coast animation inherit that split.
+    skid=landing&&line?ease((mps-6)/8)*descend:reset||!state.grounded?0:max(0,skid-dt/.16)
+    const braceWeight=ease((heelDelay+pressure*(1-.94*rolling))/.84)*(1-slide)*(1-shift)
+    const resting=still*(1-ease(max(heelDelay,pressure)))
+    // A short trailing envelope keeps the second shoe clear until the
+    // leading toe has met the floor, including low, quick casts.
+    backHeel=!chant||reset?levitate:max(levitate,mix(backHeel,levitate,1-Math.exp(-dt*11)))
     // High horizontal air speed isn't a stride. Absorb it at the first
     // plant, then let the running cycle recover its full reach.
     airCarry=max(ease(flight/.5),reset?0:airCarry-(flight?0:dt/.26))
+    const gliding=max(skid,slide*ease(airCarry*2))
+    const onStreet=state.grounded&&airCarry>0&&root
+    if(onStreet)surfaceNormal.set(0,1,0).applyQuaternion(q.copy(root.quaternion).invert())
     const reachWeight=mix(1,ease(gait)*(1-.85*land)*(1-flight),ease(airCarry))
     const delta=cycle-(previousCycle??cycle)
     const omega=reset?0:dt>0?abs(atan2(sin(delta),cos(delta)))/dt:lastRate
@@ -58426,11 +58447,44 @@ function makeSkirt(api,hips){
       yaw=mix(yaw,trailing?.14:-.32,still)
       x+=side*(3.3*land+1.7*coil+1.1*brake)
       z+=side*(4.7*brake-3.8*start-3.4*land)*mz
+      // Keep the idle foot order through the entire phrase. The left
+      // boot is already in front; let the right heel float away first.
+      // Reverse the same arc on descent so the left toe finds the floor
+      // while the back knee is still folded.
+      const stanceWeight=chant*(1-gait)
+      const float=stanceWeight*(trailing?ease((levitate-.11)/.88):ease(backHeel*1.28))
+      if(stanceWeight){
+        x=mix(x,trailing?-.8:3.4,stanceWeight)
+        z=mix(z,trailing?-14:5.4,stanceWeight)
+        lift*=1-stanceWeight
+        pitch=mix(pitch,trailing?-.33:0,stanceWeight)
+        pitch=mix(pitch,(trailing?-.62:-.88)-.16*hold-.12*unfurl-.06*recoil,float)
+        yaw=mix(yaw,trailing?.14:-.32,stanceWeight)
+        yaw=mix(yaw,trailing?.23:-.21,float)
+        // Leave the lead toe planted as the pelvis compresses.
+        pitch-=stanceWeight*(trailing?.045:.13)*(prep+.64*settle)
+      }
+      if(braceWeight){
+        const w=braceWeight
+        x=mix(x,mix(trailing?-.8:3.4,side*(7.8+4.5*across),rolling),w)
+        z=mix(z,mix(trailing?-14:5.4,side*(11*mz+4*mx),rolling),w)
+        yaw=mix(yaw,mix(trailing?.14:-.32,-.27*mx-.062*side,rolling),w)
+        // Strike on the front toe. The back toe waits above the ground,
+        // then the heel rotates down about that contact, never the ankle.
+        lift=mix(lift,trailing?0:5.6*heelDelay*heelDelay,w)
+        pitch=mix(pitch,trailing?-.33+.16*rolling-.092*heelDelay:-.53*heelDelay,w)
+      }
+      if(gliding){
+        x=mix(x,side*(11+7*across),gliding)
+        z=mix(z,-side*(18+4*pressure),gliding)
+        pitch=mix(pitch,trailing?-.56:-.24,gliding)
+        lift=mix(lift,trailing?5+2*heelDelay:0,gliding)
+      }
       const turning=shift>.07&&gait<.24
       const release=mix((abs(angleInStride)-contactArc-.285-.054*walk)/.21,(lift-.73)/1.6,transition)
-      const weight=1-ease(release)
-      const free=state.grounded===false||study||air>.025||slide>.03||reset||support>.025
-      anchor(patch,x,z,yaw,(turning||gait>.045||land>.1)?weight:0,!free&&state.grounded!==undefined,dt,max(gait>.2?shift:0,state.change||0))
+      const weight=mix(1-ease(release),1-ease((lift-.34)/1.4),braceWeight)
+      const free=state.grounded===false||study||air>.025||slide>.03||reset||support>.025||float>.025
+      anchor(patch,x,z,yaw,(turning||gait>.045||land>.1||braceWeight>.2)?weight:0,!free&&state.grounded!==undefined,dt,max(gait>.2?shift:0,state.change||0))
       lift=max(lift,patch.raise)
       yaw+=patch.da
       // These anchors belong to the rotating magic circle, not the street.
@@ -58449,6 +58503,19 @@ function makeSkirt(api,hips){
       const roll=pivotZ*(1-cos(pitch))+ankle*sin(pitch)
       x+=patch.dx+roll*sin(yaw)
       z+=patch.dz+roll*cos(yaw)
+      if(float){
+        // Pose in ankle space. Derive height from the two anatomical
+        // lengths so the lead knee stays soft even when the waist turns.
+        const origin=kneePoint.copy(thigh.position).applyQuaternion(hips.quaternion).add(hips.position)
+        const drift=sin(1.91*t+.48*side)
+        const tx=side*(trailing?8.2:10.8)+1.7*drift+1.8*recoil
+        const tz=trailing?-21-3*hold+5.5*unfurl+12*recoil:24+4*hold+6*unfurl+13*recoil
+        const reach=L1+L2-(trailing?1.8-1.13*hold+.33*recoil:10.5-2.1*hold+2.6*recoil)
+        const depth=sqrt(max(0,reach*reach-(tx-origin.x)**2-(tz-origin.z)**2))
+        x=mix(x,tx,float)
+        z=mix(z,tz,float)
+        lift=mix(lift,max(-asc/unit,origin.y-depth-base),float)
+      }
       // Guard the ankles on diagonal cuts, after world-space locking.
       if(otherX!==undefined&&still<.98){
         const gap=hypot(x-otherX,z-otherZ)
@@ -58459,7 +58526,17 @@ function makeSkirt(api,hips){
         }
       }
       otherX=x;otherZ=z
-      planted.set(x,base+lift,z).sub(hips.position).applyQuaternion(inverse).sub(thigh.position)
+      let height=base+lift
+      // A diving torso still pitches and banks on the first grounded
+      // frames. Solve the lower of the toe and heel against the street
+      // plane in the rider's frame, rather than the tilted root plane.
+      if(onStreet&&surfaceNormal.y>.7){
+        q.setFromEuler(angles.set(pitch,yaw,0,'YXZ'))
+        const toe=surfaceNormal.dot(sole.set(0,-ankle,-12.22).applyQuaternion(q))
+        const heel=surfaceNormal.dot(sole.set(0,-ankle,3.38).applyQuaternion(q))
+        height=lift-(surfaceNormal.x*x+surfaceNormal.z*z+min(toe,heel))/surfaceNormal.y
+      }
+      planted.set(x,height,z).sub(hips.position).applyQuaternion(inverse).sub(thigh.position)
       const dx=planted.x,dz=planted.z,h=max(35,-planted.y)
       const span=min(L1+L2-.03,hypot(h,dx,dz))
       const knee=-acos((span*span-L1*L1-L2*L2)/(2*L1*L2))
@@ -58496,7 +58573,7 @@ function makeSkirt(api,hips){
       // Swivel the knee around the hip–ankle axis. In a cross-step the
       // waist may face across the running direction, so a sagittal-only
       // bend would send the far knee through the near thigh.
-      if(air<.999&&still<.999&&hang<.999){
+      if(air<.999&&resting<.999&&hang<.999){
         kneePoint.copy(shin.position).applyQuaternion(thigh.quaternion).applyQuaternion(hips.quaternion)
         const pivotX=planted.copy(thigh.position).applyQuaternion(hips.quaternion).x
         if(side*(pivotX+kneePoint.x)<6.49){
@@ -58509,7 +58586,7 @@ function makeSkirt(api,hips){
           const a=kneePoint.x-bias,b=planted.y*kneePoint.z-planted.z*kneePoint.y
           const target=6.49*side-pivotX-bias
           const swivel=Math.asin(bounded(target/max(.1,hypot(a,b)),1))-atan2(a,b)
-          thigh.quaternion.premultiply(q.setFromAxisAngle(planted.applyQuaternion(inverse),bounded(swivel,1.09)*(1-air)*(1-still)*(1-hang)))
+          thigh.quaternion.premultiply(q.setFromAxisAngle(planted.applyQuaternion(inverse),bounded(swivel,1.09)*(1-air)*(1-resting)*(1-hang)))
         }
       }
       if(hang){
@@ -58984,7 +59061,7 @@ function weaverMotion(T){
   if(!s.swing||!s.flight||s.study||s.dead||s.cut||dt>.2)tracing=false
   seconds=min(.1,dt)
   if(s.cut||s.study||s.dead||dt>.2){remember=false;carryTime=0}
-  else if(s.flight)carryTime=.32
+  else if(s.flight||s.rite?.ritual)carryTime=.32
   else carryTime=max(0,carryTime-dt)
   const dx=s.mx??s.strafe??0,dz=s.mz??s.forward??0
   const magnitude=hypot(dx,dz),v=sat(s.speed||0)
@@ -58997,13 +59074,18 @@ function weaverMotion(T){
   // over the next few frames and extend through take-off. A buffered
   // second jump reuses the same compression instead of doubling it.
   const impulse=sat(s.land||0)
-  if(impulse>prevLand){impact=impulse;impactAge=0}
+  if(impulse>prevLand){impact=.42+.58*impulse;impactAge=0}
+  else if(impact)impactAge+=dt
   prevLand=impulse
-  if(impact)impactAge+=dt
-  if(s.jump||s.air||s.flight&&!s.grounded)impact=0
-  const compression=sat(impactAge<.060?impactAge/.060:1-(impactAge-.060)/.14)
+  if(s.jump||s.air||s.dead||s.flight&&!s.grounded||impactAge>=.445)impact=0
+  // Heel closes first. The pelvis compresses a frame or two before the
+  // shoulders; the parasol is the last mass to reverse direction.
+  const pulse=(x,d)=>{const a=sat(x/d);return a*a*(3-2*a)}
+  const weight=impact*(1-.48*sat(s.dash||0))
+  const heelLift=weight*(1-pulse(impactAge,.14))
+  const brace=weight*pulse(impactAge-.018,.121)*(1-pulse(impactAge-.139,.306))
   coil=max(sat(s.coil||0),coil>.0001?coil*exp(-24*dt):0)
-  const land=max(0,impact*compression*compression*(3-2*compression)-(8/9)*coil)
+  const land=max(0,weight*pulse(impactAge+.012,.117)*(1-pulse(impactAge-.105,.295))-.54*coil)
   const abrupt=s.dash>0
   if(magnitude>.04){
    const r=advance(abrupt?55:26)
@@ -59041,8 +59123,8 @@ function weaverMotion(T){
   turn=mix(turn,target,advance(14))
   if(abs(turn)>.012)pivot=(pivot+dt*(7+3*abs(turn)+.81*abs(spin)))%(2*PI)
   else pivot=0
-  return {turn,pivot,mx,mz,jump:air,fall,vy:s.vy||0,land,coil,
-          start,brake,slide,walk,mps,change,launch,driftX,driftZ,grounded:s.grounded}
+  return {turn,pivot,mx,mz,jump:air,fall,vy:s.vy||0,land,coil,brace,heelLift,
+          start,brake,slide,walk,mps,change,launch,driftX,driftZ,landing:s.landing,asc:s.asc,grounded:s.grounded}
  }
  function blendArm(obj,x,y,z,k){
   if(k>.0001)obj.quaternion.slerp(rotation.setFromEuler(tilt.set(x,y,z,obj.rotation.order)),sat(k))
@@ -59066,6 +59148,10 @@ function weaverMotion(T){
   const rush=slide*loose
   blendArm(right.upper,.65-.13*mx,.08,.56+.08*mx,rush)
   blendArm(right.lower,1.88,.54,-.11,rush)
+  const cushion=m.brace*loose
+  blendArm(right.upper,.67,.025,.58,cushion)
+  blendArm(right.lower,1.74,.47,-.19,cushion)
+  blendArm(right.wrist,-.44,.38,-.13,cushion)
  }
  const v=()=>new T.Vector3(),q=()=>new T.Quaternion()
  const pole=v(),target=v(),line=v(),dir=v(),elbow=v(),w=v(),u=v(),side=v(),across=v()
@@ -59303,7 +59389,78 @@ function weaverMotion(T){
   left.fingers.rotation.x=mix(left.fingers.rotation.x,.15*t-.098*loft,k)
   tracing=true
  }
- return {sample,upper,support,ride,steer,suspend,carryProp,reach,finishReach}
+ // Keep the shoulders on opposing arcs. The weight transfer starts at
+ // the belt, the shoulder opens to cast and the sleeve follows the wrist.
+ function chantSpine(c,m,hips,body,head,breath){
+  const {ritual:k,levitate:lift,prep,open,gather,unfurl,settle,recoil,follow,age}=c
+  const windup=open*gather,turn=(.24*open+.20*windup)*(1-unfurl)
+  const accent=.48+.52*gather,wave=sin(age*2.9-.36)
+  const release=accent*unfurl
+  const lower=k*(1-m.jump)*(1-m.slide)
+  hips.position.x+=lower*(1.8*open+1.28*lift*wave-3.2*release)
+  hips.position.y+=lower*(1.81*lift-4.75*prep-11.7*settle+1.1*recoil)
+  hips.position.z+=lower*(3.2*turn+1.7*prep-4.7*release+2.2*recoil+4.1*settle)
+  blendArm(hips,.024+.05*lift-.082*release-.081*settle,
+    .31-.24*open-.31*release-.21*recoil+.12*follow,
+    .033+.049*open-.105*release-.032*recoil,lower)
+  const trunk=k*(1-.72*m.slide)
+  blendArm(body,-.143*prep+.084*open+.052*windup-.284*release+.045*recoil-.259*c.brace+.019*breath,
+    -.32+.22*open+turn-.33*release+.078*follow,
+    -.04-.10*open+.15*release-.051*recoil+.025*lift*wave,trunk)
+  // Her eyes stay on the point of impact as the shoulders reverse.
+  blendArm(head,-.12*prep-.076*open+.086*windup+.048*release-.04*settle-.61*body.rotation.x,
+    -.8*(hips.rotation.y+body.rotation.y)+.065*open-.072*unfurl,
+    .037*open-.105*release-.49*body.rotation.z,trunk)
+ }
+ function chantParasol(c,hips,body,right,axis){
+  const {ritual:k,open,gather,unfurl,recoil,follow,settle,age}=c
+  const rise=gather*open,arc=sin(age*2.69-.71)
+  // Angle the canopy out to her right. It trails the turn and catches
+  // air during descent, leaving the hand and silhouette visible from behind.
+  aim.set(.32+.33*open+.14*rise+.22*recoil+.14*follow+.19*c.brace,
+   1-.27*open-.18*rise-.39*recoil+.05*settle,
+   .15+.32*open+.15*rise+.26*recoil+.054*arc+.23*c.brace).normalize()
+  axis.lerp(aim,k).normalize()
+  across.copy(axis).applyQuaternion(rotation.copy(hips.quaternion).multiply(body.quaternion).invert())
+  socket.set(11+16*open+7*rise+8*unfurl+13*follow,
+   23-9*open+9*rise-9*recoil+6*follow+2*arc-5*c.brace,
+   -23+13*open+10*rise+14*recoil+6*follow)
+  grip(right,k,1)
+ }
+ // Two-link reach in the facing frame. The palm first cradles the seal,
+ // unfolds in the direction of fire and closes only as the arm returns.
+ function offer(c,hips,body,left){
+  const {ritual:k,open,gather,extend,recoil,follow,levitate,settle,age}=c
+  const draw=open*gather,lift=sin(age*2.95-.31)
+  rotation.copy(hips.quaternion).multiply(body.quaternion).invert()
+  line.set(9-34*open-3*draw,-5+6*open+17*draw+1.45*lift*levitate,-19-2*open+6*draw)
+  line.lerp(target.set(-2,4-2*gather,-41.3),extend)
+  line.lerp(target.set(-23,-17,-21),follow*(1-extend))
+  const balance=levitate*(1-open)*(1-extend)*(1-follow)
+  line.x-=24*balance+19*c.brace
+  line.y-=9*balance+10*c.brace
+  const span=min(41.95,line.length())
+  dir.copy(line).normalize()
+  pole.set(-.94,-1,.13+.38*draw)
+  pole.addScaledVector(dir,-pole.dot(dir)).normalize()
+  dir.applyQuaternion(rotation);pole.applyQuaternion(rotation)
+  bendAxis.crossVectors(pole,dir).normalize()
+  const d=(21.3*21.3-21.1*21.1+span*span)/(2*span)
+  elbow.copy(dir).multiplyScalar(d).addScaledVector(pole,Math.sqrt(max(0,21.3*21.3-d*d)))
+  along(bicep,elbow)
+  along(forearm,line.copy(dir).multiplyScalar(span).sub(elbow))
+  // Ease the palm's bend relative to the forearm, keeping finger tips
+  // in front of the cuff even when the elbow is nearly straight.
+  palm.copy(forearm).multiply(rotation.setFromEuler(tilt.set(-.27-.52*open+.58*extend+.27*follow,
+    -.29-.57*draw+.68*extend,.18-.21*open+.2*recoil,'ZXY')))
+  wrist.copy(forearm).invert().multiply(palm)
+  forearm.premultiply(rotation.copy(bicep).invert())
+  left.upper.quaternion.slerp(bicep,k)
+  left.lower.quaternion.slerp(forearm,k)
+  left.wrist.quaternion.slerp(wrist,k)
+  left.fingers.rotation.x=mix(left.fingers.rotation.x,.65-.37*open-.53*extend+.16*follow,k)
+ }
+ return {sample,upper,support,ride,steer,suspend,carryProp,reach,finishReach,chantSpine,chantParasol,offer}
 }
 
 ;
@@ -59611,6 +59768,7 @@ function createWeaver(){
   const t=s.time||0,charge=s.charge||0,dash=s.dash||0,hurt=s.hurt||0,release=s.release||0
   const flight=s.study||s.dead?0:sat(s.flight||0)
   const swing=flight*sat(s.swing||0)
+  const rite=s.study||s.dead?null:s.rite
   // Only the glider's share belongs to the board pose. A takeoff on a
   // line should not pass through half of a gliding crouch.
   const glider=swing===1?0:(flight-swing)/(1-swing)
@@ -59627,7 +59785,8 @@ function createWeaver(){
   const flow=1-Math.exp(-11*dt),wind=sin(t*3.67)*(s.study?.12:1),breath=sin(t*2.44)*(s.study?.13:1)
   speed=mix(speed,sat(s.speed||0),flow);lean=mix(lean,s.strafe||0,flow)
   direction=mix(direction,s.forward||0,flow)
-  raise=mix(raise,s.casting?1:release,flow);hover=mix(hover,s.air?1:sat(charge*2),flow)
+  raise=mix(raise,rite?0:s.casting?1:release,flow)
+  hover=rite?rite.levitate:mix(hover,s.air?1:sat(charge*2),flow)
   death=mix(death,s.dead?1:0,flow)
   const shot=flight?eased(max(raise*1.35,stroke*1.17)):0
   const sailUp=flight?eased(s.sail||0)*(1-shot):0
@@ -59643,10 +59802,11 @@ function createWeaver(){
   // let the handle come up past her shoulder before filling the canopy.
   const closing=s.lineActive??!!swing
   const tucked=closing?1:eased(swing/.39)
-  const fabric=mix(mix(gather,trim,flight),1-.61*eased((catchWind-.22)/.78),tucked)
+  const tuck=rite?max(gather,rite.ritual*(.16+.17*rite.open+.31*rite.unfurl+.12*rite.recoil)):gather
+  const fabric=mix(mix(tuck,trim,flight),1-.61*eased((catchWind-.22)/.78),tucked)
   fold=s.cut?fabric:mix(fold,fabric,1-Math.exp(-dt*(closing&&fabric>fold?29:12+5*flight+6*swing)))
   drawn=mix(drawn,charge,1-Math.exp(-dt*(s.casting?18:6)))
-  stroke=mix(stroke,sat(release*1.85),1-Math.exp(-dt*(release>.48?29:11)))
+  stroke=mix(stroke,rite?0:sat(release*1.85),1-Math.exp(-dt*(release>.48?29:11)))
   const push=stroke
   const yaw=root.rotation.y-lastYaw
   lastYaw=root.rotation.y
@@ -59703,7 +59863,7 @@ function createWeaver(){
    Object.assign(action,{swing,heaving:s.heaving,hookAge:s.hookAge,exchange,skim,flick:s.flick||0,tether,thread,tension,loft,climb,rush,tuck,kick,plunge,pull,yank,arc,carryWaist,sweep,catchWind,
     hookX:hookSide,hookZ:hookBack,hookAimX,hookY,hookAimZ})
   }else skim=exchange=load=drag=jolt=carryWaist=trailHand=recoverArm=thread=shoulder=loft=kick=arc=tension=hookSide=hookBack=press=drop=0
-  const {mx,mz,jump,fall,turn,pivot,start,brake,land,coil,slide,walk,mps,driftX,driftZ,change}=action
+  const {mx,mz,jump,fall,turn,pivot,start,brake,land,coil,brace,slide,walk,mps,driftX,driftZ,change}=action
   const step=abs(turn),bounce=land+.8*coil
   const drive=sat(speed+slide),gait=speed*(1-hover)*(1-jump)*(1-slide)*(1-.94*change)*(1-flight)
   const vault=jump*(1-raise)*(1-push)
@@ -59729,19 +59889,20 @@ function createWeaver(){
   const drift=sin(phase*.5-.32)
   frame.rotation.x=1.47*death
   frame.position.y=death*.21
-  const down=gait*mix(3.8+1.75*cos(2*cycle),5.65-1.63*cos(2*cycle-.26),walk)+1.76*brake+.75*start+5*slide+8*coil+9*land+step*(2.3+1.7*cos(2*pivot))
+  const down=gait*mix(3.8+1.75*cos(2*cycle),5.65-1.63*cos(2*cycle-.26),walk)+1.76*brake+.75*start+5*slide+8*coil+(15.1-3.4*slide-2.2*gait)*land+step*(2.3+1.7*cos(2*pivot))
   hips.position.set(driftX+(1.58+.38*walk)*cos(cycle-.15)*gait+still*(3.1+.92*sway)+1.47*heel-.81*mx*brake,
-    110-down+.34*breath-still*(1.46+.72*lag),.7*still+driftZ+.56*brake*mz)
-  hips.rotation.set(-.046*run*mz*(1-.84*walk)-.067*slide*mz+.024*still-.057*bounce,
+    110-down+.34*breath-still*(1.46+.72*lag),.7*still+driftZ+.56*brake*mz+4.2*land)
+  hips.rotation.set(-.046*run*mz*(1-.84*walk)-.067*slide*mz+.024*still-.082*bounce,
     .33*waist-.32*mx*run+(.15-.032*walk)*stride-.19*turn+.13*heel+.24*vault,
     .049*still+.015*lag*still-.066*mx*run-.075*slide*mx-(.044-.018*walk)*gait*cos(cycle-.27),'YXZ')
   const tipIn=.132*run*mz*(1-.94*walk)+.15*slide*mz+.113*anticipation*mz
-  body.rotation.set(-tipIn+.104*a-.115*push+.19*hurt+.011*breath-.043*poise-.19*bounce+.1*vault*(1-1.4*fall),
-    -.37*waist+.043*lag*poise+.24*a+.23*push+(.234-.08*walk)*gait*sin(cycle-.18)+.19*mx*run+.27*turn-.13*heel-.12*vault,
+  body.rotation.set(-tipIn+.104*a-.115*push+.19*hurt+.011*breath-.043*poise-.142*coil-(.30-.087*slide-.072*run)*brace+.1*vault*(1-1.4*fall),
+    -.37*waist+.043*lag*poise+.24*a+.23*push+(.234-.08*walk)*gait*sin(cycle-.18)+.19*mx*run+.081*brace+.27*turn-.13*heel-.12*vault,
     +(.059-.026*walk)*gait*cos(cycle-.47)-.082*mx*run+.013*wind-.116*still+.03*tilt*poise+.097*a-.11*push-.18*slide*mx-.105*anticipation*mx+.045*turn,'YXZ')
-  head.rotation.set((rest?0:.008)+.085*drawn-.062*push-.76*body.rotation.x-.08*poise+.11*vault*(1-1.8*fall),
+  head.rotation.set((rest?0:.008)+.085*drawn-.062*push-.76*body.rotation.x-.056*brace-.08*poise+.11*vault*(1-1.8*fall),
     -.9*(hips.rotation.y+body.rotation.y)-.09*lean+.054*drift*poise+.29*turn+.29*(s.lookAhead||0),
     .016*breath-.63*body.rotation.z-.049*poise-.086*turn,'YXZ')
+  if(rite)motion.chantSpine(rite,action,hips,body,head,breath)
   if(glider)motion.ride(action,hips,body,head,breath,push,s.lookAhead||0,glider)
   if(swing)motion.suspend(action,hips,body,head,breath)
   left.upper.position.set(-12.7,24,0)
@@ -59786,6 +59947,8 @@ function createWeaver(){
   axis.set(mix(.21+.08*walk*gait+staffRoll+.038*tilt*poise+.16*a+.12*push+sail*(.21-.18*mx)+.16*turn,.16+.05*mx,vault),
            mix(.98+.024*lag-.14*push-.115*sail-.28*slide,.99,vault),
            mix(.124+.108*walk*gait+staffPitch+.034*tilt*poise-.02*a+.23*push+sail*(.065+.046*mz)+.27*slide*mz,.28+.1*fall,vault)).normalize()
+  if(brace){axis.x+=.118*brace;axis.z+=.237*brace;axis.normalize()}
+  if(rite)motion.chantParasol(rite,hips,body,right,axis)
   if(flight)motion.steer(action,left,breath,push,glider)
   if(!rest)motion.carryProp(action,hips,body,right,axis)
   grasp.getWorldPosition(local);frame.worldToLocal(local)
@@ -59795,6 +59958,7 @@ function createWeaver(){
   if(!rest){
    const free=sat(max(raise*1.42,push*1.7,flight*(sailUp+dive+shot)*2.4,swing*2.5))
    motion.support(left,shaft,body,1-free*free*(3-2*free))
+   if(rite)motion.offer(rite,hips,body,left)
    if(swing)motion.reach(action,hips,body,left)
    motion.finishReach(left)
   }
@@ -59805,10 +59969,15 @@ function createWeaver(){
    pet.position.lerp(canopyAim.set(-70-9*raise-11*push-12*bank,174+4*sin(t*3.17)-22*dive+10*sailUp,28+6*wind+36*dive+19*burst),flight)
    pet.rotation.z+=.36*bank*flight
   }
+  if(rite){
+   pet.position.x-=rite.ritual*(12+17*rite.open)
+   pet.position.y+=rite.ritual*(8*rite.open-17*rite.recoil)
+   pet.position.z+=rite.ritual*(26+10*rite.unfurl)
+  }
   // Wind pressure follows travel speed, independent of the gait blend.
   const wake=mix(sat(speed*(1-.52*walk)+slide),sat(.22+.58*speed+.23*dive+.3*burst),flight)
-  const pose={...action,cut:s.cut,asc:max(0,s.asc??root.position.y),t,dt,charge,hover,drive:wake,lean,dash,raise,push,wind,gait,cycle,direction,fold,study:rest,grip:local,axis,spin,still,lag,tilt,poise,canopy}
-  skull(pose);hem(pose);umbrella(pose);flutter(pose);finish.charge(.8*charge+push)
+  const pose={...action,...rite,cut:s.cut,asc:max(0,s.asc??root.position.y),t,dt,charge,hover,drive:wake,lean,dash,raise:rite?rite.open:raise,push:rite?rite.unfurl:push,wind,gait,cycle,direction,fold,study:rest,grip:local,axis,spin,still,lag,tilt,poise,canopy}
+  skull(pose);hem(pose);umbrella(pose);flutter(pose);finish.charge(.8*charge+pose.push)
   api.castGlow.setRGB(.35*hurt+.013*charge,.033*hurt,.028*hurt+.018*charge)
  }
  update(0,{})
@@ -61183,7 +61352,11 @@ function createRites(scene) {
     mark(aim,up,range,-t*.28,0,light,alpha*.98)
     mark(aim,up,range*.72,t*.44,1,gold,alpha*.84)
     circle(aim,range,.015,range*.014,body,alpha*.87)
-    const focus=hand.clone().addScaledVector(dir,.24+snap*.9)
+    // The seal opens beyond the casting palm, then slides onto the shot
+    // axis. Keep the area directly in front of the eyes clear of the disc.
+    const focus=hand.clone().addScaledVector(dir,.126+snap*.98)
+    const outside=up.clone().cross(dir).normalize()
+    focus.addScaledVector(outside,(.18+.134*charge)*open*(1-snap))
     const reach=(.32+.37*charge+.36*snap)*open
     mark(focus,normal,reach,t*.93,0,gold,alpha)
     mark(focus,normal,reach*.78,-t*1.33,1,light,alpha)
@@ -61711,7 +61884,10 @@ const turn=(a,b)=>Math.atan2(sin(b-a),cos(b-a))
 const heading=(a,b)=>Math.atan2(a.x-b.x,a.z-b.z),front=a=>V(-sin(a),0,-cos(a)),side=a=>V(cos(a),0,-sin(a))
 const ground=p=>V(p.x,.042,p.z),up=(p,y)=>V(p.x,p.y+y,p.z),flat=(p,q)=>hypot(p.x-q.x,p.z-q.z)
 const range=(l,h)=>l+(h-l)*random(),pick=a=>a[Math.floor(random()*a.length)]
-const openWorld=new URLSearchParams(location.search).get('world')==='open'
+// Every public link, including the turntable exit, leads to the city.
+// The isolated three-wave arena stays available for combat regression.
+const requestedWorld=new URLSearchParams(location.search).get('world')
+const openWorld=requestedWorld!=='classic'&&location.href!=='about:blank'
 const game=$('#game'),canvas=$('#scene'),scene=new T.Scene(),camera=new T.PerspectiveCamera(52,1,.07,openWorld?675:400)
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
 renderer.outputColorSpace=T.SRGBColorSpace
@@ -63779,28 +63955,14 @@ function clearSpells(){
 ;
 const UI={bars:$('#blinks'),target:$('#target'),hp:$('#hp'),combo:$('#combo'),banner:$('#banner'),damage:$('#damage'),guide:$('#guide'),goal:$('#goal'),actions:$('#actionHint'),read:$('#readout'),charge:$('#rail div'),title:$('#readTitle')}
 const nice=(el,t)=>{if(el.textContent!==t)el.textContent=t}
-// Both links use the same document, preserving the build query and any
-// local file path. Never carry a model viewer or autoplay hash between maps.
-const mapSwitch=$('#mapSwitch')
-{
- const next=new URL(location.href)
- if(openWorld)next.searchParams.delete('world')
- else next.searchParams.set('world','open')
- next.hash='swing'
- const label=openWorld?'经典关卡':'开放世界'
- mapSwitch.href=$('#panelMapSwitch').href=next.href
- nice(mapSwitch.firstElementChild,label)
- nice($('#panelMapSwitch'),label)
- mapSwitch.title=$('#panelMapSwitch').title=openWorld?'回到封锁线，重新挑战三波守军':'从高空进入雨港，敌人会持续增援'
- if(openWorld){
-  $('#flightSwap').hidden=false
-  document.title='织法之书 · 雨港浮咏 · 开放世界'
-  $('#quest .place').innerHTML='雨港 <i>✦</i> 开放世界'
-  $('#pips').hidden=true
-  UI.goal.innerHTML='<span></span><em>击破 <b>0</b></em>'
-  $('article small').textContent='雨 港 浮 咏　 /　开 放 世 界'
-  nice($('#retry'),'重新出发')
- }
+if(openWorld){
+ $('#flightSwap').hidden=false
+ document.title='织法之书 · 雨港浮咏 · 开放世界'
+ $('#quest .place').innerHTML='雨港 <i>✦</i> 开放世界'
+ $('#pips').hidden=true
+ UI.goal.innerHTML='<span></span><em>击破 <b>0</b></em>'
+ $('article small').textContent='雨 港 浮 咏　 /　开 放 世 界'
+ nice($('#retry'),'重新出发')
 }
 // Four silhouettes that remain distinct when the hotbar is thumb-sized.
 const sigils=[
@@ -63842,6 +64004,14 @@ const spellKeys=spellBook.map((spec,i)=>{
 const groundIcons=spellKeys.map(b=>b.innerHTML)
 const airGauge=$('#airspeed'),roofGap=$('#roofGap')
 if(openWorld)airGauge.classList.add('skyline')
+function mouseHint(){
+ const btn=$('#mouseView'),key=UI.guide.querySelector('[data-orbit]')
+ const {wanted,active}=mouseLook
+ btn.firstChild.textContent=active?'释放鼠标 ':wanted?'跟随已开 ':'鼠标跟随 '
+ btn.setAttribute('aria-pressed',String(wanted))
+ btn.title=wanted?'按 Z 释放鼠标，改用右键拖动':'按 Z 开启鼠标跟随'
+ if(key)key.textContent=active?'移动鼠标':wanted?'点击后移鼠标':'右键拖动'
+}
 function flightLabels(on){
  const swing=on&&air.swing,catchable=swing
  if(openWorld)nice($('#flightSwap'),on&&!swing?'牵线':'御风')
@@ -63855,8 +64025,9 @@ function flightLabels(on){
  nice($('#evade'),on?swing?'收线':'蹬阵':'瞬步')
  nice(UI.bars.lastChild,on?swing?' 收线':' 蹬阵':' 瞬步')
  UI.guide.innerHTML=on?(catchable?
-  '<span><kbd>空格</kbd>抓线 · 松手抛出</span><span><kbd>WASD</kbd>摆向</span><span><kbd>右键拖动</kbd>选点</span><span><kbd>X</kbd>俯冲</span><span><kbd>左键</kbd>施法</span>':
+  '<span><kbd>空格</kbd>抓线 · 松手抛出</span><span><kbd>WASD</kbd>摆向</span><span><kbd data-orbit>右键拖动</kbd>选点</span><span><kbd>X</kbd>俯冲</span><span><kbd>左键</kbd>施法</span>':
   '<span><kbd>W</kbd>加速</span><span><kbd>A D</kbd>转向</span><span><kbd>S</kbd>悬停</span><span><kbd>X</kbd>俯冲</span><span><kbd>空格</kbd>撑伞</span><span><kbd>左键</kbd>施法</span>'):normalHint
+ mouseHint()
 }
 function switchBook(on){
  air.buffered=-1
@@ -63932,7 +64103,7 @@ function actionBar(h,full){
  nice($('#chant'),storm?live.finisher:h.casting?'松开':'吟唱')
 }
 UI.bars.innerHTML='<i><b></b></i><i><b></b></i> <kbd>Shift</kbd> 瞬步'
-const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>点按跳跃 · 长按牵线</span><span><kbd>左键</kbd>吟唱</span><span><kbd>右键拖动</kbd>环视</span><span><kbd>Q</kbd>锁定</span><span><kbd>R</kbd>回正</span>'
+const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>点按跳跃 · 长按牵线</span><span><kbd>左键</kbd>吟唱</span><span><kbd data-orbit>右键拖动</kbd>环视</span><span><kbd>Q</kbd>锁定</span><span><kbd>R</kbd>回正</span>'
 UI.guide.innerHTML=normalHint
 const stars=Array.from(document.querySelectorAll('#blinks b'))
 const tmp=V()
@@ -63978,10 +64149,6 @@ function threatArrows(){
 }
 function drawHud(dt){
  const h=player,full=h.charge>=1
- // Hide the live link in combat so a stray spell click cannot reset the run.
- // Esc still offers both destinations at any time.
- const showSwitch=mode==='ready'||mode==='play'&&elapsed<4
- if(mapSwitch.hidden===showSwitch)mapSwitch.hidden=!showSwitch
  if(openWorld){
   nice(UI.goal.firstElementChild,wardName(h.p.x,h.p.z))
   if(prevKills!==kills){
@@ -64040,10 +64207,10 @@ function pause(){
  WarAudio.scene(false);music.pause()
  $('#panel').hidden=false;$('#resume').hidden=false
  nice($('h2'),'暂停')
- $('article p').innerHTML=air.swing?'按住空格或 G 挂住一面墙。松开沿切线飞出，再按可抓新位置。<br>右键拖动或方向键改变视线。WASD 摆向，Shift 收线，X 断线俯冲。<br>弧底放手贴街冲刺，上扬时松手越过路口。<br>1–4 切换空战法术，左键或 J 施放。U 撑伞。':air.active?'U 降落，W 加速，S 悬停，A / D 压弯，Shift 蹬阵冲刺。<br>按住 X 收伞俯冲，松开后马上按空格撑伞，用速度换高度。<br>穿过青色气流借风上升。飞过高架时，可从桥下掠过或从车顶越过。<br>1–4 换空战法术，左键或 J 施放。第 1 式可按住连射。<br>Q 锁定，拖动右键环视，R 回正。':'按住空格或 G 抓一根血线，松开抛出，再按重新选点。U 御风飞行。<br>按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>Q 或中键锁定及解锁，Tab 或滚轮换敌，R 回正，Z 切换鼠标跟随。'
+ $('article p').innerHTML=air.swing?'按住空格或 G 挂住一面墙。松开沿切线飞出，再按可抓新位置。<br>移动鼠标环视，Z 切换右键拖动。WASD 摆向，Shift 收线，X 断线俯冲。<br>弧底放手贴街冲刺，上扬时松手越过路口。<br>1–4 切换空战法术，左键或 J 施放。U 撑伞。':air.active?'U 降落，W 加速，S 悬停，A / D 压弯，Shift 蹬阵冲刺。<br>按住 X 收伞俯冲，松开后马上按空格撑伞，用速度换高度。<br>穿过青色气流借风上升。飞过高架时，可从桥下掠过或从车顶越过。<br>1–4 换空战法术，左键或 J 施放。第 1 式可按住连射。<br>Q 锁定，Z 切换鼠标跟随，R 回正。':'按住空格或 G 抓一根血线，松开抛出，再按重新选点。U 御风飞行。<br>按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>Q 或中键锁定及解锁，Tab 或滚轮换敌，R 回正，Z 切换鼠标跟随。'
  nice($('#stats'),openWorld?
   wardName(player.p.x,player.p.z)+'　 ·　 击破 '+kills+'　 ·　 破坏 '+broken+'　 ·　 最高连击 '+record:
-  '右键拖动或方向键环视　 ·　 C 切换镜头　 ·　 B 切换角色材质　 ·　 M 声音　 ·　 F 全屏')
+  '鼠标或方向键环视　 ·　 C 切换镜头　 ·　 B 切换角色材质　 ·　 M 声音　 ·　 F 全屏')
 }
 function finish(won){
  if(mode==='end')return
@@ -64086,7 +64253,7 @@ function reset(){
  player.p.set(0,0,12);player.v.set(0,0,0);player.dest.set(0,0,-6)
  player.dashDir.set(0,0,0);movement.set(0,0,0)
  Object.assign(player,{hp:120,yaw:0,casting:false,charge:0,release:0,dash:0,safe:0,stacks:2,hurt:0,recovery:0,
-   floating:0,jump:0,vy:0,coast:0,coil:0,land:0,jumpBuffer:0,grounded:true,walk:0,moveX:0,moveZ:0,mps:0,lookAhead:0})
+   chantAge:0,delivery:null,rite:null,floating:0,jump:0,vy:0,coast:0,coil:0,land:0,jumpBuffer:0,grounded:true,walk:0,moveX:0,moveZ:0,mps:0,lookAhead:0})
  time=elapsed=countdown=chain=combo=record=kills=damage=broken=stage=stageKills=casts=slow=halt=shake=slam=whiteout=age=look=0
  clearSpells();storm=forced=locked=null;rainWake.clear()
  keys.clear();joystick.set(0,0,0);fx.clear();wind.stop();WarAudio.cancel()
@@ -64213,7 +64380,7 @@ function startSpell(){
   return
  }
  if(player.recovery>0)return
- player.casting=true;player.charge=0;player.release=0
+ player.casting=true;player.charge=0;player.release=0;player.chantAge=0;player.delivery=null
  player.dest.copy(target())
  WarAudio.charge(spellAudio(spellBook[spellIndex]),2.19)
 }
@@ -64221,6 +64388,7 @@ function releaseSpell(){
  if(!player.casting||mode!=='play')return
  const p=target()
  player.casting=false;player.release=1
+ player.delivery={age:0,held:player.chantAge,power:player.charge,origin:player.floating}
  const q=player.charge,level=q>=.999?2:q>=.37?1:0,life=[2.25,3.9,6.15][level]
  spellStop(castSurface(player.p),p)
  player.dest.copy(p)
@@ -64245,13 +64413,58 @@ function requestJump(){
  begin()
  if(mode==='play'&&!player.coil)player.jumpBuffer=.13
 }
+// Battle and the viewing booth sample the same gesture. The release clock
+// starts on key-up. It belongs to the caster, not to the lifetime of a storm.
+function chantPose(held,power,after=-1,origin=0){
+ const casting=after<0,r=max(0,after),t=held+r
+ const beat=(start,length)=>ease((r-start)/length)
+ const prep=ease(t/.125)*(1-ease((t-.125)/.235))*(1-beat(0,.1))
+ const gather=ease(power),weight=.4+.6*gather
+ const unfurl=beat(0,.124)*(1-beat(.195,.37))
+ const recoil=beat(.055,.177)*(1-beat(.232,.47))
+ const landing=.46+1.04*gather
+ const weightOnBoot=.35+.65*ease(origin/.94)
+ const settle=weightOnBoot*beat(landing-.025,.12)*(1-beat(landing+.095,.265))
+ const brace=weightOnBoot*beat(landing,.133)*(1-beat(landing+.133,.305))
+ const heelLift=weightOnBoot*beat(landing-.16,.125)*(1-beat(landing,.14))
+ const wave=(.125+1.405*smooth(power)+.042*sin(2.58*held))*ease((held-.11)/.48)
+ // Rise on the breath, hang for the accent, then let the leading boot
+ // find support. Even a tap can throw the arm without a full-body levitation.
+ const height=casting?wave:
+  (origin+(.045+.112*weight)*recoil)*(1-beat(.145,landing-.145))
+ const levitate=ease(height/.37)
+ const ritual=ease(t/.23+.62*unfurl)*(1-beat(landing+.12,.32))
+ return {ritual,levitate,gather,unfurl,recoil,settle,brace,heelLift,prep,height,
+  open:ease((held-.14)/.74)*(1-beat(.18,.57)),
+  extend:beat(.023,.13)*(1-beat(.27,.39)),
+  follow:beat(.12,.26)*(1-beat(.4,.52)),age:t}
+}
+function updateChant(h,dt){
+ if(h.casting)h.rite=chantPose(h.chantAge,h.charge)
+ else if(h.delivery){
+  const d=h.delivery
+  d.age+=dt
+  h.rite=chantPose(d.held,d.power,d.age,d.origin)
+  if(h.jump||h.coil||h.dash){
+   const free=1-ease(max(h.coil,h.jump,h.dash/.18))
+   h.rite.settle*=free;h.rite.heelLift*=free;h.rite.brace*=free
+  }
+  if(d.age>.25&&!h.rite.ritual)h.delivery=h.rite=null
+ }else if(h.rite){
+  // Cancelled by a pause, missed mouse-up or lost focus. Return without
+  // mimicking a release or generating a second spell.
+  const pose=h.rite
+  pose.ritual=max(0,pose.ritual-dt*3.2)
+  pose.height*=exp(-dt*10);pose.levitate=ease(pose.height/.37)
+  if(!pose.ritual)h.rite=null
+ }
+ h.floating=h.rite?.height||0
+}
 function updateLift(h,dt){
  const floor=openWorld?h.floorY||0:0
  // Keep the spell's lift independent of the jump. A cast started in
  // flight can catch the descent, without resetting vertical momentum.
- const targetLift=h.casting?(.14+1.38*smooth(h.charge)):storm?max(.22,1.32*clamp(1-storm.elapsed/1.42)):0
- h.floating=lerp(h.floating,targetLift+(targetLift>0?.078*sin(time*3):0),blend(5,dt))
- if(!targetLift&&h.floating<.025)h.floating=0
+ updateChant(h,dt)
  h.land=max(0,h.land-dt*5.4)
  if(h.jumpBuffer>0&&!h.jump&&h.floating<.32){
   h.coil=.001;h.jumpBuffer=0;h.coast=0
@@ -64478,6 +64691,7 @@ function step(dt){
  h.recovery-=dt;h.release=max(0,h.release-dt*1.95)
  if(h.casting){
   const prev=h.charge
+  h.chantAge+=dt
   h.charge=min(1,h.charge+dt/2.12)
   if(h.charge>=1&&prev<1){wind.cue('ready');WarAudio.proc('ward',0)}
  }
@@ -64761,12 +64975,13 @@ function steerCamera(yaw,pitch){
  if(storm)lens.dismissed=storm
 }
 function manualMove(e){
+ if(mode==='pause'||mode==='end'||portrait.active)return
  const captured=document.pointerLockElement===canvas&&e.pointerId===undefined
+ if(captured&&(!mouseLook.wanted||mouseLook.pending?.cancelled))return
  if(!captured&&lens.drag!==(e.pointerId??'mouse'))return
  const dx=captured?e.movementX:e.clientX-lens.lastX,dy=captured?e.movementY:e.clientY-lens.lastY
  lens.lastX=e.clientX;lens.lastY=e.clientY;lens.delta+=hypot(dx,dy)
  if(captured){
-  if(mode!=='play'&&mode!=='ready'||portrait.active)return
   if(lens.drag!==null&&lens.delta>5)lens.dragged=true
   // A small mouse tremor shouldn't break a deliberate target lock.
   if(forced&&lens.drag===null)return
@@ -65632,15 +65847,17 @@ const portrait=(()=>{
   const t=orbit.elapsed-2.25,casting=orbit.perform&&t>=0&&t<2.88
   const charge=casting?clamp(t/2.12,0,1):0
   const release=orbit.perform&&t>=2.88?max(0,1-(t-2.88)*1.95):0
-  const lift=orbit.perform?.19*ease(clamp(t/1.78,0,1))*ease(clamp((3.76-t)/.74,0,1)):0
+  const rite=orbit.perform&&t>=0&&t<4.92?
+   (casting?chantPose(t,charge):chantPose(2.88,1,t-2.88,chantPose(2.88,1).height)):null
+  const lift=rite?.height||0
   rig.root.rotation.y=movement?.yaw||0
   rig.root.position.y=movement?.y||lift
   foot.material.opacity=.37/(1+rig.root.position.y*2.3)
-  rig.update(dt,{time:age,study:!tool,...movement?.input,casting,charge,release,air:lift>.08})
+  rig.update(dt,{time:age,study:!tool,...movement?.input,casting,charge,release,rite,air:lift>.08})
   rig.tip.getWorldPosition(accent.position)
   accent.intensity=orbit.plain?0:1.6*charge+3.6*release
-  const full=movement?1.35+.27*movement.arc:orbit.perform?1.364:tool?1.238:1
-  const height=lerp(1.616,full,ease((size-.56)/1.58))+(movement?.y||0)*.726
+  const full=movement?1.35+.27*movement.arc:orbit.perform?1.44:tool?1.238:1
+  const height=lerp(1.616,full,ease((size-.56)/1.58))+(movement?.y||0)*.726+lift*.84
   const span=size*max(1,(tool?1.12:.72)/aspect)*lerp(1,full,ease((size-1.16)/.99))*.5
   cam.top=span;cam.bottom=-span;cam.left=-span*aspect;cam.right=span*aspect
   cam.position.set(-6*sin(yaw)*cos(pitch),height+6*sin(pitch),-6*cos(yaw)*cos(pitch))
@@ -66196,7 +66413,7 @@ function flyToggle(){
  }
  if(h.casting){h.casting=false;WarAudio.cancel()}
  castId=null
- Object.assign(h,{jumpBuffer:0,jump:0,land:0,coast:0,coil:0,floating:0,grounded:false,dash:0,charge:0,release:0,walk:0,lookAhead:0,
+ Object.assign(h,{rite:null,delivery:null,chantAge:0,jumpBuffer:0,jump:0,land:0,coast:0,coil:0,floating:0,grounded:false,dash:0,charge:0,release:0,walk:0,lookAhead:0,
   vy:max(10,h.vy),safe:max(.42,h.safe)})
  const yaw=h.v.length()>1.2?Math.atan2(-h.v.x,-h.v.z):look
  Object.assign(air,{active:true,landing:false,age:0,yaw,course:yaw,rate:0,speed:max(10,h.v.length()),burst:.62,
@@ -66368,7 +66585,8 @@ function stepFlight(h,dt){
  }
  if(a.landing&&p.y<floor+.08){
   a.active=a.landing=false;a.flash=0;castId=null;switchBook(false)
-  h.v.clampLength(0,5);h.floorY=h.p.y=floor;h.vy=0;h.grounded=true;h.land=1;h.release=0
+  h.land=.31+.69*ease((-h.vy-1.5)/9)
+  h.v.clampLength(0,5);h.floorY=h.p.y=floor;h.vy=0;h.grounded=true;h.release=0
   blockPush(h.p,.34,true);rainWake.plume(h.p,.54,.42,44)
   a.amount=a.sail=a.dive=a.bank=a.burst=0
   skyArt.clear();wind.cue('crunch',.44)
@@ -67311,7 +67529,7 @@ function openLaunch(rescue=false){
   look=z< -280?PI:0
  }else h.p.set(x,72,z)
  Object.assign(h,{floorY:0,vy:0,grounded:false,walk:0,moveX:0,moveZ:0,mps:0,lookAhead:0,
-  yaw:look,jump:0,jumpBuffer:0,coast:0,land:0,coil:0,dash:0,floating:0,release:0,safe:3.2,stacks:2,hp:120,hurt:0,recovery:0})
+  rite:null,delivery:null,chantAge:0,casting:false,charge:0,yaw:look,jump:0,jumpBuffer:0,coast:0,land:0,coil:0,dash:0,floating:0,release:0,safe:3.2,stacks:2,hp:120,hurt:0,recovery:0})
  h.v.copy(front(look)).multiplyScalar(20)
  h.dest.copy(h.p).addScaledVector(front(look),22)
  Object.assign(air,{active:true,age:0,kick:0,skid:0,surge:0,flash:0,ride:0,inside:false,wind:V(),updraft:0,amount:1})
@@ -67350,8 +67568,11 @@ function keyMotion(){
  if(movement.lengthSq()>1)movement.normalize()
 }
 let castId=null,stickId=null
+// Follow is armed on desktop. Only a real press on the game surface (or
+// an explicit Z) may ask for capture, never focus, resume or an animation.
+const mouseLook={wanted:!!canvas.requestPointerLock,active:false,pending:null}
 function clearInput(){
- if(document.pointerLockElement===canvas)document.exitPointerLock()
+ releaseMouse()
  lens.drag=null;lens.steer=0;lens.lookSpeed=0;lens.manual=lens.recenter=0
  resetGrip();air.buffered=-1
  keys.clear();movement.set(0,0,0);joystick.set(0,0,0);castId=stickId=null
@@ -67425,27 +67646,62 @@ function endCast(id,cancel=false){
  if(cancel){air.buffered=-1;player.casting=false;player.charge=0;WarAudio.cancel()}
  else releaseSpell()
 }
+function releaseMouse(){
+ // Keep the preference across pauses. An outstanding browser permission
+ // prompt can finish after the game has already returned to play.
+ if(mouseLook.pending)mouseLook.pending.cancelled=true
+ mouseLook.active=false
+ if(document.pointerLockElement===canvas)document.exitPointerLock()
+ mouseHint()
+}
+function captureMouse(){
+ if(!mouseLook.wanted||mouseLook.pending||document.pointerLockElement||document.hidden)return
+ const request=mouseLook.pending={cancelled:false}
+ function declined(){
+  if(mouseLook.pending!==request)return
+  mouseLook.pending=null
+  if(request.cancelled)return
+  mouseLook.wanted=false
+  mouseHint()
+  message('请用右键拖动环视 · Z 重试鼠标跟随',2)
+ }
+ request.failed=declined
+ try{
+  if(!canvas.requestPointerLock){declined();return}
+  canvas.requestPointerLock()?.catch(declined)
+ }catch{declined()}
+}
 function toggleMouse(){
  if(portrait.active||mode==='pause'||mode==='end')return
- if(document.pointerLockElement===canvas){document.exitPointerLock();return}
- if(!canvas.requestPointerLock){message('当前窗口请用右键拖动环视',2);return}
- canvas.requestPointerLock()?.catch(()=>message('当前窗口请用右键拖动环视',2))
+ mouseLook.wanted=!mouseLook.wanted
+ if(mouseLook.wanted){mouseHint();captureMouse()}
+ else{releaseMouse();lens.drag=null;endCast('mouse',true)}
 }
 $('#mouseView').onclick=toggleMouse
+mouseHint()
+document.addEventListener('pointerlockerror',()=>mouseLook.pending?.failed())
 document.addEventListener('pointerlockchange',()=>{
- const active=document.pointerLockElement===canvas
- $('#mouseView').firstChild.textContent=active?'释放鼠标 ':'鼠标跟随 '
- if(!active){lens.drag=null;endCast('mouse',true)}
- else if(portrait.active||mode==='pause'||mode==='end')document.exitPointerLock()
+ if(document.pointerLockElement===canvas){
+  const cancelled=mouseLook.pending?.cancelled
+  mouseLook.pending=null
+  if(cancelled||!mouseLook.wanted||document.hidden||portrait.active||mode==='pause'||mode==='end'){releaseMouse();return}
+  mouseLook.active=true
+ }else if(mouseLook.active){
+  // Browser escape gesture. Never grab again until explicitly enabled.
+  mouseLook.active=mouseLook.wanted=false
+  lens.drag=null;endCast('mouse',true)
+ }
+ mouseHint()
 })
 // Mouse events report each button independently, even if a second
 // button joins a gesture. Pointer events own independent touch contacts.
 canvas.addEventListener('mousedown',e=>{
- if(portrait.active||mode==='pause'||mode==='end')return
+ if(portrait.active||mode==='pause'||mode==='end'||e.sourceCapabilities?.firesTouchEvents)return
  e.preventDefault()
  if(e.button===2)manualStart(e)
  if(e.button===1)toggleTarget()
  if(e.button===0)holdCast('mouse')
+ if(e.isTrusted&&e.button<=2)captureMouse()
 })
 addEventListener('mousemove',manualMove)
 addEventListener('mouseup',e=>{
@@ -67506,7 +67762,8 @@ function poseRoot(h,dt,above){
  // Prepare for contact only on a committed descent or an unhooked fall.
  // A low pass with the line under tension must keep the legs tucked.
  const free=a.active&&(a.landing||a.swing&&!a.anchor)
- const before=free&&h.vy<-.5?ease(1-max(0,above-.055)/(-h.vy*.19)):0
+ pose.landing=free&&h.vy<-.5
+ const before=pose.landing?ease(1-max(0,above-.055)/(-h.vy*.19)):0
  const takeoff=pose.wing===0&&a.active
  pose.wing=track(pose.wing,a.active?1-.58*before:0,a.active?.175:.118)
  if(takeoff||fresh)pose.line=+a.swing
@@ -67545,7 +67802,7 @@ function renderFrame(dt,realDt=dt){
   exitRise:air.exitRise,exitSide:air.exitSide,recross:air.recross,hookAge:air.hookAge,
   hookX:hook?.x,hookY:hook?.y,hookZ:hook?.z,
   flight:swingPose.flight,bank:-swingPose.roll,dive:swingPose.dive,sail:swingPose.sail,burst:swingPose.burst,
-  asc:above,cut:swingPose.cut,lineActive:air.swing,heaving:!!air.heave,
+  asc:above,landing:swingPose.landing,rite:air.active?null:h.rite,cut:swingPose.cut,lineActive:air.swing,heaving:!!air.heave,
   mps:h.mps,walk:h.walk,lookAhead:h.lookAhead,
   mx:h.dash>0?right.dot(h.dashDir):strafe,mz:h.dash>0?ahead.dot(h.dashDir):forward,
   jump:h.jump,vy:h.vy,coast:h.coast,land:h.land,coil:h.coil,grounded:h.grounded,air:!h.jump&&h.floating>.13,
@@ -67602,8 +67859,9 @@ function frame(now){
 }
 reset()
 renderFrame(1/60)
-if(location.hash==='#flight')flyToggle()
-if(openWorld)message(matchMedia('(pointer:coarse)').matches?'俯冲　·　按住牵线　·　松手抛出':'X 俯冲　·　按住空格挂线　·　松手抛出',3.6)
+if(location.hash==='#flight'){
+ if(air.swing)openGlider();else flyToggle()
+}else if(openWorld)message(matchMedia('(pointer:coarse)').matches?'俯冲　·　按住牵线　·　松手抛出':'X 俯冲　·　按住空格挂线　·　松手抛出',3.6)
 else if(location.hash==='#swing')message('按住空格挂线　·　松开抛出',3)
 if(location.hash==='#portrait')portrait.turntable()
 if(location.hash==='#cast')portrait.cast()

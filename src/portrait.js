@@ -146,15 +146,17 @@ const portrait=(()=>{
   const t=orbit.elapsed-2.25,casting=orbit.perform&&t>=0&&t<2.88
   const charge=casting?clamp(t/2.12,0,1):0
   const release=orbit.perform&&t>=2.88?max(0,1-(t-2.88)*1.95):0
-  const lift=orbit.perform?.19*ease(clamp(t/1.78,0,1))*ease(clamp((3.76-t)/.74,0,1)):0
+  const rite=orbit.perform&&t>=0&&t<4.92?
+   (casting?chantPose(t,charge):chantPose(2.88,1,t-2.88,chantPose(2.88,1).height)):null
+  const lift=rite?.height||0
   rig.root.rotation.y=movement?.yaw||0
   rig.root.position.y=movement?.y||lift
   foot.material.opacity=.37/(1+rig.root.position.y*2.3)
-  rig.update(dt,{time:age,study:!tool,...movement?.input,casting,charge,release,air:lift>.08})
+  rig.update(dt,{time:age,study:!tool,...movement?.input,casting,charge,release,rite,air:lift>.08})
   rig.tip.getWorldPosition(accent.position)
   accent.intensity=orbit.plain?0:1.6*charge+3.6*release
-  const full=movement?1.35+.27*movement.arc:orbit.perform?1.364:tool?1.238:1
-  const height=lerp(1.616,full,ease((size-.56)/1.58))+(movement?.y||0)*.726
+  const full=movement?1.35+.27*movement.arc:orbit.perform?1.44:tool?1.238:1
+  const height=lerp(1.616,full,ease((size-.56)/1.58))+(movement?.y||0)*.726+lift*.84
   const span=size*max(1,(tool?1.12:.72)/aspect)*lerp(1,full,ease((size-1.16)/.99))*.5
   cam.top=span;cam.bottom=-span;cam.left=-span*aspect;cam.right=span*aspect
   cam.position.set(-6*sin(yaw)*cos(pitch),height+6*sin(pitch),-6*cos(yaw)*cos(pitch))

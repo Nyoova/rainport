@@ -1,27 +1,13 @@
 const UI={bars:$('#blinks'),target:$('#target'),hp:$('#hp'),combo:$('#combo'),banner:$('#banner'),damage:$('#damage'),guide:$('#guide'),goal:$('#goal'),actions:$('#actionHint'),read:$('#readout'),charge:$('#rail div'),title:$('#readTitle')}
 const nice=(el,t)=>{if(el.textContent!==t)el.textContent=t}
-// Both links use the same document, preserving the build query and any
-// local file path. Never carry a model viewer or autoplay hash between maps.
-const mapSwitch=$('#mapSwitch')
-{
- const next=new URL(location.href)
- if(openWorld)next.searchParams.delete('world')
- else next.searchParams.set('world','open')
- next.hash='swing'
- const label=openWorld?'经典关卡':'开放世界'
- mapSwitch.href=$('#panelMapSwitch').href=next.href
- nice(mapSwitch.firstElementChild,label)
- nice($('#panelMapSwitch'),label)
- mapSwitch.title=$('#panelMapSwitch').title=openWorld?'回到封锁线，重新挑战三波守军':'从高空进入雨港，敌人会持续增援'
- if(openWorld){
-  $('#flightSwap').hidden=false
-  document.title='织法之书 · 雨港浮咏 · 开放世界'
-  $('#quest .place').innerHTML='雨港 <i>✦</i> 开放世界'
-  $('#pips').hidden=true
-  UI.goal.innerHTML='<span></span><em>击破 <b>0</b></em>'
-  $('article small').textContent='雨 港 浮 咏　 /　开 放 世 界'
-  nice($('#retry'),'重新出发')
- }
+if(openWorld){
+ $('#flightSwap').hidden=false
+ document.title='织法之书 · 雨港浮咏 · 开放世界'
+ $('#quest .place').innerHTML='雨港 <i>✦</i> 开放世界'
+ $('#pips').hidden=true
+ UI.goal.innerHTML='<span></span><em>击破 <b>0</b></em>'
+ $('article small').textContent='雨 港 浮 咏　 /　开 放 世 界'
+ nice($('#retry'),'重新出发')
 }
 // Four silhouettes that remain distinct when the hotbar is thumb-sized.
 const sigils=[
@@ -63,6 +49,14 @@ const spellKeys=spellBook.map((spec,i)=>{
 const groundIcons=spellKeys.map(b=>b.innerHTML)
 const airGauge=$('#airspeed'),roofGap=$('#roofGap')
 if(openWorld)airGauge.classList.add('skyline')
+function mouseHint(){
+ const btn=$('#mouseView'),key=UI.guide.querySelector('[data-orbit]')
+ const {wanted,active}=mouseLook
+ btn.firstChild.textContent=active?'释放鼠标 ':wanted?'跟随已开 ':'鼠标跟随 '
+ btn.setAttribute('aria-pressed',String(wanted))
+ btn.title=wanted?'按 Z 释放鼠标，改用右键拖动':'按 Z 开启鼠标跟随'
+ if(key)key.textContent=active?'移动鼠标':wanted?'点击后移鼠标':'右键拖动'
+}
 function flightLabels(on){
  const swing=on&&air.swing,catchable=swing
  if(openWorld)nice($('#flightSwap'),on&&!swing?'牵线':'御风')
@@ -76,8 +70,9 @@ function flightLabels(on){
  nice($('#evade'),on?swing?'收线':'蹬阵':'瞬步')
  nice(UI.bars.lastChild,on?swing?' 收线':' 蹬阵':' 瞬步')
  UI.guide.innerHTML=on?(catchable?
-  '<span><kbd>空格</kbd>抓线 · 松手抛出</span><span><kbd>WASD</kbd>摆向</span><span><kbd>右键拖动</kbd>选点</span><span><kbd>X</kbd>俯冲</span><span><kbd>左键</kbd>施法</span>':
+  '<span><kbd>空格</kbd>抓线 · 松手抛出</span><span><kbd>WASD</kbd>摆向</span><span><kbd data-orbit>右键拖动</kbd>选点</span><span><kbd>X</kbd>俯冲</span><span><kbd>左键</kbd>施法</span>':
   '<span><kbd>W</kbd>加速</span><span><kbd>A D</kbd>转向</span><span><kbd>S</kbd>悬停</span><span><kbd>X</kbd>俯冲</span><span><kbd>空格</kbd>撑伞</span><span><kbd>左键</kbd>施法</span>'):normalHint
+ mouseHint()
 }
 function switchBook(on){
  air.buffered=-1
@@ -153,7 +148,7 @@ function actionBar(h,full){
  nice($('#chant'),storm?live.finisher:h.casting?'松开':'吟唱')
 }
 UI.bars.innerHTML='<i><b></b></i><i><b></b></i> <kbd>Shift</kbd> 瞬步'
-const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>点按跳跃 · 长按牵线</span><span><kbd>左键</kbd>吟唱</span><span><kbd>右键拖动</kbd>环视</span><span><kbd>Q</kbd>锁定</span><span><kbd>R</kbd>回正</span>'
+const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>点按跳跃 · 长按牵线</span><span><kbd>左键</kbd>吟唱</span><span><kbd data-orbit>右键拖动</kbd>环视</span><span><kbd>Q</kbd>锁定</span><span><kbd>R</kbd>回正</span>'
 UI.guide.innerHTML=normalHint
 const stars=Array.from(document.querySelectorAll('#blinks b'))
 const tmp=V()
@@ -199,10 +194,6 @@ function threatArrows(){
 }
 function drawHud(dt){
  const h=player,full=h.charge>=1
- // Hide the live link in combat so a stray spell click cannot reset the run.
- // Esc still offers both destinations at any time.
- const showSwitch=mode==='ready'||mode==='play'&&elapsed<4
- if(mapSwitch.hidden===showSwitch)mapSwitch.hidden=!showSwitch
  if(openWorld){
   nice(UI.goal.firstElementChild,wardName(h.p.x,h.p.z))
   if(prevKills!==kills){
@@ -261,10 +252,10 @@ function pause(){
  WarAudio.scene(false);music.pause()
  $('#panel').hidden=false;$('#resume').hidden=false
  nice($('h2'),'暂停')
- $('article p').innerHTML=air.swing?'按住空格或 G 挂住一面墙。松开沿切线飞出，再按可抓新位置。<br>右键拖动或方向键改变视线。WASD 摆向，Shift 收线，X 断线俯冲。<br>弧底放手贴街冲刺，上扬时松手越过路口。<br>1–4 切换空战法术，左键或 J 施放。U 撑伞。':air.active?'U 降落，W 加速，S 悬停，A / D 压弯，Shift 蹬阵冲刺。<br>按住 X 收伞俯冲，松开后马上按空格撑伞，用速度换高度。<br>穿过青色气流借风上升。飞过高架时，可从桥下掠过或从车顶越过。<br>1–4 换空战法术，左键或 J 施放。第 1 式可按住连射。<br>Q 锁定，拖动右键环视，R 回正。':'按住空格或 G 抓一根血线，松开抛出，再按重新选点。U 御风飞行。<br>按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>Q 或中键锁定及解锁，Tab 或滚轮换敌，R 回正，Z 切换鼠标跟随。'
+ $('article p').innerHTML=air.swing?'按住空格或 G 挂住一面墙。松开沿切线飞出，再按可抓新位置。<br>移动鼠标环视，Z 切换右键拖动。WASD 摆向，Shift 收线，X 断线俯冲。<br>弧底放手贴街冲刺，上扬时松手越过路口。<br>1–4 切换空战法术，左键或 J 施放。U 撑伞。':air.active?'U 降落，W 加速，S 悬停，A / D 压弯，Shift 蹬阵冲刺。<br>按住 X 收伞俯冲，松开后马上按空格撑伞，用速度换高度。<br>穿过青色气流借风上升。飞过高架时，可从桥下掠过或从车顶越过。<br>1–4 换空战法术，左键或 J 施放。第 1 式可按住连射。<br>Q 锁定，Z 切换鼠标跟随，R 回正。':'按住空格或 G 抓一根血线，松开抛出，再按重新选点。U 御风飞行。<br>按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>Q 或中键锁定及解锁，Tab 或滚轮换敌，R 回正，Z 切换鼠标跟随。'
  nice($('#stats'),openWorld?
   wardName(player.p.x,player.p.z)+'　 ·　 击破 '+kills+'　 ·　 破坏 '+broken+'　 ·　 最高连击 '+record:
-  '右键拖动或方向键环视　 ·　 C 切换镜头　 ·　 B 切换角色材质　 ·　 M 声音　 ·　 F 全屏')
+  '鼠标或方向键环视　 ·　 C 切换镜头　 ·　 B 切换角色材质　 ·　 M 声音　 ·　 F 全屏')
 }
 function finish(won){
  if(mode==='end')return

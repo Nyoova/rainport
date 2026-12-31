@@ -6,8 +6,11 @@ function keyMotion(){
  if(movement.lengthSq()>1)movement.normalize()
 }
 let castId=null,stickId=null
+// Follow is armed on desktop. Only a real press on the game surface (or
+// an explicit Z) may ask for capture, never focus, resume or an animation.
+const mouseLook={wanted:!!canvas.requestPointerLock,active:false,pending:null}
 function clearInput(){
- if(document.pointerLockElement===canvas)document.exitPointerLock()
+ releaseMouse()
  lens.drag=null;lens.steer=0;lens.lookSpeed=0;lens.manual=lens.recenter=0
  resetGrip();air.buffered=-1
  keys.clear();movement.set(0,0,0);joystick.set(0,0,0);castId=stickId=null
@@ -81,27 +84,62 @@ function endCast(id,cancel=false){
  if(cancel){air.buffered=-1;player.casting=false;player.charge=0;WarAudio.cancel()}
  else releaseSpell()
 }
+function releaseMouse(){
+ // Keep the preference across pauses. An outstanding browser permission
+ // prompt can finish after the game has already returned to play.
+ if(mouseLook.pending)mouseLook.pending.cancelled=true
+ mouseLook.active=false
+ if(document.pointerLockElement===canvas)document.exitPointerLock()
+ mouseHint()
+}
+function captureMouse(){
+ if(!mouseLook.wanted||mouseLook.pending||document.pointerLockElement||document.hidden)return
+ const request=mouseLook.pending={cancelled:false}
+ function declined(){
+  if(mouseLook.pending!==request)return
+  mouseLook.pending=null
+  if(request.cancelled)return
+  mouseLook.wanted=false
+  mouseHint()
+  message('请用右键拖动环视 · Z 重试鼠标跟随',2)
+ }
+ request.failed=declined
+ try{
+  if(!canvas.requestPointerLock){declined();return}
+  canvas.requestPointerLock()?.catch(declined)
+ }catch{declined()}
+}
 function toggleMouse(){
  if(portrait.active||mode==='pause'||mode==='end')return
- if(document.pointerLockElement===canvas){document.exitPointerLock();return}
- if(!canvas.requestPointerLock){message('当前窗口请用右键拖动环视',2);return}
- canvas.requestPointerLock()?.catch(()=>message('当前窗口请用右键拖动环视',2))
+ mouseLook.wanted=!mouseLook.wanted
+ if(mouseLook.wanted){mouseHint();captureMouse()}
+ else{releaseMouse();lens.drag=null;endCast('mouse',true)}
 }
 $('#mouseView').onclick=toggleMouse
+mouseHint()
+document.addEventListener('pointerlockerror',()=>mouseLook.pending?.failed())
 document.addEventListener('pointerlockchange',()=>{
- const active=document.pointerLockElement===canvas
- $('#mouseView').firstChild.textContent=active?'释放鼠标 ':'鼠标跟随 '
- if(!active){lens.drag=null;endCast('mouse',true)}
- else if(portrait.active||mode==='pause'||mode==='end')document.exitPointerLock()
+ if(document.pointerLockElement===canvas){
+  const cancelled=mouseLook.pending?.cancelled
+  mouseLook.pending=null
+  if(cancelled||!mouseLook.wanted||document.hidden||portrait.active||mode==='pause'||mode==='end'){releaseMouse();return}
+  mouseLook.active=true
+ }else if(mouseLook.active){
+  // Browser escape gesture. Never grab again until explicitly enabled.
+  mouseLook.active=mouseLook.wanted=false
+  lens.drag=null;endCast('mouse',true)
+ }
+ mouseHint()
 })
 // Mouse events report each button independently, even if a second
 // button joins a gesture. Pointer events own independent touch contacts.
 canvas.addEventListener('mousedown',e=>{
- if(portrait.active||mode==='pause'||mode==='end')return
+ if(portrait.active||mode==='pause'||mode==='end'||e.sourceCapabilities?.firesTouchEvents)return
  e.preventDefault()
  if(e.button===2)manualStart(e)
  if(e.button===1)toggleTarget()
  if(e.button===0)holdCast('mouse')
+ if(e.isTrusted&&e.button<=2)captureMouse()
 })
 addEventListener('mousemove',manualMove)
 addEventListener('mouseup',e=>{
@@ -162,7 +200,8 @@ function poseRoot(h,dt,above){
  // Prepare for contact only on a committed descent or an unhooked fall.
  // A low pass with the line under tension must keep the legs tucked.
  const free=a.active&&(a.landing||a.swing&&!a.anchor)
- const before=free&&h.vy<-.5?ease(1-max(0,above-.055)/(-h.vy*.19)):0
+ pose.landing=free&&h.vy<-.5
+ const before=pose.landing?ease(1-max(0,above-.055)/(-h.vy*.19)):0
  const takeoff=pose.wing===0&&a.active
  pose.wing=track(pose.wing,a.active?1-.58*before:0,a.active?.175:.118)
  if(takeoff||fresh)pose.line=+a.swing
@@ -201,7 +240,7 @@ function renderFrame(dt,realDt=dt){
   exitRise:air.exitRise,exitSide:air.exitSide,recross:air.recross,hookAge:air.hookAge,
   hookX:hook?.x,hookY:hook?.y,hookZ:hook?.z,
   flight:swingPose.flight,bank:-swingPose.roll,dive:swingPose.dive,sail:swingPose.sail,burst:swingPose.burst,
-  asc:above,cut:swingPose.cut,lineActive:air.swing,heaving:!!air.heave,
+  asc:above,landing:swingPose.landing,rite:air.active?null:h.rite,cut:swingPose.cut,lineActive:air.swing,heaving:!!air.heave,
   mps:h.mps,walk:h.walk,lookAhead:h.lookAhead,
   mx:h.dash>0?right.dot(h.dashDir):strafe,mz:h.dash>0?ahead.dot(h.dashDir):forward,
   jump:h.jump,vy:h.vy,coast:h.coast,land:h.land,coil:h.coil,grounded:h.grounded,air:!h.jump&&h.floating>.13,
@@ -258,8 +297,9 @@ function frame(now){
 }
 reset()
 renderFrame(1/60)
-if(location.hash==='#flight')flyToggle()
-if(openWorld)message(matchMedia('(pointer:coarse)').matches?'俯冲　·　按住牵线　·　松手抛出':'X 俯冲　·　按住空格挂线　·　松手抛出',3.6)
+if(location.hash==='#flight'){
+ if(air.swing)openGlider();else flyToggle()
+}else if(openWorld)message(matchMedia('(pointer:coarse)').matches?'俯冲　·　按住牵线　·　松手抛出':'X 俯冲　·　按住空格挂线　·　松手抛出',3.6)
 else if(location.hash==='#swing')message('按住空格挂线　·　松开抛出',3)
 if(location.hash==='#portrait')portrait.turntable()
 if(location.hash==='#cast')portrait.cast()

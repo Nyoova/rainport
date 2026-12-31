@@ -37,12 +37,13 @@ function steerCamera(yaw,pitch){
  if(storm)lens.dismissed=storm
 }
 function manualMove(e){
+ if(mode==='pause'||mode==='end'||portrait.active)return
  const captured=document.pointerLockElement===canvas&&e.pointerId===undefined
+ if(captured&&(!mouseLook.wanted||mouseLook.pending?.cancelled))return
  if(!captured&&lens.drag!==(e.pointerId??'mouse'))return
  const dx=captured?e.movementX:e.clientX-lens.lastX,dy=captured?e.movementY:e.clientY-lens.lastY
  lens.lastX=e.clientX;lens.lastY=e.clientY;lens.delta+=hypot(dx,dy)
  if(captured){
-  if(mode!=='play'&&mode!=='ready'||portrait.active)return
   if(lens.drag!==null&&lens.delta>5)lens.dragged=true
   // A small mouse tremor shouldn't break a deliberate target lock.
   if(forced&&lens.drag===null)return

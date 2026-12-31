@@ -28,7 +28,7 @@ function reset(){
  player.p.set(0,0,12);player.v.set(0,0,0);player.dest.set(0,0,-6)
  player.dashDir.set(0,0,0);movement.set(0,0,0)
  Object.assign(player,{hp:120,yaw:0,casting:false,charge:0,release:0,dash:0,safe:0,stacks:2,hurt:0,recovery:0,
-   floating:0,jump:0,vy:0,coast:0,coil:0,land:0,jumpBuffer:0,grounded:true,walk:0,moveX:0,moveZ:0,mps:0,lookAhead:0})
+   chantAge:0,delivery:null,rite:null,floating:0,jump:0,vy:0,coast:0,coil:0,land:0,jumpBuffer:0,grounded:true,walk:0,moveX:0,moveZ:0,mps:0,lookAhead:0})
  time=elapsed=countdown=chain=combo=record=kills=damage=broken=stage=stageKills=casts=slow=halt=shake=slam=whiteout=age=look=0
  clearSpells();storm=forced=locked=null;rainWake.clear()
  keys.clear();joystick.set(0,0,0);fx.clear();wind.stop();WarAudio.cancel()
@@ -155,7 +155,7 @@ function startSpell(){
   return
  }
  if(player.recovery>0)return
- player.casting=true;player.charge=0;player.release=0
+ player.casting=true;player.charge=0;player.release=0;player.chantAge=0;player.delivery=null
  player.dest.copy(target())
  WarAudio.charge(spellAudio(spellBook[spellIndex]),2.19)
 }
@@ -163,6 +163,7 @@ function releaseSpell(){
  if(!player.casting||mode!=='play')return
  const p=target()
  player.casting=false;player.release=1
+ player.delivery={age:0,held:player.chantAge,power:player.charge,origin:player.floating}
  const q=player.charge,level=q>=.999?2:q>=.37?1:0,life=[2.25,3.9,6.15][level]
  spellStop(castSurface(player.p),p)
  player.dest.copy(p)
@@ -187,13 +188,58 @@ function requestJump(){
  begin()
  if(mode==='play'&&!player.coil)player.jumpBuffer=.13
 }
+// Battle and the viewing booth sample the same gesture. The release clock
+// starts on key-up. It belongs to the caster, not to the lifetime of a storm.
+function chantPose(held,power,after=-1,origin=0){
+ const casting=after<0,r=max(0,after),t=held+r
+ const beat=(start,length)=>ease((r-start)/length)
+ const prep=ease(t/.125)*(1-ease((t-.125)/.235))*(1-beat(0,.1))
+ const gather=ease(power),weight=.4+.6*gather
+ const unfurl=beat(0,.124)*(1-beat(.195,.37))
+ const recoil=beat(.055,.177)*(1-beat(.232,.47))
+ const landing=.46+1.04*gather
+ const weightOnBoot=.35+.65*ease(origin/.94)
+ const settle=weightOnBoot*beat(landing-.025,.12)*(1-beat(landing+.095,.265))
+ const brace=weightOnBoot*beat(landing,.133)*(1-beat(landing+.133,.305))
+ const heelLift=weightOnBoot*beat(landing-.16,.125)*(1-beat(landing,.14))
+ const wave=(.125+1.405*smooth(power)+.042*sin(2.58*held))*ease((held-.11)/.48)
+ // Rise on the breath, hang for the accent, then let the leading boot
+ // find support. Even a tap can throw the arm without a full-body levitation.
+ const height=casting?wave:
+  (origin+(.045+.112*weight)*recoil)*(1-beat(.145,landing-.145))
+ const levitate=ease(height/.37)
+ const ritual=ease(t/.23+.62*unfurl)*(1-beat(landing+.12,.32))
+ return {ritual,levitate,gather,unfurl,recoil,settle,brace,heelLift,prep,height,
+  open:ease((held-.14)/.74)*(1-beat(.18,.57)),
+  extend:beat(.023,.13)*(1-beat(.27,.39)),
+  follow:beat(.12,.26)*(1-beat(.4,.52)),age:t}
+}
+function updateChant(h,dt){
+ if(h.casting)h.rite=chantPose(h.chantAge,h.charge)
+ else if(h.delivery){
+  const d=h.delivery
+  d.age+=dt
+  h.rite=chantPose(d.held,d.power,d.age,d.origin)
+  if(h.jump||h.coil||h.dash){
+   const free=1-ease(max(h.coil,h.jump,h.dash/.18))
+   h.rite.settle*=free;h.rite.heelLift*=free;h.rite.brace*=free
+  }
+  if(d.age>.25&&!h.rite.ritual)h.delivery=h.rite=null
+ }else if(h.rite){
+  // Cancelled by a pause, missed mouse-up or lost focus. Return without
+  // mimicking a release or generating a second spell.
+  const pose=h.rite
+  pose.ritual=max(0,pose.ritual-dt*3.2)
+  pose.height*=exp(-dt*10);pose.levitate=ease(pose.height/.37)
+  if(!pose.ritual)h.rite=null
+ }
+ h.floating=h.rite?.height||0
+}
 function updateLift(h,dt){
  const floor=openWorld?h.floorY||0:0
  // Keep the spell's lift independent of the jump. A cast started in
  // flight can catch the descent, without resetting vertical momentum.
- const targetLift=h.casting?(.14+1.38*smooth(h.charge)):storm?max(.22,1.32*clamp(1-storm.elapsed/1.42)):0
- h.floating=lerp(h.floating,targetLift+(targetLift>0?.078*sin(time*3):0),blend(5,dt))
- if(!targetLift&&h.floating<.025)h.floating=0
+ updateChant(h,dt)
  h.land=max(0,h.land-dt*5.4)
  if(h.jumpBuffer>0&&!h.jump&&h.floating<.32){
   h.coil=.001;h.jumpBuffer=0;h.coast=0
@@ -420,6 +466,7 @@ function step(dt){
  h.recovery-=dt;h.release=max(0,h.release-dt*1.95)
  if(h.casting){
   const prev=h.charge
+  h.chantAge+=dt
   h.charge=min(1,h.charge+dt/2.12)
   if(h.charge>=1&&prev<1){wind.cue('ready');WarAudio.proc('ward',0)}
  }

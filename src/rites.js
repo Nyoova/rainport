@@ -302,7 +302,11 @@ function createRites(scene) {
     mark(aim,up,range,-t*.28,0,light,alpha*.98)
     mark(aim,up,range*.72,t*.44,1,gold,alpha*.84)
     circle(aim,range,.015,range*.014,body,alpha*.87)
-    const focus=hand.clone().addScaledVector(dir,.24+snap*.9)
+    // The seal opens beyond the casting palm, then slides onto the shot
+    // axis. Keep the area directly in front of the eyes clear of the disc.
+    const focus=hand.clone().addScaledVector(dir,.126+snap*.98)
+    const outside=up.clone().cross(dir).normalize()
+    focus.addScaledVector(outside,(.18+.134*charge)*open*(1-snap))
     const reach=(.32+.37*charge+.36*snap)*open
     mark(focus,normal,reach,t*.93,0,gold,alpha)
     mark(focus,normal,reach*.78,-t*1.33,1,light,alpha)

@@ -15,6 +15,7 @@ function probe(){
   for(let i=0;i<n;i++)next(last+1000/60)
   const h=player
   return {mode,look,yaw:h.yaw,view:camera.rotation.y,drive:lens.drive,
+   follow:mouseLook.wanted,captured:mouseLook.active,studio:portrait.active,
    pos:[h.p.x,h.p.z],velocity:Math.hypot(h.v.x,h.v.z),heading:Math.atan2(-h.v.x,-h.v.z),
    keys:keys.size,input:movement.lengthSq(),drag:lens.drag,boom:lens.boom,focus:lens.focus,
    target:foes.indexOf(forced),point:forced&&[clamp(forced.p.x,-18,18),clamp(forced.p.z,-31,19)],
@@ -50,10 +51,41 @@ async function main(){
    assert.ok(s.mode==='play'&&s.target<0&&!s.casts&&!s.casting,'Bad restart')
    return s
   }
+  const supported=await page.evaluate(()=>!!document.querySelector('#scene').requestPointerLock)
+  const waitCapture=on=>page.waitForFunction(on=>
+   (document.pointerLockElement===document.querySelector('#scene'))===on&&window.focusState(0).captured===on,
+   on,{polling:20,timeout:3000})
+  if(supported){
+   const armed=await step()
+   assert.ok(armed.follow&&!armed.captured&&armed.mode==='ready','Follow should wait for a canvas click')
+   await mouse.move(350,290);await mouse.down();await waitCapture(true)
+   const entry=await step(10)
+   assert.ok(entry.casting&&!entry.casts,'First click was consumed by capture')
+   await mouse.up()
+   const thrown=await step()
+   assert.ok(thrown.casts===1&&!thrown.casting&&thrown.captured,'Click did not release exactly once')
+   await mouse.move(605,287,{steps:4})
+   assert.ok(angle(thrown.look,(await step(10)).look)>.12,'Default follow required dragging')
+   await kb.down('KeyD');await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+   await waitCapture(false);await kb.up('KeyD')
+   const blur=await step()
+   assert.ok(blur.mode==='pause'&&blur.follow&&!blur.keys&&!blur.input,'Blur retained input or disabled follow')
+   await kb.press('KeyP');await reset()
+   await kb.press('KeyV');await mouse.click(492,266)
+   const gallery=await step()
+   assert.ok(gallery.studio&&!gallery.captured&&!gallery.casts,'Studio captured a game click')
+   await kb.press('KeyV');await mouse.down(right);await waitCapture(true);await mouse.up(right)
+   const evade=await step()
+   assert.ok(evade.stacks===1&&evade.dash>0&&!evade.drag,'First right click did not dodge')
+   await kb.press('KeyZ');await waitCapture(false)
+   assert.equal((await step()).follow,false,'Z did not select free drag')
+   console.log('PASS default mouse follow, first cast/dodge, blur and studio')
+  }
   await kb.press('KeyW')
   const base=await reset()
   await mouse.move(230,290);await mouse.down(right);await mouse.move(643,268,{steps:8});await mouse.up(right)
   const free=await step(30),still=await step(192)
+  assert.ok(!free.captured&&!free.follow,'Manual drag recaptured the mouse')
   assert.ok(angle(free.look,base.look)>.75&&free.stacks===2,'Drag failed or spent a dodge')
   assert.ok(angle(free.look,still.look)<.08&&angle(free.view,still.view)<.12,'Idle camera snapped to enemy')
   await kb.down('KeyA');const run=await step(39);await kb.up('KeyA')
@@ -114,17 +146,37 @@ async function main(){
   const aligned=await step(52)
   assert.ok(angle(aligned.look,aligned.yaw)<.055&&distance(aligned.pos,offAxis.pos)<.001,'R moved the avatar instead of the view')
   console.log('PASS recenter')
-  if(await page.evaluate(()=>!!document.querySelector('#scene').requestPointerLock)){
+  if(supported){
    await kb.press('KeyZ')
-   await page.waitForFunction(()=>document.pointerLockElement===document.querySelector('#scene'),null,{polling:20,timeout:3000})
+   await waitCapture(true)
    const start=await step(1)
    await mouse.move(635,235,{steps:3})
    const tracked=await step(12)
    assert.ok(angle(start.look,tracked.look)>.05,'Relative mouse input not steering')
    await kb.press('KeyP')
-   await page.waitForFunction(()=>!document.pointerLockElement,null,{polling:20,timeout:3000})
+   await waitCapture(false)
    assert.equal((await step()).mode,'pause')
    console.log('PASS mouse capture, look and release on pause')
+   await kb.press('KeyP');await mouse.down();await waitCapture(true)
+   await page.evaluate(()=>document.exitPointerLock());await waitCapture(false);await mouse.up()
+   const escaped=await step()
+   assert.ok(!escaped.follow&&!escaped.casting&&!escaped.casts,'External unlock retained the cast or follow')
+   await page.evaluate(()=>{
+    window.requests=0
+    document.querySelector('#scene').requestPointerLock=()=>{
+     window.requests++
+     return Promise.reject(new DOMException('Denied by test','NotAllowedError'))
+    }
+   })
+   await mouse.click(458,269,right)
+   assert.equal(await page.evaluate(()=>window.requests),0,'Automatic recapture after external unlock')
+   await kb.press('KeyZ')
+   const denied=await step()
+   assert.ok(!denied.captured&&!denied.follow,'Denied request did not restore manual mode')
+   await mouse.down(right);await mouse.move(690,274,{steps:4});await mouse.up(right)
+   assert.ok(angle(denied.look,(await step(14)).look)>.3,'Denied capture disabled manual drag')
+   assert.equal(await page.evaluate(()=>window.requests),1,'Retried a denied capture without consent')
+   console.log('PASS external unlock, denied capture and drag fallback')
   }
  }finally{await browser.close()}
 }

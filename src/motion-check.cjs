@@ -37,6 +37,7 @@ function probe(){
         x:h.p.x,y:h.p.y,z:h.p.z,yaw:h.yaw,look,drive:lens.drive,casts,
         start:pose.start,brake:pose.brake,turn:Math.abs(pose.turn),pivot:pose.pivot,
         gait:pose.gait,slide:pose.slide,airPose:pose.jump,
+        weight:pose.land,brace:pose.brace,heel:pose.heelLift,hip:pose.hip,
         ...input})
     }
     return out
@@ -48,7 +49,7 @@ function build(){
   assert.equal(html.split(marker).length,2,'Check the HTML bootstrap')
   assert.equal(html.split('skull(pose);hem(pose)').length,2,'Check the rig pose hook')
   return html.replace('<script>','<script>let testSeed=233;Math.random=()=>((testSeed=Math.imul(1664525,testSeed)+1013904223>>>0)/4294967296);')
-    .replace('skull(pose);hem(pose)','window.motionPose=pose;skull(pose);hem(pose)')
+    .replace('skull(pose);hem(pose)','window.motionPose={...pose,hip:hips.position.y};skull(pose);hem(pose)')
     .replace(marker,()=>'\n;('+probe.toString()+')()'+marker)
 }
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -127,6 +128,13 @@ async function main(){
       assert.ok(rows[0].coil>0&&apex>.9&&peak(rows,'airPose')>.9&&rows.some(s=>s.jump&&s.vy>1)&&rows.some(s=>s.jump&&s.vy< -1))
       assert.ok(rows.every(s=>!s.dash&&!s.air&&s.y>=0)&&land>0&&rows.at(-1).grounded&&rows.at(-1).y===0)
       assert.ok(distance(rows[0],rows[land])>2,'No horizontal control in flight')
+      const steps=rows.slice(land)
+      const at=key=>steps.findIndex(q=>q[key]===peak(steps,key))
+      const pelvis=at('weight'),shoulder=at('brace')
+      assert.ok(steps[0].heel>.8 && steps[0].weight<.12,'missed staggered first contact')
+      assert.ok(pelvis/fps>=.08&&pelvis/fps<.14 && shoulder>pelvis,'landing needs pelvis then shoulders')
+      assert.ok(steps[0].hip-steps[pelvis].hip>8 && steps[pelvis].weight>.9,'knees did not absorb impact')
+      assert.ok(steps.at(-1).weight===0 && steps.at(-1).brace===0,'failed to stand back up')
       console.log(fps+' Hz jump, apex (m)',apex.toFixed(2),'landing (s)',((land+1)/fps).toFixed(3))
     }
     // A second press high in the air must not trigger an extra ascent.
