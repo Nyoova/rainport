@@ -478,7 +478,7 @@ function makeLocks(api,head){
   }
   return function pose({t=0,dt=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,wind=0,fold=raise,
     flight=0,dive=0,bank=0,sail=0,burst=0,
-    swing=0,rush=0,tether=0,hookX=0,tuck=0,loft=0,climb=0,
+    swing=0,rush=0,tether=0,hookX=0,tuck=0,loft=0,climb=0,yank=0,plunge=0,
     gait=0,cycle=0,direction=0,study=false,axis,grip,spin=0,canopy=1,poise=0,jump=0,fall=0,land=0,mx=lean,mz=direction,slide=0}={}){
     // Counterturn the bases so looking up doesn't sweep a tail through the gown.
     inv.copy(head.quaternion).invert()
@@ -529,9 +529,9 @@ function makeLocks(api,head){
           goal.z+=pressure*(18+38*dive+32*burst-9*sail)
           if(swing){
             const drag=s*swing
-            goal.x+=drag*(f*(13*rush+7*tuck)-24*tether*hookX+12*loft)
-            goal.y+=drag*(27*rush-36*climb+12*tuck+6*flutter)
-            goal.z+=drag*(51*rush+25*loft+11*tuck)
+            goal.x+=drag*(f*(8*rush+5*tuck)-(27*tether+19*yank)*hookX+16*loft+7*flutter)
+            goal.y+=drag*(67*rush-46*climb+15*tuck+11*flutter-26*yank+31*plunge)
+            goal.z+=drag*(95*rush+33*loft+13*tuck+31*yank)
           }
         }
         a.v.z+=gust*105*s;a.v.y+=gust*84*s

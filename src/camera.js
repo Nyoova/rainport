@@ -2,8 +2,10 @@
 // independent movement heading. The effect never writes to the input yaw.
 let cinema=true
 const lens={at:V(),eye:V(),drag:null,dragged:false,lastX:0,lastY:0,delta:0}
+const airCut={arm:V(),from:V(),axis:V(0,1,0),mode:-1,left:0}
 function initCamera(){
- Object.assign(lens,{arcFollow:0,pull:0,focus:0,boom:0,height:0,slide:0,follow:0,pitchOffset:0,inputPitch:0,
+ airCut.mode=-1;airCut.left=0
+ Object.assign(lens,{flightPitch:undefined,airOrbit:false,airBank:0,airLength:5.7,arcFollow:0,pull:0,focus:0,boom:0,height:0,slide:0,follow:0,pitchOffset:0,inputPitch:0,
    recenter:0,centerYaw:0,obscured:0,dismissed:null,combat:0,range:13,lookSpeed:0,manual:0,steer:0,swap:0,safeDistance:1,impact:0,drag:null,dragged:false,delta:0,drive:0})
  lens.at.copy(player.p)
  lens.shoulderScale=1;lens.shoulderOffset=0;lens.clearanceLift=0;lens.clearWait=0
@@ -15,6 +17,8 @@ function toggleView(){
 }
 function centerView(){
  breakLock()
+ lens.airOrbit=false
+ if(air.swing)air.freeAim=false
  lens.recenter=.65;lens.centerYaw=player.yaw;lens.inputPitch=0
  lens.manual=lens.steer=0
 }
@@ -26,9 +30,10 @@ function manualStart(e){
 function steerCamera(yaw,pitch){
  if(abs(yaw)+abs(pitch)<.00001)return
  breakLock()
+ if(air.swing)air.freeAim=true
  lens.manual=1.4;lens.recenter=0
  lens.steer+=yaw
- lens.inputPitch=clamp(lens.inputPitch+pitch,-.54,.67)
+ lens.inputPitch=clamp(lens.inputPitch+pitch,air.swing?-.98:-.54,.67)
  if(storm)lens.dismissed=storm
 }
 function manualMove(e){
@@ -62,6 +67,7 @@ function adjustHeading(dt,h){
  const vkey=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'))
  if(key||vkey)steerCamera(key*dt*2.46,vkey*dt*1.23)
  const manual=lens.manual>0||lens.drag!==null&&lens.dragged
+ if(air.active&&(manual||air.freeAim))lens.airOrbit=true
  const explicit=lens.swap>0||lens.recenter>0
  lens.manual=max(0,lens.manual-dt);lens.swap=max(0,lens.swap-dt)
  lens.pitchOffset=lerp(lens.pitchOffset,lens.inputPitch,blend(28,dt))
@@ -78,13 +84,21 @@ function adjustHeading(dt,h){
  const zone=explicit?0:forced?.035:.12
  let diff=0
  if(lens.recenter>0)diff=turn(look,lens.centerYaw)
- else if(air.active&&!forced&&!manual)diff=turn(look,air.course+air.rate*.068)
+ else if(air.active&&!forced&&!manual&&!air.freeAim&&!lens.airOrbit){
+  diff=turn(look,air.course+air.rate*.072)
+  if(air.swing){
+   // A turn in progress may lead the camera. Passing the apex backwards
+   // or bouncing off a wall must not trigger a half-turn of the view.
+   const follow=ease((air.speed-3)/11)*(1-ease((abs(diff)-1.23)/1.08))
+   diff=Math.sign(diff)*max(0,abs(diff)-.074)*follow*.65
+  }
+ }
  else if(aim&&d>1.2&&(forced||abs(face)<.9)){
    const rate=forced?ease((d-1.2)/2.2):ease((d-1.55)/3.6)
    diff=rate*Math.sign(face)*max(0,abs(face)-zone)
  }
  lens.recenter=max(0,lens.recenter-dt)
- const maxSpeed=explicit?5.2:air.active?4.5:forced?3.35:1.4
+ const maxSpeed=explicit?5.2:air.swing&&!forced?2.85:air.active?4.5:forced?3.35:1.4
  const goal=clamp((explicit?9:air.active?10.4:forced?6.4:3.35)*diff,-maxSpeed,maxSpeed)
  const steering=lens.steer*blend(52,dt)
  lens.steer-=steering
@@ -93,11 +107,7 @@ function adjustHeading(dt,h){
  lens.drive=look
  return {pressure,manual,lateral}
 }
-// district.blocks contains street furniture, not the surrounding buildings.
-// Include the four lobby facades within reach of the boom, leaving the
-// cross street open. Mullions project about 24 cm beyond the glass.
-const cameraWalls=[[-31,-31,22,24],[32,-31,24,24],[-31,16,22,23],[32,16,24,23]]
- .map(([x,z,w,d])=>({x,z,w:w+.5,d:d+.5,h:55}))
+const cameraWalls=streetSolids.map(o=>({...o,w:o.w+.5,d:o.d+.5}))
 // Segment / expanded oriented box. Clip all three slabs, including a
 // descending shot that enters the top rather than a side of an obstacle.
 function cameraHit(a,b,o,pad=0){
@@ -115,6 +125,7 @@ function cameraHit(a,b,o,pad=0){
  return enter<=exit?enter:1
 }
 function cameraOccluded(from,to){
+ if(deckRay(from,to)<1)return true
  for(const o of cameraWalls)if(cameraHit(from,to,o)<1)return true
  for(const o of district.blocks)if(o.w>=.8&&cameraHit(from,to,o)<1)return true
  for(const o of props){
@@ -129,12 +140,7 @@ function cameraLimit(delta,room,band){
  return x<=1-band?1:x>=1+band?1/x:1/(1+(x-1+band)**2/(4*band))
 }
 function wallFraction(a,b,pad=.21){
- // Taper the outer envelope before the glass corner. Shorten along
- // the boom axis rather than clamping x and z independently.
- const dx=b.x-a.x,dz=b.z-a.z
- const edge=20.9-pad-1.25*max(ease((max(a.z,b.z)-1.35)/2.8),ease((-15.8-min(a.z,b.z))/2.8))
- const roomX=edge-Math.sign(dx)*a.x,roomZ=(dz<0?36.5:23.5)-Math.sign(dz)*a.z
- let stop=min(cameraLimit(dx,roomX,.65),cameraLimit(dz,roomZ,.35))
+ let stop=deckRay(a,b,pad)
  for(const o of cameraWalls)stop=min(stop,cameraHit(a,b,o,pad))
  return stop
 }
@@ -198,6 +204,38 @@ function guardCamera(pivot,pos,right,sway,dt){
  eye.y+=lens.clearanceLift
 }
 function framing(dt){
+ // Carry only the old *relative* boom across a mode switch. A world-space
+ // blend would pin the camera behind takeoff and delay manual yaw.
+ const cut=airCut,p=player.p,mode=air.active?(air.swing?2:1):0
+ if(mode!==cut.mode){
+  if(cut.mode!==-1){
+   cut.from.copy(cut.arm)
+   cut.duration=mode===0?.23:mode===2?.14:.17
+   cut.left=cut.duration
+   cut.pitch=camera.rotation.x;cut.roll=camera.rotation.z
+   cut.yaw=turn(cut.look,camera.rotation.y)
+  }
+  cut.mode=mode
+  lens.at.copy(p);lens.height=p.y;lens.clearanceLift=lens.clearWait=0
+  if(!mode){lens.airOrbit=false;lens.airBank=0;lens.airLength=5.7}
+ }
+ frameRig(dt)
+ if(cut.left>0){
+  cut.left=max(0,cut.left-dt)
+  // Do not carry a ground shoulder through a wall behind a takeoff.
+  const alpha=ease(cut.left/cut.duration)*(mode?ease((lens.safeDistance-.16)/.37):1)
+  cameraProbe.copy(cut.from).applyAxisAngle(cut.axis,look).add(p)
+  const pos=camera.position.lerp(cameraProbe,alpha)
+  const center=up(p,1.2),stop=wallFraction(center,pos,.2)
+  if(stop<1)pos.lerpVectors(center,pos,stop)
+  const r=camera.rotation
+  r.set(lerp(r.x,cut.pitch,alpha),r.y+turn(r.y,look+cut.yaw)*alpha,lerp(r.z,cut.roll,alpha),'YXZ')
+  camera.updateMatrixWorld();sky.position.copy(pos)
+ }
+ cut.look=look
+ cut.arm.subVectors(camera.position,p).applyAxisAngle(cut.axis,-look)
+}
+function frameRig(dt){
  const h=player,p=h.p,a=storm
  const {pressure,manual,lateral}=adjustHeading(dt,h)
  if(air.active)return flightCamera(h,dt,manual)

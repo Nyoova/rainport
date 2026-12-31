@@ -11,6 +11,7 @@ function selectSpell(i){
  if(!spellBook[i]||mode==='end'||mode==='pause'||portrait.active)return
  if(player.casting){message('松开释放后再切换法术');return}
  if(spellIndex===i)return
+ if(air.active){castId=null;air.buffered=-1}
  spellIndex=i
  if(!air.active&&storm)message('下一式 · '+spellBook[i].name,.85)
  if(mode==='play')SFX.play('select')

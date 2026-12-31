@@ -185,6 +185,56 @@ function scaresAlive(dt){
  for(let i=scars.length-1;i>=0;i--)if((scars[i].time-=dt)<=0)scars.splice(i,1)
  return scars
 }
+// Street solids are shared by landing, flight, the camera and blood silk.
+// The train has one consistent overhead clearance even between carriages.
+const viaduct=[-1,1].map(s=>({x:s*16.15,z:48,w:2.1,d:4.5,h:6.15}))
+function insideDeck(p,r=0){return abs(p.z-48)<3.36+r&&abs(p.x)<24+r}
+function deckRay(a,b,pad=0){
+ const start=V(a.x,a.y-6.15,a.z),end=V(b.x,b.y-6.15,b.z)
+ if(max(a.y,b.y)<6.15-pad)return 1
+ if(a.y<6.15-pad){
+  const t=(6.15-pad-a.y)/(b.y-a.y)
+  start.lerp(end,t)
+  return t+(1-t)*cameraHit(start,end,{x:0,z:48,w:48,d:6.72,h:5},pad)
+ }
+ if(b.y<6.15-pad){
+  const t=(a.y-6.15+pad)/(a.y-b.y)
+  end.lerp(start,1-t)
+  const hit=cameraHit(start,end,{x:0,z:48,w:48,d:6.72,h:5},pad)
+  return hit===1?1:t*hit
+ }
+ return cameraHit(start,end,{x:0,z:48,w:48,d:6.72,h:5},pad)
+}
+function streetBlocked(a,b){
+ for(const o of streetSolids)if(cameraHit(a,b,o,.06)<.9999)return true
+ return deckRay(a,b,.06)<.9999
+}
+const streetSolids=[...district.buildings,...viaduct]
+function resolveStreet(p,v,r){
+ const bounds=district.bounds
+ let hit=false
+ function slide(axis,edge,normal){
+  p[axis]=edge
+  if(v&&v[axis]*normal<0){
+   if(abs(v[axis])>3)hit=true
+   v[axis]=0
+  }
+ }
+ if(p.x<bounds.minX)slide('x',bounds.minX,1)
+ if(p.x>bounds.maxX)slide('x',bounds.maxX,-1)
+ if(p.z<bounds.minZ)slide('z',bounds.minZ,1)
+ if(p.z>bounds.maxZ)slide('z',bounds.maxZ,-1)
+ for(const o of streetSolids){
+  if(p.y>o.h+.08)continue
+  const dx=p.x-o.x,dz=p.z-o.z,rx=o.w*.5+.38+r,rz=o.d*.5+.38+r
+  const ox=rx-abs(dx),oz=rz-abs(dz)
+  if(ox<=0||oz<=0)continue
+  if(ox<oz)slide('x',o.x+Math.sign(dx||1)*rx,Math.sign(dx||1))
+  else slide('z',o.z+Math.sign(dz||1)*rz,Math.sign(dz||1))
+ }
+ if(insideDeck(p,r))p.y=p.y<7.4?min(p.y,3.54):max(p.y,11.7)
+ return hit
+}
 function blockPush(p,r,hero=false){
  for(const o of obstacles){
   if(o.hp<=0||o.carried)continue
@@ -195,7 +245,8 @@ function blockPush(p,r,hero=false){
   if(X<Z)p.x+=Math.sign(dx||1)*X
   else p.z+=Math.sign(dz||1)*Z
  }
- p.x=clamp(p.x,-18.6,18.6);p.z=clamp(p.z,-32,20)
+ if(hero)resolveStreet(p,player.v,r)
+ else{p.x=clamp(p.x,-18.6,18.6);p.z=clamp(p.z,-32,20)}
 }
 // Shared pose, independent plated silhouette. +Z is the backpack side.
 function sentinelHull(b,walk,aim,warning,cold){

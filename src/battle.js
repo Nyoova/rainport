@@ -28,7 +28,7 @@ function reset(){
  player.p.set(0,0,12);player.v.set(0,0,0);player.dest.set(0,0,-6)
  player.dashDir.set(0,0,0);movement.set(0,0,0)
  Object.assign(player,{hp:120,yaw:0,casting:false,charge:0,release:0,dash:0,safe:0,stacks:2,hurt:0,recovery:0,
-   floating:0,jump:0,vy:0,coil:0,land:0,jumpBuffer:0,grounded:true,walk:0,moveX:0,moveZ:0,mps:0,lookAhead:0})
+   floating:0,jump:0,vy:0,coast:0,coil:0,land:0,jumpBuffer:0,grounded:true,walk:0,moveX:0,moveZ:0,mps:0,lookAhead:0})
  time=elapsed=countdown=chain=combo=record=kills=damage=broken=stage=stageKills=casts=slow=halt=shake=slam=whiteout=age=look=0
  clearSpells();storm=forced=locked=null;rainWake.clear()
  keys.clear();joystick.set(0,0,0);fx.clear();wind.stop();WarAudio.cancel()
@@ -55,13 +55,32 @@ function spawn(){
 // The brass diamond is a soft suggestion. Only the player can ask for
 // orbit movement. A spell in flight never owns either the next lock or input.
 function aimHeight(e){return up(e.p,e.kind==='drone'?0:1.28*e.size)}
+function inCordon(p){return abs(p.x)<=18.6&&p.z>=-32&&p.z<=20}
+// Stop a cast on the near side of a facade, never at a point found by
+// pushing its end out through the opposite wall. Ground casts stay level.
+function spellStop(from,p){
+ const b=district.bounds
+ p.x=clamp(p.x,b.minX,b.maxX);p.z=clamp(p.z,b.minZ,b.maxZ)
+ if(streetBlocked(from,p)){
+  const end=p.clone()
+  let lo=0,hi=1
+  for(let i=0;i<10;i++){
+   const t=(lo+hi)*.5
+   if(streetBlocked(from,p.lerpVectors(from,end,t)))hi=t
+   else lo=t
+  }
+  p.lerpVectors(from,end,max(0,lo-.12/max(.12,from.distanceTo(end))))
+ }
+ resolveStreet(p,null,.12)
+ return p
+}
 function canAim(e,wide=false){
  if(!e||e.dead||e.carried)return false
  const {d,ang}=heroThreat(e)
  if(d>35||abs(ang)>(wide?1.32:.76))return false
  const at=aimHeight(e),point=at.clone().project(camera)
  if(point.z<0||point.z>1||abs(point.x)>(wide?1:.91)||abs(point.y)>1)return false
- return !cameraOccluded(camera.position,at)
+ return !cameraOccluded(camera.position,at)&&!streetBlocked(up(player.p,1.2),at)
 }
 function preferredTarget(wide){
  let best=null,rank=Infinity
@@ -133,8 +152,8 @@ function releaseSpell(){
  const p=target()
  player.casting=false;player.release=1
  const q=player.charge,level=q>=.999?2:q>=.37?1:0,life=[2.25,3.9,6.15][level]
+ spellStop(ground(player.p),p)
  player.dest.copy(p)
- p.x=clamp(p.x,-18,18);p.z=clamp(p.z,-31,19)
  const scale=[.39,.68,1][level]
  const spec=spellBook[spellIndex],dir=ground(p).sub(ground(player.p))
  if(dir.lengthSq()<.001)dir.copy(front(player.yaw))
@@ -164,7 +183,7 @@ function updateLift(h,dt){
  if(!targetLift&&h.floating<.025)h.floating=0
  h.land=max(0,h.land-dt*5.4)
  if(h.jumpBuffer>0&&!h.jump&&h.floating<.32){
-  h.coil=.001;h.jumpBuffer=0
+  h.coil=.001;h.jumpBuffer=0;h.coast=0
  }
  h.jumpBuffer=max(0,h.jumpBuffer-dt)
  if(h.coil>0){
@@ -216,7 +235,7 @@ function dash(){
  if(mode!=='play'||h.dash>.01||h.stacks<1)return
  keyMotion()
  const move=movement.lengthSq()>.002?movement:forced?front(look).negate():front(h.yaw)
- h.dashDir.copy(move).normalize();h.dash=.32;h.safe=.47;h.stacks--
+ h.dashDir.copy(move).normalize();h.dash=.32;h.coast=0;h.safe=.47;h.stacks--
  h.v.multiplyScalar(.3)
  fx.burst('dash',h.p,1.22);WarAudio.cast({form:'dash'},0)
  if(foes.some(e=>e.warn>0&&e.warn<.33&&flat(e.aim,h.p)<e.area+.6)){
@@ -247,6 +266,7 @@ function hit(e,n,heavy){
 function strike(e){
  const boss=e.kind==='boss',q=e.aim
  const p=up(e.p,e.kind==='drone'?.15:1.34*e.size)
+ if(streetBlocked(p,q))return
  if(boss){
   fx.bolt(up(q,34),q,'enemy',.21)
   fx.burst('enemy',q,3.1);boom(.48,q,'fire');crack(q,3.1);wreck(q,3.5,47)
@@ -255,53 +275,115 @@ function strike(e){
   WarAudio.element('fire',0,true)
  }
  // Jumping clears low strikes. The boss lightning fills the column.
- if(flat(player.p,q)<=e.area&&player.safe<=0&&(boss||(air.active?abs(player.p.y-q.y)<1.8:!player.jump||player.p.y<.88))){
+ if(flat(player.p,q)<=e.area&&player.safe<=0&&(boss||(air.active?abs(player.p.y-q.y)<1.8:!player.jump||player.p.y<.88))&&!streetBlocked(q,up(player.p,1))){
   const amount=boss?25:e.kind==='guard'?16:9
   player.hp=max(0,player.hp-amount);player.hurt=1;player.safe=.61;rattle(.4);WarAudio.hurt(0,amount)
   if(!player.hp)finish(false)
  }
 }
+// The drone's hull needs more clearance around corners than its shots.
+function droneBlocked(from,to){
+ for(const o of streetSolids)if(cameraHit(from,to,o,.94)<1)return true
+ return false
+}
+// All patrol drones share a reverse search through tower and pier footprints.
+// Rebuild only when a blocked pursuit crosses into a new two-metre cell.
+// A padded border keeps the four-neighbour search from wrapping at an edge.
+const droneDetour=(()=>{
+ const b=district.bounds,s=2,w=Math.ceil((b.maxX-b.minX)/s)+2,h=Math.ceil((b.maxZ-b.minZ)/s)+2
+ const map=new Int32Array(w*h),next=map.slice(),queue=map.slice(),steps=[1,-1,w,-w]
+ const x=i=>b.minX+(i%w-.5)*s,z=i=>b.minZ+(Math.floor(i/w)-.5)*s
+ const id=p=>clamp(1+Math.floor((p.x-b.minX)/s),1,w-2)+w*clamp(1+Math.floor((p.z-b.minZ)/s),1,h-2)
+ for(let i=0;i<w*h;i++)if(i<w||i>=w*(h-1)||i%w===0||i%w===w-1)map[i]=-1
+ for(const o of streetSolids){
+  const r=o.w*.5+1.05,d=o.d*.5+1.05
+  const left=max(1,Math.ceil((o.x-r-b.minX)/s+.5)),right=min(w-2,Math.floor((o.x+r-b.minX)/s+.5))
+  if(right<left)continue
+  for(let j=1;j<h-1;j++)if(abs(z(j*w)-o.z)<d)map.fill(-1,j*w+left,j*w+right+1)
+ }
+ function cell(p){
+  const at=id(p)
+  if(!map[at])return at
+  let best=0,dist=Infinity
+  for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){
+   const i=at+v*w+u
+   if(map[i]!==0)continue
+   const q=(x(i)-p.x)**2+(z(i)-p.z)**2
+   if(q<dist){dist=q;best=i}
+  }
+  return best
+ }
+ let goal=0
+ const point=V()
+ return p=>{
+  const end=cell(player.p)
+  let at=cell(p)
+  if(!end||!at)return heading(p,player.p)
+  if(goal!==end){
+   goal=end;next.set(map);next[goal]=queue[0]=goal
+   for(let i=0,n=1;i<n;i++){
+    const cur=queue[i]
+    for(const d of steps)if(!next[cur+d]){next[cur+d]=cur;queue[n++]=cur+d}
+   }
+  }
+  // Look through the next few cells without cutting across a corner.
+  for(let k=0;k<4&&at!==goal&&next[at]>0;k++){
+   const j=next[at]
+   if(droneBlocked(p,point.set(x(j),p.y,z(j))))break
+   at=j
+  }
+  return heading(p,point.set(x(at),p.y,z(at)))
+ }
+})()
 function enemyStep(e,dt){
  e.flash=max(0,e.flash-dt);e.stun=max(0,e.stun-dt)
  e.flinch*=exp(-dt*7)
  if(e.dead){e.deadT+=dt;e.p.addScaledVector(e.force,dt);return}
  if(e.carried)return
  const boss=e.kind==='boss',guard=e.kind==='guard',drone=e.kind==='drone',gun=e.kind==='gun'
- const d=flat(e.p,player.p),a=heading(e.p,player.p)
- e.yaw+=turn(e.yaw,a)*blend(7,dt)
+ const d=flat(e.p,player.p),outside=!inCordon(player.p)||!inCordon(e.p)
+ const chase=drone&&(air.active||outside)
  if(drone)e.p.y=lerp(e.p.y,2.86+sin(time*1.9+e.phase)*.33+(air.active?max(0,player.p.y-2.3):0),blend(3.5,dt))
+ const hidden=outside&&(!drone&&d>40||streetBlocked(aimHeight(e),up(player.p,1)))
+ // Leave the span before changing decks, even if the rider is directly
+ // overhead and both positions occupy the same cell of the street grid.
+ const exitDeck=chase&&insideDeck(e.p,2.5)&&(player.p.y>11?e.p.y<11.6:player.p.y<5&&e.p.y>5.8)
+ const route=exitDeck||outside&&chase&&(hidden||d>12&&droneBlocked(e.p,player.p))
+ const a=exitDeck?(e.p.z<48?0:PI):route?droneDetour(e.p):heading(e.p,player.p)
+ e.yaw+=turn(e.yaw,a)*blend(7,dt)
  if(mode!=='play')return
  e.phase+=dt*6
  if(e.force.lengthSq()>.01){e.p.addScaledVector(e.force,dt);e.force.multiplyScalar(exp(-dt*5))}
+ if(chase&&(e.stun>0||e.warn>0))resolveStreet(e.p,e.force,.57)
+ if(!chase&&!inCordon(e.p))blockPush(e.p,.36*e.size)
  if(e.stun>0||storm&&flat(e.p,storm.p)<storm.radius*.83&&boss&&storm.elapsed<1.2){e.walk=0;return}
  if(e.warn>0){
   e.warn-=dt;e.walk=0
   if(e.warn<=0)strike(e)
   return
  }
+ // Ground troops guard their junction. They do not march into a blind wall
+ // or spend all their cooldowns on targets across the district.
+ if(hidden&&!drone){e.walk=0;return}
  const reach=boss?14:guard?2.3:gun?19:drone?12:8
- const go=d>reach?1:d<reach*.6?-.44:0
- const chase=drone&&(air.active||e.p.z<-32||e.p.z>20)
+ const go=route||d>reach?1:d<reach*.6?-.44:0
  const speed=guard?4.3:chase?lerp(5.5,17,ease((d-11)/21)):drone?3.5:boss?2.1:2.45
  e.walk=abs(go);e.p.addScaledVector(front(a),dt*speed*go)
- if(!guard)e.p.addScaledVector(side(a),dt*sin(time*.95+e.max+e.phase*.05+e.p.z*.2)*1.2)
+ if(!guard&&!route)e.p.addScaledVector(side(a),dt*sin(time*.95+e.max+e.phase*.05+e.p.z*.2)*1.2)
  for(const other of foes)if(other!==e&&!other.dead&&!other.carried){
   const dist=flat(e.p,other.p)
   if(dist<2.3)e.p.addScaledVector(front(heading(other.p,e.p)),dt*(2.3-dist)*2.5)
  }
- if(chase){
-  // A patrol drone can follow a rider past the cordon. When the rider
-  // lands it flies back into combat instead of snapping to the boundary.
-  e.p.x=clamp(e.p.x,-13.5,13.5);e.p.z=clamp(e.p.z,-265,78)
-  if(abs(e.p.z-48)<6)e.p.y=e.p.y>7?max(e.p.y,11.7):min(5.2,e.p.y)
- }else blockPush(e.p,.36*e.size)
+ if(chase)resolveStreet(e.p,e.force,.57)
+ else blockPush(e.p,.36*e.size)
  e.cd-=dt
- if(e.cd<=0&&d<(guard?3.6:boss?40:32)&&foes.filter(x=>x.warn>0).length<3){
+ if(!hidden&&e.cd<=0&&d<(guard?3.6:boss?40:32)&&foes.filter(x=>x.warn>0).length<3){
   e.aim.copy(ground(player.p))
   if(air.active&&!guard&&!boss){
    e.aim.addScaledVector(player.v,drone?.47:.32)
    e.aim.y=max(.06,player.p.y+player.vy*.23)
   }
+  if(streetBlocked(aimHeight(e),e.aim))return
   e.area=boss?4.9:guard?3.6:drone?2.18:1.9
   e.warn=e.windup=boss?1.28:guard?.86:1.02
   e.cd=boss?1.3:range(2,4.45);WarAudio.warning(!guard,0)
@@ -320,7 +402,7 @@ function step(dt){
   h.charge=min(1,h.charge+dt/2.12)
   if(h.charge>=1&&prev<1){wind.cue('ready');WarAudio.proc('ward',0)}
  }
- if(silk.pending&&!air.active&&(silk.hold+=dt)>=.16)startSwing(false)
+ if(silk.pending&&!air.active&&(silk.hold+=dt)>=silk.threshold)startSwing()
  if(air.active)stepFlight(h,dt)
  else groundTravel(h,dt)
  stepSkyCasts(dt)
@@ -335,9 +417,18 @@ function groundTravel(h,dt){
  const input=raw<.001?0:lerp(raw,min(1,raw*2),slowStep)
  const desired=movement.clone().multiplyScalar(input*speedLimit*(h.casting?.84:1)/(raw||1))
  const reversing=h.v.dot(desired)<-.05
+ if(reversing||h.jumpBuffer||h.casting)h.coast=0
  // Brake first. Steering through zero in one long frame would instantly
  // swap the forward and trailing feet.
- if(reversing&&!h.jump&&h.v.lengthSq()>.14)h.v.multiplyScalar(exp(-25*dt))
+ if(h.coast>0&&!reversing&&!h.casting&&!h.jumpBuffer){
+  // The ground takes speed progressively over a short sliding step.
+  // Keep sideways input responsive throughout the plant.
+  const remain=Math.max(0,1-dt/h.coast)
+  h.v.lerp(desired,1-remain**1.6)
+  h.coast=max(0,h.coast-dt)
+  if(h.coast>.03&&h.v.lengthSq()>64&&h.coast% .045<dt)
+   rainWake.plume(h.p,.21,.24,8,h.v.clone().normalize())
+ }else if(reversing&&!h.jump&&h.v.lengthSq()>.14)h.v.multiplyScalar(exp(-25*dt))
  else h.v.lerp(desired,blend(h.jump?4.8:h.casting?9:!input?15:14,dt))
  if(h.dash>0){
   const prev=h.p.clone()

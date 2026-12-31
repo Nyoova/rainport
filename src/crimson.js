@@ -134,6 +134,9 @@ function createWeaver(){
  const mix=(a,b,u)=>a+(b-a)*u,sat=x=>min(1,max(x,0))
  const eased=u=>{u=sat(u);return u*u*(3-2*u)}
  let staffRoll=0,staffPitch=0,cycle=0,speed=0,lean=0,direction=0,hover=0,raise=0,death=0,fold=0,stroke=0,drawn=0,spin=0,lastYaw=0
+ let skim=0,exchange=0,load=0,drag=0,jolt=0,carryWaist=0,trailHand=0,recoverArm=0,catchWind=0
+ let thread=0,shoulder=0,loft=0,kick=0,arc=0,tension=0,hookSide=0,hookBack=0,press=0,drop=0
+ let hookAimX=0,hookY=1,hookAimZ=0
  function update(dt,s){
   const t=s.time||0,charge=s.charge||0,dash=s.dash||0,hurt=s.hurt||0,release=s.release||0
   const flight=s.study||s.dead?0:sat(s.flight||0)
@@ -152,7 +155,9 @@ function createWeaver(){
   // pass through a dash, or turn it edge-on in a strong headwind.
   const gather=sat(.10*raise+.14*drawn+.19*stroke+.84*dash+.22*speed*(1-(s.jump||0)))
   const trim=.14*(1-sailUp-shot)+.86*dive-.072*glide
-  fold=mix(fold,mix(mix(gather,trim,flight),1,swing),1-Math.exp(-dt*(10+5*flight+8*swing)))
+  const windTarget=swing?sat(s.catchWind||0)*(1-sat(s.tether||0))*(1-dive):0
+  catchWind=swing?mix(catchWind,windTarget,1-Math.exp(-dt*(windTarget>catchWind?17:15))):0
+  fold=mix(fold,mix(mix(gather,trim,flight),1-.61*eased((catchWind-.22)/.78),swing),1-Math.exp(-dt*(10+5*flight+8*swing)))
   drawn=mix(drawn,charge,1-Math.exp(-dt*(s.casting?18:6)))
   stroke=mix(stroke,sat(release*1.85),1-Math.exp(-dt*(release>.48?29:11)))
   const push=stroke
@@ -164,14 +169,53 @@ function createWeaver(){
   const action=motion.sample(dt,s,speed,spin,hover)
   if(flight)Object.assign(action,{flight,bank,sail:sailUp,dive,burst,glide,shot})
   if(swing){
-   const tether=sat(s.tether||0),tension=sat(s.tension||0),loft=sat(s.launch||0)*(1-tether)
+   const attached=sat(s.tether||0),slack=sat(s.tension||0),launch=sat(s.launch||0)*(1-attached)
    const climb=max(-1,min(1,action.vy/22)),rush=sat(action.mps/28)
-   const tuck=tether*(.24+.76*tension)*(.2+.8*rush)*(1-.76*climb*climb)
+   const travel=max(-1,min(1,s.phase??climb)),snap=sat(s.snap||0)*attached
+   if(attached>.015){hookAimX=s.hookX||0;hookY=s.hookY??1;hookAimZ=s.hookZ||0}
+   // A low cut sends the chest down the tangent. A high cut buys time
+   // for the parasol to sweep forward. Reaching to the opposite facade
+   // unwinds the shoulders before the pelvis has finished turning.
+   const flatExit=1-eased(((s.exitRise||0)-2)/10)
+   const swap=(s.recross||0)*sat(1-(s.hookAge||0)/.49)*(s.exitSide||0)
+   // The grip takes load first, then the ribs, then the hips. A slack
+   // cast still points at the chosen hook without lifting the whole body.
+   // Substep the sequence together. One long frame can't move the shoulder,
+   // ribs, pelvis and prop all the way to a freshly selected attachment.
+   const period=min(.1,dt),steps=Math.ceil(period*120),h=period/(steps||1)
+   const follow=(a,b,rate,limit=20)=>a+max(-limit*h,min(limit*h,(b-a)*(1-Math.exp(-rate*h))))
+   for(let i=0;i<steps;i++){
+    thread=follow(thread,attached,34,13)
+    shoulder=follow(shoulder,thread,19)
+    hookSide=follow(hookSide,hookAimX,17,7)
+    hookBack=follow(hookBack,hookAimZ,17,7)
+    tension=follow(tension,slack,25)
+    jolt=follow(jolt,snap,snap>jolt?39:16)
+    press=follow(press,jolt,24)
+    arc=follow(arc,travel,28,9)
+    load=follow(load,max(thread*eased(tension*1.54),jolt),17)
+    drag=follow(drag,load,12)
+    skim=follow(skim,launch*flatExit*rush,19,6)
+    exchange=follow(exchange,swap*thread,21,5)
+    const lift=launch*(1-.75*flatExit)
+    loft=follow(loft,lift,lift>loft?16:11,6)
+    drop=follow(drop,(1-shoulder)*(1-loft)*(1-catchWind)*max(dive,eased(.16-climb)),16,6)
+    kick=follow(kick,eased((arc-.015)/.61)*sat(1.35*load)*thread,23,9)
+    // Leave the prop at the hip for the first beat of the release.
+    // The palm recovers before the tip, and the ribs open last.
+    carryWaist=follow(carryWaist,kick,kick>carryWaist?23:8)
+    trailHand=follow(trailHand,loft,16)
+    recoverArm=follow(recoverArm,trailHand,13)
+   }
+   const tether=shoulder,yank=sat(press+.6*max(0,load-drag)),pull=sat(.8*load+.2*drag)
+   const tuck=drag*(.51+.49*rush)*(1-eased(abs(arc)/.81))*(1-.56*yank)
+   const plunge=sat(drop+.72*skim)
+   const sweep=eased(recoverArm*1.97)*(1-tether)*(1-plunge)
    // launch in the ground controller means a new stride. The separate
    // loft envelope controls the release and the following free arc.
-   Object.assign(action,{swing,tether,tension,loft,climb,rush,tuck,
-    hookX:s.hookX||0,hookY:s.hookY??1,hookZ:s.hookZ||0})
-  }
+   Object.assign(action,{swing,exchange,skim,flick:s.flick||0,tether,thread,tension,loft,climb,rush,tuck,kick,plunge,pull,yank,arc,carryWaist,sweep,catchWind,
+    hookX:hookSide,hookZ:hookBack,hookAimX,hookY,hookAimZ})
+  }else skim=exchange=load=drag=jolt=carryWaist=trailHand=recoverArm=thread=shoulder=loft=kick=arc=tension=hookSide=hookBack=press=drop=0
   const {mx,mz,jump,fall,turn,pivot,start,brake,land,coil,slide,walk,mps,driftX,driftZ,change}=action
   const step=abs(turn),bounce=land+.8*coil
   const drive=sat(speed+slide),gait=speed*(1-hover)*(1-jump)*(1-slide)*(1-.94*change)*(1-flight)
@@ -213,9 +257,14 @@ function createWeaver(){
     .016*breath-.63*body.rotation.z-.049*poise-.086*turn,'YXZ')
   if(flight)motion.ride(action,hips,body,head,breath,push,s.lookAhead||0)
   if(swing)motion.suspend(action,hips,body,head,breath)
+  left.upper.position.set(-12.7,24,0)
+  if(swing){
+   const lift=swing*(action.pull+.6*action.yank)
+   left.upper.position.set(-12.7-lift,24+lift*2.6,-lift*1.9)
+  }
   shaft.visible=pet.visible=!rest
   for(const {tail,f,back} of streamers)tail.rotation.set((back?-1:1)*(.038+.024*wind+.13*drive+.115*raise+
-    flight*(back?.19+.36*dive+.16*burst:.041)+(swing&&back?swing*(.35*action.rush+.24*action.tuck):0)),
+    flight*(back?.19+.36*dive+.16*burst:.041)+(swing&&back?swing*(.53*action.rush+.24*action.tuck+.2*action.yank):0)),
     f*.052*wind,f*.025*breath+.051*lean+.19*bank*flight)
   // Support the handle from below. Lead with the elbow to unfold the
   // free arm, then open the palm and turn the shoulder through the cast.

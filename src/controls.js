@@ -9,7 +9,7 @@ let castId=null,stickId=null
 function clearInput(){
  if(document.pointerLockElement===canvas)document.exitPointerLock()
  lens.drag=null;lens.steer=0;lens.lookSpeed=0;lens.manual=lens.recenter=0
- silk.pending=false
+ resetGrip();air.buffered=-1
  keys.clear();movement.set(0,0,0);joystick.set(0,0,0);castId=stickId=null
  $('#stick i').style.transform=''
  player.jumpBuffer=player.coil=0
@@ -28,7 +28,13 @@ function fullscreen(){
  action?.catch(()=>message('当前窗口不支持全屏',1.4))
 }
 addEventListener('fullscreenchange',()=>$('#full').firstChild.textContent=document.fullscreenElement?'退出全屏 ':'全屏 ')
-$('#fly').onclick=()=>{swingToggle();$('#fly').blur()}
+$('#fly').onpointerdown=e=>{
+ e.preventDefault()
+ if(air.active&&!air.swing){flyToggle();return}
+ e.currentTarget.setPointerCapture(e.pointerId)
+ swingInput(true,'grip'+e.pointerId)
+}
+$('#fly').onlostpointercapture=e=>swingInput(false,'grip'+e.pointerId)
 $('#view').onclick=toggleView;$('#sound').onclick=soundToggle;$('#full').onclick=fullscreen;$('#pause').onclick=pause;$('#resume').onclick=pause;$('#retry').onclick=restart
 addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return
@@ -44,8 +50,8 @@ addEventListener('keydown',e=>{
  if(mode==='pause'||mode==='end')return
  if(/^(Key[WASDX]|Arrow)/.test(k)){if(!k.startsWith('Arrow')&&k!=='KeyX')begin();keys.add(k);keyMotion()}
  if(/^(Digit|Numpad)[1-4]$/.test(k)){selectSpell(Number(k.slice(-1))-1);return}
- if(k==='KeyG')swingToggle()
- if(k==='KeyU'){if(air.swing)openGlider(false);else flyToggle()}
+ if(k==='KeyG')swingInput(true,'KeyG')
+ if(k==='KeyU'){if(air.swing)openGlider();else flyToggle()}
  if(k==='KeyB'){rig.finish.enabled=!rig.finish.enabled;message(rig.finish.enabled?'角色 · 像素绘':'角色 · 原材质')}
  if(k==='Space')swingInput(true)
  if(k==='ShiftLeft'||k==='ShiftRight')dash()
@@ -55,7 +61,7 @@ addEventListener('keydown',e=>{
  if(k==='KeyZ')toggleMouse()
  if(k==='KeyJ'||k==='KeyE')holdCast(k)
 })
-addEventListener('keyup',e=>{if(e.code==='Space')swingInput(false);else keys.delete(e.code);if(e.code==='KeyJ'||e.code==='KeyE')endCast(e.code)})
+addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='KeyG')swingInput(false,e.code);else keys.delete(e.code);if(e.code==='KeyJ'||e.code==='KeyE')endCast(e.code)})
 function holdCast(id){
  if(castId!==null||portrait.active||mode==='pause'||mode==='end')return
  castId=id;startSpell()
@@ -63,7 +69,7 @@ function holdCast(id){
 function endCast(id,cancel=false){
  if(castId!==id)return
  castId=null
- if(cancel){player.casting=false;player.charge=0;WarAudio.cancel()}
+ if(cancel){air.buffered=-1;player.casting=false;player.charge=0;WarAudio.cancel()}
  else releaseSpell()
 }
 function toggleMouse(){
@@ -134,25 +140,46 @@ canvas.onwheel=e=>{e.preventDefault();if(!portrait.active&&performance.now()>scr
 function leave(){if(portrait.active)portrait.toggle();if(mode==='play')pause();else clearInput()}
 addEventListener('blur',leave);addEventListener('pagehide',leave)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()})
+// Keep the outgoing body pose across release, new hand targets and
+// touchdown. Physics remains instantaneous; only the articulated pose lags.
+const swingPose={pitch:0,roll:0,fade:0,dir:V(0,1,0)}
+function poseRoot(h,dt){
+ const pose=swingPose,a=air
+ if(!time||mode==='ready'){pose.pitch=pose.roll=pose.fade=0;pose.dir.set(0,1,0)}
+ const tilt=a.swing?.17*a.tether+.08*a.tension+.11*a.snap-.055*a.launch-.38*a.dive:-.27*a.dive+.095*a.sail
+ if(a.swing){
+  const next=a.hookDir
+  if(!pose.fade)pose.dir.copy(next)
+  else pose.dir.lerp(next,blend(24,dt)).normalize()
+  pose.fade=a.amount
+ }else{
+  pose.fade*=exp(-dt*18)
+  if(pose.fade<.01)pose.fade=0
+ }
+ const alpha=pose.fade?blend(18,dt):1
+ pose.pitch=lerp(pose.pitch,tilt,alpha)
+ pose.roll=lerp(pose.roll,-a.bank,alpha)
+ rig.root.position.copy(h.p)
+ rig.root.rotation.set(pose.pitch,h.yaw,pose.roll,'YXZ')
+ return pose.fade?pose.dir.clone().applyQuaternion(rig.root.quaternion.clone().invert()):null
+}
 function renderFrame(dt,realDt=dt){
  const spec=air.active?spellBook[spellIndex]:storm?.spec||spellBook[spellIndex]
  const h=player,cast=h.casting,level=h.charge>=1?2:h.charge>.37?1:0
  const dir=h.dest.clone().sub(up(h.p,1.2)).normalize()
- rig.root.position.copy(h.p);rig.root.rotation.set(
-  air.swing?.27*air.tether+.12*air.tension-.066*air.launch-.28*air.dive:-.27*air.dive+.095*air.sail,
-  h.yaw,-air.bank,'YXZ')
- const hook=air.swing?air.hookDir.clone().applyQuaternion(rig.root.quaternion.clone().invert()):null
+ const hook=poseRoot(h,dt)
  const right=side(h.yaw),ahead=front(h.yaw),vx=h.moveX,vz=h.moveZ
  const x=right.x*vx+right.z*vz,z=ahead.x*vx+ahead.z*vz
  const pace=air.active?0:clamp(h.mps/locomotionLimit(x,z,h.walk)),inv=pace/(h.mps||1)
  const strafe=x*inv,forward=z*inv
  rig.update(dt,{time,charge:cast?h.charge:0,casting:cast,forward,strafe,speed:air.active?clamp(h.mps/24):pace,
-  swing:air.swing?air.amount:0,tether:air.tether,tension:air.tension,launch:air.launch,
+  flick:air.swing?sin(PI*clamp(air.flash/.28))**2:0,swing:swingPose.fade,tether:air.tether,tension:air.tension,launch:air.launch,snap:air.snap,phase:air.phase,catchWind:air.catchWind,
+  exitRise:air.exitRise,exitSide:air.exitSide,recross:air.recross,hookAge:air.hookAge,
   hookX:hook?.x,hookY:hook?.y,hookZ:hook?.z,
-  flight:air.amount,bank:air.bank,dive:air.dive,sail:air.sail,burst:air.burst,
+  flight:max(air.amount,swingPose.fade),bank:-swingPose.roll,dive:air.dive,sail:air.sail,burst:air.burst,
   mps:h.mps,walk:h.walk,lookAhead:h.lookAhead,
   mx:h.dash>0?right.dot(h.dashDir):strafe,mz:h.dash>0?ahead.dot(h.dashDir):forward,
-  jump:h.jump,vy:h.vy,land:h.land,coil:h.coil,grounded:h.grounded,air:!h.jump&&h.floating>.13,
+  jump:h.jump,vy:h.vy,coast:h.coast,land:h.land,coil:h.coil,grounded:h.grounded,air:!h.jump&&h.floating>.13,
   release:h.release,dash:h.dash/.32,hurt:h.hurt,aim:cast?1:0,pitch:cast?.45*h.charge:0,element:spec.element,dead:h.hp<=0})
  rig.root.updateMatrixWorld(true);rig.tip.getWorldPosition(h.tip);rig.hand.getWorldPosition(h.hand)
  heroShade.position.set(h.p.x,.067,h.p.z);heroShade.scale.setScalar(1.6+h.p.y*.55);heroShade.material.opacity=max(.03,.78-.2*h.p.y)
@@ -161,6 +188,8 @@ function renderFrame(dt,realDt=dt){
  const power=storm?storm.scale*ease(storm.elapsed/.83)*ease(storm.time/.65):0
  // Keep the warm sunlight on the hero. Shadow falls under the vortex only.
  const shadowZ=h.p.z-clamp(h.p.z,-23,17)
+ const shadowX=h.p.x-clamp(h.p.x,-10,10)
+ sun.position.x=-25+shadowX;sun.target.position.x=shadowX
  sun.position.z=-72+shadowZ;sun.target.position.z=-7+shadowZ
  sun.intensity=2.12-power*.64;rim.intensity=.74+power*.26
  district.update(dt,time);drawFoes(dt,time);rubble(dt);animateWind(dt,time,h.tip)
@@ -174,7 +203,7 @@ function renderFrame(dt,realDt=dt){
 }
 function tick(raw){
  const frozen=mode==='pause'||mode==='end'||portrait.active
- wind.update(WarAudio.context,{charge:player.casting?player.charge:0,strength:storm?.id==='wind'?storm.scale*ease(storm.elapsed/.43)*ease(storm.time/.42):0,gust:air.active?clamp(player.v.length()*.033+air.burst*.26+air.dive*.21):max(player.dash/.32,player.v.length()*.052),muted,pause:frozen})
+ wind.update(WarAudio.context,{charge:player.casting?player.charge:0,strength:storm?.id==='wind'?storm.scale*ease(storm.elapsed/.43)*ease(storm.time/.42):0,gust:air.swing?clamp(.018*hypot(player.v.length(),player.vy)+.19*air.glideRush+.095*air.burst+.12*air.dive):air.active?clamp(player.v.length()*.033+air.burst*.26+air.dive*.21):max(player.dash/.32,player.v.length()*.052),muted,pause:frozen})
  if(portrait.active){portrait.draw(raw);return}
  if(frozen)return
  halt=max(0,halt-raw);slow=max(0,slow-raw)
@@ -201,7 +230,7 @@ function frame(now){
 reset()
 renderFrame(1/60)
 if(location.hash==='#flight')flyToggle()
-if(location.hash==='#swing')swingToggle()
+if(location.hash==='#swing')message('按住空格挂线　·　松开抛出',3)
 if(location.hash==='#portrait')portrait.turntable()
 if(location.hash==='#cast')portrait.cast()
 if(location.hash==='#idle')portrait.idle()

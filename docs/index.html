@@ -165,7 +165,7 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
 <div id="interface">
 <div id="quest" class="left"><div class="seal"><svg viewBox="0 0 80 80" stroke="currentColor" fill="none"><circle cx="40" cy="40" r="27"/><circle cx="40" cy="40" r="19" stroke-dasharray="1 3"/><path d="M40 1L68 40 40 79 12 40Z M4 40H76 M40 9V70" stroke-width="1.4"/><path d="M40 12L47 39 40 59 33 39Z" fill="#acfbff"/><path d="M16 40L39 35 63 40 40 45Z" fill="#fff0c0"/></svg></div>
 <div class="meta"><div class="place">现代地球 <i>✦</i> 雨港</div><h1 id="goal">突破封锁线</h1><div id="pips"></div></div></div>
-<div id="rightTop" class="right"><button id="fly" aria-keyshortcuts="G" title="自动连荡 · 手动按住空格，松开抛出 · U 御风">血线 <kbd>G</kbd></button><button id="display">角色 <kbd>V</kbd></button><button id="mouseView">鼠标跟随 <kbd>Z</kbd></button><button id="view">演出镜头 <kbd>C</kbd></button><button id="sound">声音 <kbd>M</kbd></button><button id="full">全屏 <kbd>F</kbd></button><button id="pause">暂停 <kbd>Esc</kbd></button></div>
+<div id="rightTop" class="right"><button id="fly" aria-keyshortcuts="G" title="按住挂线，松开抛出 · U 御风">血线 <kbd>G</kbd></button><button id="display">角色 <kbd>V</kbd></button><button id="mouseView">鼠标跟随 <kbd>Z</kbd></button><button id="view">演出镜头 <kbd>C</kbd></button><button id="sound">声音 <kbd>M</kbd></button><button id="full">全屏 <kbd>F</kbd></button><button id="pause">暂停 <kbd>Esc</kbd></button></div>
 <div id="combo" class="right"><b></b> 连击 <small></small></div>
 <div id="airspeed" class="left" hidden><div><b></b> km/h　<em></em></div><i></i><small></small></div>
 <div id="meter" class="left"><div class="health"><i>✦</i><b>织法师</b><span id="hpText"></span></div>
@@ -57676,7 +57676,7 @@ function makeLocks(api,head){
   }
   return function pose({t=0,dt=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,wind=0,fold=raise,
     flight=0,dive=0,bank=0,sail=0,burst=0,
-    swing=0,rush=0,tether=0,hookX=0,tuck=0,loft=0,climb=0,
+    swing=0,rush=0,tether=0,hookX=0,tuck=0,loft=0,climb=0,yank=0,plunge=0,
     gait=0,cycle=0,direction=0,study=false,axis,grip,spin=0,canopy=1,poise=0,jump=0,fall=0,land=0,mx=lean,mz=direction,slide=0}={}){
     // Counterturn the bases so looking up doesn't sweep a tail through the gown.
     inv.copy(head.quaternion).invert()
@@ -57727,9 +57727,9 @@ function makeLocks(api,head){
           goal.z+=pressure*(18+38*dive+32*burst-9*sail)
           if(swing){
             const drag=s*swing
-            goal.x+=drag*(f*(13*rush+7*tuck)-24*tether*hookX+12*loft)
-            goal.y+=drag*(27*rush-36*climb+12*tuck+6*flutter)
-            goal.z+=drag*(51*rush+25*loft+11*tuck)
+            goal.x+=drag*(f*(8*rush+5*tuck)-(27*tether+19*yank)*hookX+16*loft+7*flutter)
+            goal.y+=drag*(67*rush-46*climb+15*tuck+11*flutter-26*yank+31*plunge)
+            goal.z+=drag*(95*rush+33*loft+13*tuck+31*yank)
           }
         }
         a.v.z+=gust*105*s;a.v.y+=gust*84*s
@@ -57797,9 +57797,11 @@ function makeSkirt(api,hips){
   const ink=0x14121e,blood=0x7d1027,red=0xcd1d35,silver=0xf3eee5
   // A periodic basis carries the hoop's expansion, lateral bias, oval
   // and three-lobed fold into the shared half-mesh. Only odd-in-X
-  // weights change sign across its seam. The remaining channels carry
-  // torsion and the local bulge above a raised knee.
+  // weights change sign across its seam. The remaining channels describe
+  // the front and back lift in radians around the waist.
   const basis=(c,s)=>[1,c,s,c*c-s*s,2*c*s,c*(4*c*c-3),s*(3-4*s*s)]
+  const smooth=x=>{const t=clamp(x);return t*t*(3-2*t)}
+  const channelCount=16
 
   // One continuous right-hand piece from the purple centre front at -Z,
   // around the red wing to the centre-back box pleat at +Z. Only the
@@ -57974,27 +57976,49 @@ function makeSkirt(api,hips){
     geo.setAttribute('uv',new T.Float32BufferAttribute(tex,2))
     geo.setIndex(index)
     geo.morphTargetsRelative=true
-    const modes=Array.from({length:9},()=>new Float32Array(p.length))
+    const modes=Array.from({length:channelCount},()=>new Float32Array(p.length))
     for(let j=0;j<p.length;j+=3){
       const x=p[j],y=p[j+1],z=p[j+2],r=hypot(x,z/.787)
-      if(y>=-8||r<.1)continue
+      if(y>=-4||r<.1)continue
       const s=x/r,c=z/(.787*r),weights=basis(c,s)
-      const u=clamp((-y-8)/(68.26-10.58*s**4.45))
-      const flex=u**1.37,lace=clamp((u-.77)/.23)
+      const u=clamp((-y-4)/(72.26-10.58*s**4.45))
+      // The lining gradually closes above the knees. At its centre
+      // opposite azimuths share a voxel, so don't bend by azimuth there.
+      const radial=hypot(x,z),shell=smooth((r/(9.7+42.5*u)-.07)/.77)
+      const flex=shell*u**1.39,lace=smooth((u-.77)/.23)
+      const ux=x/radial,uz=z/radial
       for(let m=0;m<7;m++){
-        // The flare takes up length vertically. Extra freedom is
-        // confined to the last rows of the gathered petticoat.
-        const f=weights[m]*flex*(m>=5?.38+.87*lace*lace:1)
-        modes[m][j]=s*f
-        modes[m][j+1]=f*(.52+.14*lace)
-        modes[m][j+2]=c*f*.787
+        const f=weights[m]*flex*(m>=5?.28+.42*lace:1)
+        modes[m][j]=ux*f*.76
+        modes[m][j+1]=f*(.42+.17*lace)
+        modes[m][j+2]=uz*f*.76
       }
       modes[7][j]=z*flex
       modes[7][j+2]=-x*flex
-      const knee=clamp(-1.55*c)*clamp((-y-8)/22)*(1-.83*clamp((-y-46)/30))
-      modes[8][j]=s*knee
-      modes[8][j+1]=.16*knee
-      modes[8][j+2]=c*.787*knee
+      // Rotate in each gore's own vertical plane, preserving azimuth.
+      // The cut at the waist stays fixed; length along the underside is
+      // maintained even when the front of the dress rises above the hip.
+      const hinge=shell*smooth((hypot(radial,y)-8)/24)*smooth((-y-4)/10)
+      // The knee tents the panel locally. Ease that pressure off past the
+      // knee so the free lace falls back instead of forming a flat fan.
+      const length=hypot(radial,y),drape=smooth((length-53)/33)
+      const fore=hinge*smooth((.055-c)/.96)*(1-.28*drape)
+      const aft=hinge*smooth((.10+c)/.96)*(1-.17*drape)
+      for(let m=8;m<=14;m++){
+        const bend=m<12?(m-7)*.405*fore:(m-11)*.39*aft
+        if(!bend)continue
+        const cosine=cos(bend)-1,sine=sin(bend)
+        const extend=radial*cosine-y*sine
+        modes[m][j]=ux*extend
+        modes[m][j+1]=y*cosine+radial*sine
+        modes[m][j+2]=uz*extend
+      }
+      // Bias the apron toward the active thigh, keeping the centre
+      // seam continuous and the free side a little closer to the floor.
+      const asym=fore*s*1.44
+      modes[15][j]=ux*asym*(-.7*y-.55*radial)
+      modes[15][j+1]=asym*(.7*radial-.55*y)
+      modes[15][j+2]=uz*asym*(-.7*y-.55*radial)
     }
     geo.morphAttributes.position=modes.map(a=>new T.BufferAttribute(a,3))
     // A woven edge on the centimetre cells. Mipmaps let this disappear at
@@ -58097,19 +58121,25 @@ function makeSkirt(api,hips){
     const a=2*PI*i/count,c=cos(a),s=sin(a)
     return {a,c,s,b:basis(c,s),offset:0,velocity:0,target:0}
   })
-  const modes=new Float64Array(9),kneePoint=new T.Vector3()
-  let yawLast,twist=0,omega=0,swirl=0,oldPush=0,kneeEase=0,lastLand=0
+  const modes=new Float64Array(channelCount),kneePoint=new T.Vector3(),calfPoint=new T.Vector3()
+  let yawLast,twist=0,omega=0,swirl=0,oldPush=0,lastLand=0
+  let frontLift=0,rearLift=0,apron=0
+  function bendBand(first,count,amount){
+    const u=min(count,max(0,amount)),low=Math.floor(u)
+    if(low>0)modes[first+low-1]=1-(u-low)
+    if(low<count)modes[first+low]=u-low
+  }
   const bounded=(x,r)=>max(-r,min(r,x))
   function clothStep({walk=0,dt=0,t=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,
     flight=0,bank=0,dive=0,sail=0,burst=0,
-    swing=0,loft=0,tuck=0,rush=0,hookX=0,tether=0,
+    swing=0,loft=0,tuck=0,rush=0,hookX=0,tether=0,yank=0,plunge=0,kick=0,
     wind=0,gait=0,cycle=0,direction=0,fold=0,study=false,axis,grip,spin=0,
     mx=lean,mz=direction,turn:pivotTurn=0,pivot=0,start=0,brake=0,coil=0,land=0,jump=0,vy=0}){
     const yaw=(hips.parent?.parent?.rotation.y||0)+hips.rotation.y
     if(study){
       for(const p of hoop)p.offset=p.velocity=0
       for(const {mesh} of panels)mesh.morphTargetInfluences.fill(0)
-      yawLast=yaw;twist=omega=swirl=oldPush=kneeEase=lastLand=0
+      yawLast=yaw;twist=omega=swirl=oldPush=frontLift=rearLift=apron=lastLand=0
       return
     }
     if(!(dt>0))return
@@ -58136,7 +58166,7 @@ function makeSkirt(api,hips){
       const gusts=cos(3*p.a-swirl)*(.18+.52*drive+1.65*casting+.58*push)
       p.target=flare+(4.9*drive+3.8*dash+1.7*start-4.5*brake)*wake+.75*wind*p.s+
         flight*((3.1*dive+3.6*burst)*p.c-3.7*bank*p.s+(.57+1.45*dive)*sin(3*p.a-8*t))+
-        swing*((6.1*rush+2.4*loft)*p.c-4.6*hookX*tether*p.s+1.4*rush*cos(3*p.a-12*t))+
+        swing*((6.1*rush+2.4*loft+4*yank)*p.c-4.6*hookX*tether*p.s+2.7*rush*cos(3*p.a-12*t))+
         2.1*pivotTurn*sin(p.a-pivot)+jump*(1.4*p.s+2*p.c)+
         gait*(1.24*sin(cycle)*p.s-1.6*cos(2*cycle)*p.b[3])+
         casting*(2.6*local+1.5*sin(2*p.a-swirl*.76))+gusts+push*(6.8*p.c+3.5*p.s)
@@ -58156,42 +58186,49 @@ function makeSkirt(api,hips){
     }
     modes.fill(0)
     for(const p of hoop)for(let j=0;j<7;j++)modes[j]+=p.offset*p.b[j]*(j?2:1)/count
-    modes[7]=twist
-    // Project both knees onto the elliptical underskirt. A bend in
-    // the front panel takes contact locally so lifting a knee doesn't
-    // snap the whole hem upwards. Let the fold fall back under gravity.
-    let contact=0
+    // Test a capsule above and below each knee. Both knees contribute
+    // to both sides of the dress through a continuous angular footprint.
+    // In particular, crossing z=0 never drops an entire train at once.
     inverse.copy(bell.quaternion).invert()
-    for(const {thigh} of legs){
-      kneePoint.set(0,-L1,0).applyQuaternion(thigh.quaternion).add(thigh.position).applyQuaternion(inverse)
-      const {x,y,z}=kneePoint,r=hypot(x,z/.787)
-      if(r<20)continue
-      const s=x/r,c=z/(.787*r),end=76.26-10.58*abs(s)**4.45
-      const base=9.73+42.47*(-y/end)**.966+1.25*sin(-y*PI/end)
-      const flex=clamp((-y-8)/(end-8))**1.37
-      const b=basis(c,s)
-      let radial=0
-      for(let j=0;j<7;j++)radial+=modes[j]*b[j]*(j>=5?.38:1)
-      const need=max(0,r+6.6-base-radial*flex)
-      if(c<-.66){
-        const weight=clamp((-y-8)/22)*(1-.83*clamp((-y-46)/30))
-        contact=max(contact,need/max(.25,weight))
-      }
-      else if(need>0){
-        const support=.5*min(12,need/max(.25,flex))
-        modes[0]+=support
-        modes[1]+=support*c
-        modes[2]+=support*s
-      }
+    let fore=0,aft=0,left=0,right=0
+    function contact(point){
+      const {x,y,z}=point,r=hypot(x,z),depth=hypot(r,y)
+      if(r<5||depth<20||depth>87)return
+      const c=z/r,lat=x/r
+      const clearance=.395+.134*lat*lat
+      const bend=max(0,atan2(r,-y)-clearance)*(1-smooth((depth-73)/14))
+      const f=bend*smooth((.35-c)/.87),b=bend*smooth((.35+c)/.87)
+      fore=max(fore,f);aft=max(aft,b)
+      left=max(left,f*smooth(.5-x/13));right=max(right,f*smooth(.5+x/13))
     }
-    // Ease into the next knee lift just before the stride reaches it.
+    for(const {thigh,shin} of legs){
+      kneePoint.set(0,-L1,0).applyQuaternion(thigh.quaternion).add(thigh.position).applyQuaternion(inverse)
+      contact(kneePoint)
+      calfPoint.set(0,-19,0).applyQuaternion(shin.quaternion).applyQuaternion(thigh.quaternion).applyQuaternion(inverse)
+      contact(calfPoint.add(kneePoint))
+    }
     const stride=max(0,cos(2*(cycle+.47-.72*direction)))
-    const anticipate=gait*(2.5+abs(direction)*(6+7*stride))*(1-.54*walk)+jump*8+coil*3
-    kneeEase=max(min(31,contact),mix(kneeEase,anticipate,1-Math.exp(-seconds*(anticipate>kneeEase?18:7))))
-    modes[8]=kneeEase
+    fore=max(fore,gait*(.033+.082*stride)*(1-.55*walk)+.044*coil)
+    // Pin the first centimetres to the girdle. Momentum goes into the
+    // train rather than rotating the waistband against the bodice.
+    aft=max(aft,.1*drive+.075*dash+flight*(.063+.12*dive)+
+      swing*(.25*rush+.09*plunge+.055*loft+.07*yank))
+    const settle=(a,b,v)=>a+bounded((b-a)*(1-Math.exp(-seconds*(b>a?52:v))),8*seconds)
+    frontLift=settle(frontLift,min(1.62,fore),13)
+    rearLift=settle(rearLift,min(1.17,aft),11)
+    apron=settle(apron,bounded(.31*(right-left),.245),14)
+    // Wind already lifts the lace. Fade its radial component before
+    // applying a large rotational bend, keeping the length of each gore.
+    const amount=max(frontLift,rearLift)
+    const pressure=1-.78*smooth(amount/1.16)
+    for(let j=0;j<7;j++)modes[j]*=pressure
+    modes[7]=twist*(.4+.6*pressure)
+    bendBand(8,4,frontLift/.405)
+    bendBand(12,3,rearLift/.39)
+    modes[15]=apron
     for(const {mesh,x} of panels){
       const m=mesh.morphTargetInfluences
-      for(let j=0;j<modes.length;j++)m[j]=modes[j]*(j===2||j===4||j===6||j===7?x:1)
+      for(let j=0;j<modes.length;j++)m[j]=modes[j]*(j===2||j===4||j===6||j===7||j===15?x:1)
     }
   }
   const frame=hips.parent,root=frame?.parent,unit=frame?.scale.x||.0105
@@ -58241,7 +58278,7 @@ function makeSkirt(api,hips){
       jump=0,vy=0,asc=1,land=0,coil=0,start=0,brake=0}=state
     const shift=abs(turn),across=abs(mx),fall=ease((5-vy)/11)
     const {flight=0,dive=0,bank=0,sail=0,burst=0,swing:hang=0,tuck=0,tether=0,rush=0,
-      hookX=0,loft=0,climb=0}=state
+      hookX=0,loft=0,climb=0,yank=0,kick=0,plunge=0,pull=0,catchWind=0}=state
     const mounted=ease(flight/.86)
     // Silk sways a fraction of a beat later than the planted pelvis.
     bell.rotation.set(-.024*still-.08*push+.062*hover-.092*drive*mz-.082*jump*(1-.57*fall)-.04*land,
@@ -58252,10 +58289,11 @@ function makeSkirt(api,hips){
       bell.rotation.z=mix(bell.rotation.z,-.127*bank+.049*push,flight)
     }
     if(hang){
-      bell.rotation.x=mix(bell.rotation.x,-.14-.21*rush+.19*tuck-.082*loft,hang)
-      bell.rotation.y=mix(bell.rotation.y,.21*hookX*tether-.26*loft,hang)
+      bell.rotation.x=mix(bell.rotation.x,-.04-.16*rush+.14*tuck+.13*kick-.14*yank,hang)
+      bell.rotation.y=mix(bell.rotation.y,.13*hookX*tether-.13*loft,hang)
       bell.rotation.z=mix(bell.rotation.z,-.17*hookX*tether-.056*bank,hang)
     }
+    bell.rotation.set(bell.rotation.x*.17,bell.rotation.y*.17,bell.rotation.z*.17)
     inverse.copy(hips.quaternion).invert()
     // Reach down during descent, before the collision root touches down.
     // Keep the first stride compact until the pelvis takes the load.
@@ -58310,11 +58348,11 @@ function makeSkirt(api,hips){
       pitch-=.27*rock*shift
       yaw=mix(yaw,.65*twist-.11*side,shift)
       // Glide low on one leading heel instead of cycling the run faster.
-      const rush=side*(mz+.76*mx)
+      const slideDir=side*(mz+.76*mx)
       x=mix(x,side*(11+11*across),slide)
-      z=mix(z,-24*rush,slide)
-      lift=mix(lift,2.8+6.6*clamp(-rush),slide)
-      pitch=mix(pitch,-.15-.46*clamp(-rush),slide)
+      z=mix(z,-24*slideDir,slide)
+      lift=mix(lift,2.8+6.6*clamp(-slideDir),slide)
+      pitch=mix(pitch,-.15-.46*clamp(-slideDir),slide)
       yaw=mix(yaw,-.4*mx-.12*side,slide)
       x=mix(x,trailing?-.8:3.4,still)
       z=mix(z,trailing?-14:5.4,still)
@@ -58373,15 +58411,23 @@ function makeSkirt(api,hips){
       // The board and thread use different supports. Once the hand takes
       // the load, let the trailing boot lag and the leading knee tuck.
       if(hang){
-        const rise=clamp(climb)
-        const hipHang=trailing?-.12-.22*rush+.64*tuck+.23*loft:
-          .17+.16*tether+.81*tuck+.26*rise+.39*loft
-        const kneeHang=trailing?-.47-.32*rush-.86*tuck+.25*loft:
-          -.39-.29*tether-.85*tuck+.12*rise-.45*loft
-        thigh.rotation.x=mix(thigh.rotation.x,hipHang,hang)
-        thigh.rotation.z=mix(thigh.rotation.z,side*(.077+.062*tuck+.09*loft)-.062*tether*hookX,hang)
-        shin.rotation.x=mix(shin.rotation.x,kneeHang,hang)
-      }
+        const gather=tether*(1-pull)*(1-yank)*(1-loft)
+        const hipHang=trailing?-.11-.32*rush-.17*yank+1.08*tuck-.16*kick-.18*loft-.14*plunge+1.25*catchWind+1.17*gather:
+          min(1.17,.17+.185*tether+.214*pull+.46*tuck+.63*kick+.81*loft-.35*plunge+.69*catchWind+.38*gather)
+        const kneeHang=trailing?-.36-.16*rush-.72*tuck+.32*kick+.16*loft-.17*plunge-.91*catchWind-.68*gather:
+          min(-.13,-.32-.27*tether-.19*pull-.31*tuck+.75*kick-.58*loft-.24*plunge-.74*catchWind-.40*gather)
+        // Keep the leg sweep continuous even if the player releases and
+        // catches a second hook on the very next simulation tick.
+        const bend=(a,b,rate,limit)=>a==null?b:a+bounded((b-a)*(1-Math.exp(-rate*dt)),dt*limit)
+        // Bound the absolute boot sweep. Adding two individually smooth
+        // joint speeds to a turning pelvis can still whip the foot around.
+        const femur=hipHang+hips.rotation.x
+        patch.hip=bend(patch.hip,femur,23,5)
+        patch.knee=min(patch.hip-.1,bend(patch.knee,femur+kneeHang,21,6.7))
+        thigh.rotation.x=mix(thigh.rotation.x,patch.hip-hips.rotation.x,hang)
+        thigh.rotation.z=mix(thigh.rotation.z,side*(.159+.14*tuck+.15*loft+.07*plunge)-.052*tether*hookX,hang)
+        shin.rotation.x=mix(shin.rotation.x,patch.knee-patch.hip,hang)
+      }else patch.hip=patch.knee=null
       // Swivel the knee around the hip–ankle axis. In a cross-step the
       // waist may face across the running direction, so a sagittal-only
       // bend would send the far knee through the near thigh.
@@ -58398,7 +58444,7 @@ function makeSkirt(api,hips){
         }
       }
       if(hang){
-        pitch=mix(pitch,trailing?-.73-.33*rush-.19*tuck:-.39-.27*loft,hang)
+        pitch=mix(pitch,trailing?-.81-.41*rush-.17*tuck-.2*plunge:-.43-.17*loft+1.22*kick-.41*plunge,hang)
         yaw=mix(yaw,-.12*side-.17*hookX*tether,hang)
       }
       q.setFromEuler(angles.set(pitch,yaw,0,'YXZ'))
@@ -58858,6 +58904,8 @@ function weaverMotion(T){
  const tilt=new T.Euler(),rotation=new T.Quaternion()
  let lastDrive=0,driftX=0,driftZ=0,change=0,walk=0,mx=0,mz=1,carry=0,start=0,brake=0,turn=0,pivot=0,air=0,fall=0,slide=0
  function sample(dt,s,speed,spin,hover){
+  if(!s.swing||!s.flight||s.study||s.dead||dt>.2)tracing=holding=false
+  seconds=min(.1,dt)
   const dx=s.mx??s.strafe??0,dz=s.mz??s.forward??0
   const magnitude=hypot(dx,dz),v=sat(s.speed||0)
   const advance=k=>1-exp(-k*dt)
@@ -58881,7 +58929,7 @@ function weaverMotion(T){
   carry=mix(carry,v,advance(4.3))
   start=mix(start,sat((v-carry)*2.8),advance(17))
   brake=mix(brake,sat((carry-v)*2.8),advance(19))
-  slide=mix(slide,abrupt?sat(s.dash*3):0,advance(abrupt?36:15))
+  slide=mix(slide,abrupt?sat(s.dash*3):sat((s.coast||0)/.12),advance(abrupt||s.coast?36:15))
   air=mix(air,s.jump?1:0,advance(s.jump?29:21))
   fall=mix(fall,sat(.48-(s.vy||0)*.105),advance(16))
   change=max(0,change-dt*6.3)
@@ -58952,7 +59000,7 @@ function weaverMotion(T){
   const distance=min(42.39,max(.3,line.length()))
   line.normalize()
   const along=(21.3*21.3-21.1*21.1+distance*distance)/(2*distance)
-  pole.set(sign*.87,-1,.22)
+  pole.set(sign*.87,-1,holding?-.53:.22)
   pole.addScaledVector(line,-pole.dot(line)).normalize()
   elbow.copy(line).multiplyScalar(along).addScaledVector(pole,Math.sqrt(max(0,21.3*21.3-along*along)))
   bicep.setFromUnitVectors(down,u.copy(elbow).normalize())
@@ -59005,24 +59053,73 @@ function weaverMotion(T){
  // Load the left shoulder while the hips swing ahead of it. The root
  // supplies travel and banking, so this is only the relative body arc.
  function suspend(m,hips,body,head,breath){
-  const {swing:k,tether,tuck,climb,rush,loft,hookX,hookZ}=m
-  const cross=min(.62,max(0,hookX))*tether,side=min(.56,max(-.39,hookX))*tether
-  hips.position.lerp(target.set(-2.7*side,114.5+1.7*tether-3*tuck+.52*breath,-4*tuck+2.4*loft),k)
-  blendArm(hips,.036+.134*tuck-.137*loft,.15-.18*side+.32*loft,-.092*side+.101*loft,k)
-  blendArm(body,-.11*rush+.35*tether+.087*climb-.34*loft,
-   -.16-.89*cross+.04*hookZ*tether-.6*loft,-.12*tether+.62*side-.2*loft,k)
-  blendArm(head,.081*rush-.199*tether+.11*climb+.28*loft,
-   .014+.27*cross+.22*loft,.092*side+.16*loft,k)
+  const {swing:k,tether,tuck,climb,rush,loft,hookX,hookZ,pull,yank,kick,plunge,catchWind}=m
+  const cross=max(0,hookX)*tether,side=hookX*tether,reach=tether*(1-pull)
+  const exchange=m.exchange||0,skim=m.skim||0,flick=m.flick||0
+  const lag=6*yank+3*reach
+  hips.position.lerp(target.set(-(4*pull+lag)*side,113+5*pull-6*tuck-4*yank+2*loft+.67*breath,
+    -5*tuck-8*kick+4*loft-lag*hookZ),k)
+  blendArm(hips,-.19*reach-.13*yank+.2*tuck+.27*kick-.11*loft-.27*plunge+.13*catchWind,
+   .14*tether+.043*tuck-.13*side-.36*loft+.24*plunge+.24*exchange,
+   .13*pull-.12*side+.17*loft,k)
+  // Opposing rotations sell the long diagonal from the hook to the
+  // trailing heel. Open the chest through the rise, then fold into a dive.
+  blendArm(body,-.23*reach+.24*yank+.25*pull-.14*tuck-.15*kick-.17*loft-.39*plunge+.04*catchWind,
+   -.66*tether-.37*cross-.27*yank+.21*kick+.72*loft-.28*plunge-.56*exchange+.12*flick,
+   -.26*tether-.12*pull-.19*yank+.32*side+.22*loft-.11*plunge+.18*exchange,k)
+  blendArm(head,.16*reach-.14*pull+.11*climb+.24*loft+.46*plunge+.11*skim,
+   .24*tether-.21*side-.31*loft-.2*exchange,.17*pull-.11*side-.16*loft,k)
+ }
+ const reachLast=v(),tipLast=v(),path=q(),zero=q()
+ let tracing=false,holding=false,seconds=0
+ const leftAim=[q(),q(),q()],rightAim=[q(),q(),q()]
+ function carryThrough(arm,prior,k){
+  // Limit axial roll too: a fast side swap can change the elbow pole
+  // even while the hand itself is moving only a short distance.
+  function solve(part,i,rate){
+   const a=prior[i],b=part.quaternion
+   if(!tracing||k<.85)a.copy(b)
+   else b.copy(a.rotateTowards(b,rate*seconds))
+  }
+  solve(arm.upper,0,11)
+  solve(arm.lower,1,13)
+  solve(arm.wrist,2,14)
+ }
+ // A new building can be on the opposite side of the street. Carry
+ // the wrist through an arc rather than lerping through a zero vector.
+ function followDirection(last,goal,rate,limit){
+  if(!tracing){last.copy(goal);return}
+  const angle=last.angleTo(goal)
+  path.setFromUnitVectors(last,goal)
+  last.applyQuaternion(zero.identity().slerp(path,min(1-exp(-rate*seconds),limit*seconds/max(.00001,angle)))).normalize()
+  goal.copy(last)
  }
  function stow(m,hips,body,right,axis){
-  const {swing:k,tether,loft,tuck,rush,hookX}=m
+  const {swing:k,tether,tuck,rush,hookX,yank,pull,carryWaist:waist,sweep,catchWind:open,plunge}=m
   // Sweep the closed shaft out past the right elbow, clear of both
   // the hanging arm and the ribbon. Its origin still follows the palm.
-  aim.set(.38+.24*loft+.086*hookX*tether,-.35+.38*rush+.18*loft,1).normalize()
+  const arc=sin(PI*sweep),flick=m.flick||0
+  aim.set(.29-.13*pull+.07*hookX*tether,
+   -.42+.32*rush-.15*yank+.6*plunge+.14*tuck-.06*waist,1)
+  aim.lerp(target.set(.29,.49,-1),sweep)
+  aim.x+=.83*arc+.17*flick
+  aim.lerp(target.set(.34,1,.44),open).normalize()
+  followDirection(tipLast,aim,25,10.6)
   axis.lerp(aim,k).normalize()
   across.copy(axis).applyQuaternion(rotation.copy(hips.quaternion).multiply(body.quaternion).invert())
-  socket.set(33+5*tether+5*loft,1.7+6*rush+6*loft,17+7*tuck+5*rush)
+  socket.set(27-6*pull,-23+8*rush-6*yank+18*plunge,17+8*rush+10*pull+3*yank)
+   .normalize().multiplyScalar(37+6*pull+4*yank)
+  socket.lerp(target.set(13,-23,8),waist)
+  socket.lerp(target.set(23,-11,-25),sweep)
+  socket.x+=6*arc
+  socket.lerp(target.set(20,7,-11),open)
+  // Flick the wrist outwards without disturbing the loaded left shoulder.
+  socket.x+=5*flick;socket.z-=9*flick;socket.y+=3*flick
+  socket.applyQuaternion(rotation).add(right.upper.position)
+  holding=true
   grip(right,k,1)
+  holding=false
+  carryThrough(right,rightAim,k)
  }
  // A basis around the elbow plane has no up-vector flip at the
  // bottom of the arc, even if the attached line points straight up.
@@ -59033,12 +59130,15 @@ function weaverMotion(T){
   q.setFromRotationMatrix(basis.makeBasis(bendAxis,armY,armZ))
  }
  function reach(m,hips,body,left){
-  const {swing:k,tether:t,tension,loft,climb,hookX:x,hookY:y,hookZ:z}=m
+  const {swing:k,thread:t,tension,loft,climb,hookAimX:x,hookY:y,hookAimZ:z,yank,plunge,catchWind:open}=m
   const cross=max(0,x),sweep=t*(1-t)
   // For a hook across the body, let the elbow lead in front of the
   // face. A little clearance leaves the line at the fingertips.
-  dir.set(mix(-.8+.28*loft,x,t),mix(-.26+.14*climb+.45*loft,y,t)+1.36*sweep,
-   mix(-.58-.21*loft,z,t)-.92*sweep-t*(.52*cross*(1-abs(z))+sat(x*5)*.44*max(0,z))).normalize()
+  dir.set(mix(-.8+.26*plunge,x,t),mix(-.28+.14*climb+.83*loft-.17*plunge,y,t)+1.36*sweep,
+   mix(-.58+1.01*loft-.41*plunge,z,t)-.92*sweep-t*(.52*cross*(1-abs(z))+sat(x*5)*.44*max(0,z)))
+  dir.lerp(target.set(-.45,.32,-1),open).normalize()
+  if(dir.lengthSq()<.00001)dir.set(0,1,0)
+  followDirection(reachLast,dir,36,10)
   pole.set(-.64,-.95,-.87-.82*cross*t)
   pole.addScaledVector(dir,-pole.dot(dir)).normalize()
   rotation.copy(hips.quaternion).multiply(body.quaternion).invert()
@@ -59051,7 +59151,7 @@ function weaverMotion(T){
    const escape=u.copy(dir).multiplyScalar(head.dot(dir)).sub(head)
    if(escape.lengthSq()<.0004)escape.set(0,0,-1)
    escape.normalize()
-   dir.addScaledVector(escape,.125*excess*excess).normalize()
+   dir.addScaledVector(escape,.214*excess*excess).normalize()
    pole.lerp(escape,excess).addScaledVector(dir,-pole.dot(dir)).normalize()
   }
   if(dir.lengthSq()<1e-8)dir.set(0,1,0)
@@ -59065,7 +59165,7 @@ function weaverMotion(T){
   bendAxis.normalize()
   // The two bone lengths are fixed. Pay the slack with elbow flexion,
   // then extend just short of full lock as the line takes her weight.
-  const d=mix(35.5+5*loft,38.6+3.55*tension-2.2*cross-5.5*excess,t)
+  const d=mix(34+7*max(loft,open)+6*plunge,31+11.22*sat(tension*1.4+yank)-1.4*cross-8.5*excess,t)
   const a=(21.3*21.3-21.1*21.1+d*d)/(2*d)
   elbow.copy(dir).multiplyScalar(a).addScaledVector(pole,Math.sqrt(max(0,21.3*21.3-a*a)))
   along(bicep,elbow)
@@ -59078,6 +59178,8 @@ function weaverMotion(T){
   left.lower.quaternion.slerp(forearm,k)
   left.wrist.quaternion.slerp(wrist,k)
   left.fingers.rotation.x=mix(left.fingers.rotation.x,.15*t-.098*loft,k)
+  carryThrough(left,leftAim,k)
+  tracing=true
  }
  return {sample,upper,support,ride,steer,suspend,stow,reach}
 }
@@ -59380,6 +59482,9 @@ function createWeaver(){
  const mix=(a,b,u)=>a+(b-a)*u,sat=x=>min(1,max(x,0))
  const eased=u=>{u=sat(u);return u*u*(3-2*u)}
  let staffRoll=0,staffPitch=0,cycle=0,speed=0,lean=0,direction=0,hover=0,raise=0,death=0,fold=0,stroke=0,drawn=0,spin=0,lastYaw=0
+ let skim=0,exchange=0,load=0,drag=0,jolt=0,carryWaist=0,trailHand=0,recoverArm=0,catchWind=0
+ let thread=0,shoulder=0,loft=0,kick=0,arc=0,tension=0,hookSide=0,hookBack=0,press=0,drop=0
+ let hookAimX=0,hookY=1,hookAimZ=0
  function update(dt,s){
   const t=s.time||0,charge=s.charge||0,dash=s.dash||0,hurt=s.hurt||0,release=s.release||0
   const flight=s.study||s.dead?0:sat(s.flight||0)
@@ -59398,7 +59503,9 @@ function createWeaver(){
   // pass through a dash, or turn it edge-on in a strong headwind.
   const gather=sat(.10*raise+.14*drawn+.19*stroke+.84*dash+.22*speed*(1-(s.jump||0)))
   const trim=.14*(1-sailUp-shot)+.86*dive-.072*glide
-  fold=mix(fold,mix(mix(gather,trim,flight),1,swing),1-Math.exp(-dt*(10+5*flight+8*swing)))
+  const windTarget=swing?sat(s.catchWind||0)*(1-sat(s.tether||0))*(1-dive):0
+  catchWind=swing?mix(catchWind,windTarget,1-Math.exp(-dt*(windTarget>catchWind?17:15))):0
+  fold=mix(fold,mix(mix(gather,trim,flight),1-.61*eased((catchWind-.22)/.78),swing),1-Math.exp(-dt*(10+5*flight+8*swing)))
   drawn=mix(drawn,charge,1-Math.exp(-dt*(s.casting?18:6)))
   stroke=mix(stroke,sat(release*1.85),1-Math.exp(-dt*(release>.48?29:11)))
   const push=stroke
@@ -59410,14 +59517,53 @@ function createWeaver(){
   const action=motion.sample(dt,s,speed,spin,hover)
   if(flight)Object.assign(action,{flight,bank,sail:sailUp,dive,burst,glide,shot})
   if(swing){
-   const tether=sat(s.tether||0),tension=sat(s.tension||0),loft=sat(s.launch||0)*(1-tether)
+   const attached=sat(s.tether||0),slack=sat(s.tension||0),launch=sat(s.launch||0)*(1-attached)
    const climb=max(-1,min(1,action.vy/22)),rush=sat(action.mps/28)
-   const tuck=tether*(.24+.76*tension)*(.2+.8*rush)*(1-.76*climb*climb)
+   const travel=max(-1,min(1,s.phase??climb)),snap=sat(s.snap||0)*attached
+   if(attached>.015){hookAimX=s.hookX||0;hookY=s.hookY??1;hookAimZ=s.hookZ||0}
+   // A low cut sends the chest down the tangent. A high cut buys time
+   // for the parasol to sweep forward. Reaching to the opposite facade
+   // unwinds the shoulders before the pelvis has finished turning.
+   const flatExit=1-eased(((s.exitRise||0)-2)/10)
+   const swap=(s.recross||0)*sat(1-(s.hookAge||0)/.49)*(s.exitSide||0)
+   // The grip takes load first, then the ribs, then the hips. A slack
+   // cast still points at the chosen hook without lifting the whole body.
+   // Substep the sequence together. One long frame can't move the shoulder,
+   // ribs, pelvis and prop all the way to a freshly selected attachment.
+   const period=min(.1,dt),steps=Math.ceil(period*120),h=period/(steps||1)
+   const follow=(a,b,rate,limit=20)=>a+max(-limit*h,min(limit*h,(b-a)*(1-Math.exp(-rate*h))))
+   for(let i=0;i<steps;i++){
+    thread=follow(thread,attached,34,13)
+    shoulder=follow(shoulder,thread,19)
+    hookSide=follow(hookSide,hookAimX,17,7)
+    hookBack=follow(hookBack,hookAimZ,17,7)
+    tension=follow(tension,slack,25)
+    jolt=follow(jolt,snap,snap>jolt?39:16)
+    press=follow(press,jolt,24)
+    arc=follow(arc,travel,28,9)
+    load=follow(load,max(thread*eased(tension*1.54),jolt),17)
+    drag=follow(drag,load,12)
+    skim=follow(skim,launch*flatExit*rush,19,6)
+    exchange=follow(exchange,swap*thread,21,5)
+    const lift=launch*(1-.75*flatExit)
+    loft=follow(loft,lift,lift>loft?16:11,6)
+    drop=follow(drop,(1-shoulder)*(1-loft)*(1-catchWind)*max(dive,eased(.16-climb)),16,6)
+    kick=follow(kick,eased((arc-.015)/.61)*sat(1.35*load)*thread,23,9)
+    // Leave the prop at the hip for the first beat of the release.
+    // The palm recovers before the tip, and the ribs open last.
+    carryWaist=follow(carryWaist,kick,kick>carryWaist?23:8)
+    trailHand=follow(trailHand,loft,16)
+    recoverArm=follow(recoverArm,trailHand,13)
+   }
+   const tether=shoulder,yank=sat(press+.6*max(0,load-drag)),pull=sat(.8*load+.2*drag)
+   const tuck=drag*(.51+.49*rush)*(1-eased(abs(arc)/.81))*(1-.56*yank)
+   const plunge=sat(drop+.72*skim)
+   const sweep=eased(recoverArm*1.97)*(1-tether)*(1-plunge)
    // launch in the ground controller means a new stride. The separate
    // loft envelope controls the release and the following free arc.
-   Object.assign(action,{swing,tether,tension,loft,climb,rush,tuck,
-    hookX:s.hookX||0,hookY:s.hookY??1,hookZ:s.hookZ||0})
-  }
+   Object.assign(action,{swing,exchange,skim,flick:s.flick||0,tether,thread,tension,loft,climb,rush,tuck,kick,plunge,pull,yank,arc,carryWaist,sweep,catchWind,
+    hookX:hookSide,hookZ:hookBack,hookAimX,hookY,hookAimZ})
+  }else skim=exchange=load=drag=jolt=carryWaist=trailHand=recoverArm=thread=shoulder=loft=kick=arc=tension=hookSide=hookBack=press=drop=0
   const {mx,mz,jump,fall,turn,pivot,start,brake,land,coil,slide,walk,mps,driftX,driftZ,change}=action
   const step=abs(turn),bounce=land+.8*coil
   const drive=sat(speed+slide),gait=speed*(1-hover)*(1-jump)*(1-slide)*(1-.94*change)*(1-flight)
@@ -59459,9 +59605,14 @@ function createWeaver(){
     .016*breath-.63*body.rotation.z-.049*poise-.086*turn,'YXZ')
   if(flight)motion.ride(action,hips,body,head,breath,push,s.lookAhead||0)
   if(swing)motion.suspend(action,hips,body,head,breath)
+  left.upper.position.set(-12.7,24,0)
+  if(swing){
+   const lift=swing*(action.pull+.6*action.yank)
+   left.upper.position.set(-12.7-lift,24+lift*2.6,-lift*1.9)
+  }
   shaft.visible=pet.visible=!rest
   for(const {tail,f,back} of streamers)tail.rotation.set((back?-1:1)*(.038+.024*wind+.13*drive+.115*raise+
-    flight*(back?.19+.36*dive+.16*burst:.041)+(swing&&back?swing*(.35*action.rush+.24*action.tuck):0)),
+    flight*(back?.19+.36*dive+.16*burst:.041)+(swing&&back?swing*(.53*action.rush+.24*action.tuck+.2*action.yank):0)),
     f*.052*wind,f*.025*breath+.051*lean+.19*bank*flight)
   // Support the handle from below. Lead with the elbow to unfold the
   // free arm, then open the palm and turn the shoulder through the cast.
@@ -59531,13 +59682,19 @@ const createDistrict=(()=>{
 // world coordinates. All the surrounding buildings share one window atlas.
 function createDistrict(scene) {
   const T=THREE, blocks=[], PI=Math.PI, signs=[-1,1]
-  const streetExtensions=[],facades=[]
-  // Stop the swing lane at -265. Keep another 100 m of perspective and
-  // real buildings in front of the rider as they approach the turnaround.
-  const northEnd=-367
+  const streetExtensions=[],facades=[],buildings=[]
+  const bounds={minX:-136,maxX:136,minZ:-265,maxZ:78}
+  // [centre, asphalt half-width]. The same grid drives the wet paint,
+  // paving, building plots and street lights. Continue past the playable
+  // perimeter so that a turnaround never exposes the back of the set.
+  const avenues=[[-182,9],[-128,9],[-82,10],[0,14],[82,10],[128,9],[182,9]]
+  const crossings=[[-315,9],[-237,9],[-159,9],[-81,9],[-7,10],[67,9],[141,9]]
+  const lots=streets=>streets.slice(1).map(([c,r],i)=>[streets[i][0]+streets[i][1],c-r])
+  const columns=lots(avenues).slice(3),rows=lots(crossings)
+  const onCrossing=(z,pad=0)=>crossings.some(([c,r])=>Math.abs(z-c)<r+pad)
   // Parking pockets are outside the flyable strip and between the fixed
   // shelters, lamp posts and railway footings.
-  const bays=[[-67,-77,53.5,69,-110,-164,-209,-254],[-66,-76.7,53,68,-128,-182,-224,-263]]
+  const bays=[[-67,53.5,-110,-138,-209,-254],[-66,53,-128,-182,-218,-263]]
   let seed=31936
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const rand=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)]
@@ -59638,75 +59795,84 @@ function createDistrict(scene) {
     }
     const m=new T.Mesh(new T.PlaneGeometry(80,80),new T.MeshLambertMaterial({map:map(g,8),emissive:0x0a101a}))
     m.name='street';m.rotation.x=-PI/2;m.position.z=-7;m.receiveShadow=true;scene.add(m)
-    // Continue only the avenue, without repeating the intersection. Four
-    // lane-dash periods give a 20.8 m section of the same 80 m atlas.
-    // The wet shader still samples its ripples and puddles in world space.
-    for(const dir of signs){
-      const end=dir<0?-northEnd-7:98,half=14.04,repeat=4*5.2
-      const xyz=[],uv=[],indices=[]
-      for(let d=40;d<end;d+=repeat){
-        const j=xyz.length/3
-        for(const s of [0,Math.min(end-d,repeat)])for(const x of [-half,half]){
-          xyz.push(x,-dir*(d+s),0)
-          uv.push(.5+x/80,.5-dir*(40-repeat+s)/80)
-        }
-        if(dir<0)indices.push(j,j+1,j+2,j+1,j+3,j+2)
-        else indices.push(j,j+2,j+1,j+1,j+2,j+3)
+    // Reuse the original intersection as a nine-slice atlas. Lane widths
+    // stay aligned through the kerbs, with no stacked planes at junctions.
+    const xyz=[],uv=[],indices=[]
+    function cuts(list,i,sourceRadius,origin){
+      const [c,r]=list[i]
+      function seam(dir){
+        const neighbour=list[i+dir]?.[0]
+        if(c===origin||neighbour===undefined)return c+dir*40
+        return neighbour===origin?origin-dir*40:(neighbour+c)/2
       }
-      const geo=new T.BufferGeometry()
-      geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-      geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-      geo.setIndex(indices);geo.computeVertexNormals()
-      const ext=new T.Mesh(geo,m.material)
-      ext.name=dir<0?'street-north':'street-south'
-      ext.receiveShadow=true
-      // Hiding the original street also removes both wings from reflection
-      // and environment captures. No water feedback in the mirror pass.
-      m.add(ext);streetExtensions.push(ext)
+      return [[seam(-1),-40],[c-r,-sourceRadius],[c+r,sourceRadius],[seam(1),40]]
     }
-    box(0,-.12,-110,380,.2,600,0x343b43)
-    for(const a of signs)for(const b of signs){
-      // The top of the pavers stays below spell decals and character shadows.
-      box(a*57,-.074,-7+b*53,86,.18,86,0x282f34)
-      const palette=[0x505860,0x5e6267,0x585e62,0x595f65]
-      for(let u=0;u<58;u++){
-        const z=-7+b*(10.75+1.5*u)
-        const pocket=bays[a<0?0:1].some(at=>Math.abs(z-at)<2.97)
-        for(let v=0;v<4;v++){
-          // Preserve the seeded skyline when extending the old pavement.
-          const tile=u<38?pick(palette):palette[(u*13+v*7)%4]
-          if(!pocket||v>=2)box(a*(14.75+1.5*v),.019,z,1.47,.026,1.47,tile,pavers)
-          if(u>3&&u<38)box(a*(14.75+1.5*u),.019,-7+b*(10.75+1.5*v),1.47,.026,1.47,tile,pavers)
-        }
-        box(a*(pocket?17.12:14.12),.014,z,.26,.068,1.47,0x787d81,pavers)
-        if(u<38)box(a*(14.75+1.5*u),.012,-7+b*10.12,1.46,.068,.26,0x787d81,pavers)
+    for(let i=0;i<avenues.length;i++)for(let j=0;j<crossings.length;j++){
+      if(!avenues[i][0]&&crossings[j][0]===-7)continue
+      const xs=cuts(avenues,i,14,0),zs=cuts(crossings,j,10,-7),start=xyz.length/3
+      for(const [z,v] of zs)for(const [x,u] of xs){
+        xyz.push(x,-z-7,0)
+        uv.push(.5+u/80,.5-v/80)
       }
-      box(a*14.67,.032,-7+b*12.24,.5,.009,3.16,0x8b6240)
-      box(a*16.24,.032,-7+b*10.67,3.16,.009,.5,0x8b6240)
+      for(let row=0;row<3;row++)for(let col=0;col<3;col++){
+        const n=start+row*4+col
+        indices.push(n,n+4,n+1,n+1,n+4,n+5)
+      }
     }
-    // North pavement begins exactly at the last tile (-104). Long
-    // slabs keep this extension cheap, with lowered bays for parked cars.
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    geo.setIndex(indices);geo.computeVertexNormals()
+    const ext=new T.Mesh(geo,m.material)
+    ext.name='street-grid';ext.receiveShadow=true
+    // The mirror pass hides the parent and its extension together.
+    m.add(ext);streetExtensions.push(ext)
+    // Backfill only beyond the atlas. Even a small depth bias on one
+    // giant slab under the grid can hide the puddles at flight height.
     for(const s of signs){
-      const back=-104,run=back-northEnd
-      box(s*57,-.074,back-run*.5,86,.18,run,0x282f34)
-      for(let end=back,i=0;end>northEnd;end-=3,i++){
-        const d=Math.min(3,end-northEnd),z=end-d*.5
-        const pocket=bays[s<0?0:1].some(at=>Math.abs(z-at)<3)
-        box(s*(pocket?18.5:17),.019,z,pocket?2.98:5.98,.026,d-.028,i%3?0x555b61:0x505860,pavers)
-        box(s*(pocket?17.12:14.12),.014,z,.26,.068,d-.028,0x787d81,pavers)
-      }
+      box(300*s,-.18,-87,156,.32,536,0x343b43)
+      box(0,-.18,-87+346*s,756,.32,156,0x343b43)
     }
-    for(const a of signs)for(let i=0;i<11;i++){
-      if(!i){
-        const end=a<0?northEnd:91
-        for(const b of signs){
-          box(b*.18,-.015,end+a*11,.12,.012,22,0x946630)
-          box(b*80,.002,-7+a*.18,80,.012,.12,0x946630)
+    const palette=[0x505860,0x5e6267,0x585e62,0x595f65]
+    for(const s of signs)for(const [l,r] of columns)for(const [a,b] of rows){
+      const w=r-l,d=b-a,cx=s*(l+r)/2,cz=(a+b)/2
+      box(cx,-.074,cz,w,.18,d,0x282f34)
+      const central=l===14&&(a===3||b===-17)
+      // Slightly recessed pavement within each plot. End it at the actual
+      // street edge, never continuing a kerb across a side road.
+      box(cx,.018,cz,w-.08,.019,d-.08,0x4d555c,pavers)
+      if(b===-246){
+        const n=Math.round((w-6)/5),tile=(w-6)/n
+        for(let i=0;i<n;i++)for(let j=0;j<5;j++){
+          const tint=j===3?0x414953:palette[(i*3+j)%4]
+          box(s*(l+3+(i+.5)*tile),.032,b-3-j*4,tile-.08,.012,3.93,tint,pavers)
         }
       }
-      for(const b of signs)for(let lane=1;lane<=2;lane++){
-        if(i<4)box(b*4.1*lane,-.015,(a<0?northEnd:91)+a*(2+i*5.2),.16,.008,2.7,0x899196)
-        box(a*(42+i*5.2),.002,-7+b*4.1*lane,2.7,.008,.16,0x899196)
+      for(const side of signs){
+        const x=side<0?l:r,z=side<0?a:b
+        if(l===14&&side===-1){
+          const step=central?1.5:3
+          for(let j=0;j<d;j+=step){
+            const span=Math.min(d-j,step),at=a+j+span*.5
+            const pocket=bays[s<0?0:1].some(park=>Math.abs(at-park)<2.95)
+            const width=pocket?3:6
+            if(central){
+              for(let q=pocket?2:0;q<4;q++)
+                box(s*(14.75+1.5*q),.019,at,1.47,.026,span-.025,pick(palette),pavers)
+            }else box(s*(20-width*.5),.019,at,width-.026,.026,span-.025,pick(palette),pavers)
+            box(s*(pocket?17.13:14.13),.014,at,.26,.068,span-.025,0x787d81,pavers)
+          }
+        }else box(s*(x-side*.13),.014,cz,.26,.068,d-.03,0x757c81,pavers)
+        if(central){
+          for(let u=6;u<w;u+=1.5)for(let v=0;v<4;v++){
+            const span=Math.min(w-u,1.5)
+            box(s*(l+u+span*.5),.019,z-side*(.75+1.5*v),span-.025,.026,1.47,pick(palette),pavers)
+          }
+        }
+        box(cx,.012,z-side*.13,w-.04,.068,.26,0x787d81,pavers)
+        for(const edge of [l+2.1,r-2.1])
+          box(s*edge,.033,z-side*.71,2.9,.009,.5,0x8b6240)
+        if(l===14)box(s*14.67,.032,z-side*2.24,.5,.009,3.16,0x8b6240)
       }
     }
   }
@@ -59792,11 +59958,13 @@ function createDistrict(scene) {
   const iron=0x1a232b,steel=0x3e4851
   function tower(x,z,w,d,h,k,near=true){
     const frame=[0x34414c,0x252e38,0x2e3e49,0x433d3b][k]
-    // A single source of truth for the hook surfaces and the rendered
-    // frontage. Setbacks, end caps and the rear skyline are not anchors.
+    // Store every footprint once. facades remains the original avenue's
+    // subset, while buildings exposes all four faces of every tower.
+    const shell={x,z,w,d,h}
+    buildings.push(shell)
     const frontage=Math.abs(x)-w/2
     const streetFacing=frontage>=16&&frontage<=21
-    if(streetFacing)facades.push({x,z,w,d,h})
+    if(streetFacing)facades.push(shell)
     const entry=near?5.4:0,rows=Math.max(1,Math.round((h-entry)/3.48)),pitch=(h-entry)/rows
     box(x,(h+entry)/2,z,w,h-entry,d,iron)
     if(near){
@@ -59805,9 +59973,8 @@ function createDistrict(scene) {
       box(x,5.25,z,w+.13,.32,d+.13,0x433d37)
     }
     for(const s of signs){
-      if(s*z<0||Math.abs(z)<22)side(x,z+s*(d/2+.045),w,s>0?0:PI)
-      else if(streetFacing)side(x,z+s*(d/2+.045),w,s>0?0:PI,false)
-      if(s*x<0||Math.abs(x)<23)side(x+s*(w/2+.045),z,d,s*PI/2)
+      side(x,z+s*(d/2+.045),w,s>0?0:PI,near&&(s*z<0||Math.abs(z)<22))
+      side(x+s*(w/2+.045),z,d,s*PI/2,near&&(s*x<0||Math.abs(x)<23))
     }
     function side(cx,cz,span,a,detailed=near){
       const columns=Math.round(span/1.96)
@@ -59817,7 +59984,10 @@ function createDistrict(scene) {
         const count=Math.min(24,rows-j)
         quad(cx,entry+j*pitch,cz,span,count*pitch,a,u0,v0,u0+Math.min(.498,columns*.03125),v0+count*42/2048-.001)
       }
-      if(!detailed)return
+      if(!detailed){
+        if(near)box(cx-Math.sin(a)*.16,2.6,cz-Math.cos(a)*.16,span,5.14,.28,frame,trim,a)
+        return
+      }
       function detail(dx,y,dz,width,height,depth,c,batch=trim){
         box(cx+Math.cos(a)*dx+Math.sin(a)*dz,y,cz-Math.sin(a)*dx+Math.cos(a)*dz,width,height,depth,c,batch,a)
       }
@@ -59877,42 +60047,44 @@ function createDistrict(scene) {
       box(x,h+12.45,z,.21,.19,.21,0xf95537,lamps)
     }
   }
+  // The four landmark corners and the railway portals remain in place.
+  // Beyond the junction no tower straddles a travel lane.
   for(const p of [
     [-31,-31,22,24,62,0],[32,-31,24,24,74,1],[-29,-56,21,24,95,2],[29,-55,21,22,52,0],
-    [-26,-80,20,22,53,1],[28,-78,23,22,97,2],[-31,16,22,23,68,1],[32,16,24,23,55,2],
-    [-30,40,21,23,48,2],[31,40,22,23,84,1],[-30,65,23,24,62,0],[30,65,23,24,70,3],
-    [-55,-33,23,23,93,1],[57,-34,23,25,72,3],[-55,18,23,23,84,0],[57,17,23,21,62,2]
+    [-31,16,22,23,68,1],[32,16,24,23,55,2],[-30,40,21,23,48,2],[31,40,22,23,84,1],
+    [-55,-33,23,23,93,1],[57,-34,23,25,72,3],[-55,18,23,23,84,0],[57,17,23,21,62,2],
+    [-55,-57,23,21,74,2],[56,-58,23,20,81,1],[-54,42,26.8,24,56,0],[55,41,25.8,25,97,2]
   ])tower(...p)
-  for(const s of signs){
-    for(let i=-4;i<=4;i++){
-      if(i)tower(i*22+(s<0?7*Math.sign(i):0),s*106,rand(16,21),rand(16,24),rand(41,114),pick([0,1,2,3]),false)
-      if(i)tower(s*98,i*23-7,rand(16,25),rand(16,22),rand(25,104),pick([0,1,2]),false)
-    }
-    for(const q of signs){
-      tower(s*48,q*62,19,29,rand(60,115),2,false)
-      tower(s*78,q*29-7,15,24,rand(49,86),1,false)
-      tower(s*(q<0?30:23),q*133,23,25,rand(36,66),0,false)
-    }
-    tower(s*11,northEnd,17,19,rand(22,32),1,false)
-    tower(s*129,3,20,14,36,2,false)
-    tower(s*147,-16,21,16,28,1,false)
-  }
-  // Secondary blocks share the two window atlases and retain their side
-  // faces for the return trip. The original junction keeps its own seed.
   const originalSeed=seed
   seed=240101
-  for(const s of signs){
-    for(let edge=-147,i=0;edge>-350;i++){
-      const w=rand(17,23),d=rand(18,27),z=edge-d*.5
-      const wall=rand(17.9,20.1),k=(i*3+(s>0?1:0))%4
-      const h=i%4===1?rand(86,119):rand(47,82)
-      tower(s*(wall+w*.5),z,w,d,h,k,false)
-      tower(s*58,z-2,22,d+.5,rand(60,134),(k+1)%4,false)
-      edge-=d+(i%3===1?5.4:1.4)
+  for(const s of signs)for(const [l,r] of columns)for(const [a,b] of rows){
+    if(l===14&&(a===3||b===-17))continue
+    // The northern turnaround opens into a plaza in front of the last row.
+    const back=b===-246?-268:b
+    const nx=l===14?2:1,nz=b===-246?1:2
+    const span=(r-l-8)/nx,depth=(back-a-8)/nz
+    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+      // Offset pairs towards the pavement so the inner service lanes
+      // stay over four metres wide, even after accounting for corner trim.
+      const w=span-rand(.6,2.1)-(nx>1?2.2:0),d=depth-rand(.8,2.7)-(nz>1?2.2:0)
+      const x=s*(l+4+(i+.5)*span+2*(i-(nx-1)/2)),z=a+4+(j+.5)*depth+2*(j-(nz-1)/2)
+      const k=pick([0,1,2,3]),h=rnd()<.27?rand(86,123):rand(43,79)
+      tower(x,z,w,d,h,k,false)
     }
-    tower(s*56,-133,24,22,rand(77,103),1,false)
   }
-  tower(0,northEnd-9,23,24,77,2,false)
+  // End the long sight lines behind the fog. No cap in the playable grid.
+  for(const s of signs){
+    for(const [z] of crossings)
+      tower(s*211,z,20,29,rand(46,116),pick([0,1,2,3]),false)
+    for(const [a,b] of rows)
+      tower(s*212,(a+b)/2,26,Math.min(40,b-a-13),rand(48,101),3,false)
+    for(const x of [43,105,155])
+      tower(s*x,-342,x===43?36:19,24,rand(58,115),1,false)
+  }
+  for(const [x] of avenues){
+    tower(x,-349,27,19,rand(58,109),2,false)
+    if(x)tower(x,169,24,19,rand(44,84),1,false)
+  }
   seed=originalSeed
   tower(0,98,18,19,40,1,false)
   flush(finish({map:map(skin,8),emissiveMap:map(glow,8),emissive:0xffffff,
@@ -60086,7 +60258,7 @@ function createDistrict(scene) {
   // Low, stepped saloons use the existing instancing pools. Keep both
   // lights physically attached even when seen from the opposite direction.
   function sedan(x,z,dir,index,parked){
-    const y=parked?.016:z<northEnd||z>91?-.02:0
+    const y=parked?.028:0
     const paint=[0x28455f,0xdca42a,0xd3d7cf,0x862f2c][index%4],window=0x122432
     const part=(u,v,t,w,h,d,c,b=metal)=>box(x+u,y+v,z+t*dir,w,h,d,c,b)
     part(0,.005,0,1.69,.008,3.93,0x10171d,trim)
@@ -60113,7 +60285,7 @@ function createDistrict(scene) {
     }
   }
   for(const s of signs){
-    for(const z of [-86,-71,-54,-36,-18.7,4.8,19,37,57,73])lamp(s*15.43,z,z===-18.7||z===4.8)
+    for(const z of [-71,-54,-36,-18.7,4.8,19,37,57])lamp(s*15.43,z,z===-18.7||z===4.8)
     for(const z of [-60,-27,11,40])hydrant(s*14.84,z+(s===1?1:0))
     // Service cabinets and vent stacks replace the former tree pits.
     for(const z of [-42,-32,15,31,53]){
@@ -60124,7 +60296,7 @@ function createDistrict(scene) {
       box(x-.27,.61,z,.14,.07,.76,0xceaf69)
       obstacle(x,z,1.02,.76,1.45)
     }
-    for(const z of [-47,-61,24,58]){
+    for(const z of [-47,-61,24]){
       for(const side of signs){
         const x=s*16.58+side*1.03
         box(x,1.45,z,.1,2.9,.1,steel,metal)
@@ -60146,7 +60318,7 @@ function createDistrict(scene) {
     for(const [i,z] of bays[s<0?0:1].entries())sedan(s*15.02,z,-s,i+(s>0?1:0),true)
     for(const [i,z] of [-278,-294,-311,83.6].entries())
       sedan(s*[10.1,6.1,2.05,10.1][i],z+(s>0?1.34:0),-s,i+(s>0?3:1),false)
-    for(const z of [-81,-73,-49,37,64,76]){
+    for(const z of [-96,-50,34,79]){
       const x=s*15.7
       box(x,.28,z,1.8,.52,1.83,0x384048)
       box(x,1.88,z,.24,3.49,.23,0x342e28)
@@ -60186,8 +60358,53 @@ function createDistrict(scene) {
     }
   }
   for(const s of signs){
-    for(let z=-101;z> -336;z-=17)lamp(s*16.5,z,false,.56)
-    for(const z of [-116,-150,-190,-232,-275])hydrant(s*15.1,z+s)
+    for(let z=-101;z> -336;z-=17)if(!onCrossing(z,1))lamp(s*16.5,z,false,.56)
+    for(const z of [-116,-145,-190,-213,-275])hydrant(s*15.1,z+s)
+  }
+  // Shopfronts mark turns. Warm western arcades and blue eastern ones
+  // are identifiable from both travel directions, even above sign height.
+  for(const {x,z,w,d,h} of buildings){
+    const ax=Math.abs(x),s=Math.sign(x)
+    if(ax>170||ax<14||z< -302||z>118)continue
+    const light=s<0?0xffbe75:0x74cfff
+    const id=(ax>118?7:s<0?6:5),band=h/Math.round(h/3.48)
+    const tz=crossings.find(([c])=>Math.abs(z-c)-d/2<17)
+    if(tz&&tz[0]!==-7){
+      const q=Math.sign(tz[0]-z),edge=z+q*d/2
+      box(x,3.9,edge+q*.71,w*.7,.35,1.7,iron,metal)
+      box(x,3.82,edge+q*1.6,w*.65,.076,.07,light,lit)
+      box(x,band*4,edge+q*.16,w+.06,.44,.36,steel,metal)
+      box(x,band*4,edge+q*.36,w,.08,.08,light,lit)
+      ad((id+2)%4+4,x,4.4,edge+q*.37,w*.34,1.54,q<0?PI:0)
+    }
+    if(ax<44)continue
+    for(const side of signs){
+      if((ax<82&&side<0)||(ax>128&&side>0))continue
+      const q=s*side,edge=x+q*w/2
+      for(const v of [-1,0,1])box(edge+q*.16,h*.5,z+v*(d*.5-.13),.33,h,.26,steel,metal)
+      box(edge+q*.7,3.8,z,1.68,.3,d*.71,iron,metal)
+      box(edge+q*1.56,3.76,z,.07,.084,d*.67,light,lit)
+      box(edge+q*.17,band*3,z,.36,.43,d,steel,metal)
+      box(edge+q*.36,band*3,z,.068,.09,d,light,lit)
+      ad(id,edge+q*.39,4.2,z,d*.29,1.7,q*PI/2)
+      if(side===s)ad(id,edge+q*.39,band*4,z+d*.26,4.2,6.6,q*PI/2)
+    }
+  }
+  // Compact lamps are pooled like the original avenue lights. Keep
+  // support posts strictly on the pavement and away from the corners.
+  for(const s of signs)for(const [l,r] of columns)for(const [a,b] of rows){
+    for(const side of signs){
+      const wall=side<0?l:r
+      if(wall<70||wall>140)continue
+      const x=s*(wall-side*1.25),q=s*side
+      for(const z of [a+6,(a+b)/2,b-6]){
+        box(x,3.13,z,.16,6.26,.16,iron,metal)
+        box(x,.47,z,.34,.94,.34,steel,metal)
+        box(x+q*.75,6.23,z,1.8,.18,.24,steel,metal)
+        box(x+q*1.36,6.09,z,.88,.14,.32,0xffdfb7,lamps)
+        lightHeads.push([x+q*1.36,6.01,z])
+      }
+    }
   }
   flush(new T.MeshBasicMaterial({map:map(posters,8),color:new T.Color(2.22,2.22,2.22)}))
   batch(stone,false,true);batch(trim);batch(lit,true);batch(lamps,true);batch(interior,true)
@@ -60265,7 +60482,7 @@ function createDistrict(scene) {
     express.visible=Math.abs(express.position.x)<42
   }
   update(0,0)
-  return {blocks,facades,update,streetExtensions}
+  return {blocks,facades,buildings,bounds,update,streetExtensions}
 }
 
 return createDistrict})()
@@ -60825,11 +61042,11 @@ function createRites(scene) {
 return createRites})()
 ;
 const createWind=(()=>{
-// A spatial wind bed and four one-shot effects. The caller owns the context.
+// A spatial wind bed and short impact cues. The caller owns the context.
 function createWind(){
   const {sin,cos,PI,max,min,exp}=Math, tau=PI*2
   const unit=x=>min(1,max(0,+x||0))
-  const gaps={lash:.1,taut:.2,cut:.12,zip:.19,ready:.48,lift:.33,slam:.38,crunch:.113}
+  const gaps={lash:.1,pin:.075,taut:.16,pass:.28,cut:.1,zip:.19,ready:.48,lift:.33,slam:.38,crunch:.113}
   const cache=new WeakMap()
   let rig=null,seed=276143
   // Audio variation must not advance the simulation's random stream.
@@ -60952,15 +61169,19 @@ function createWind(){
       v.filter.frequency.setTargetAtTime(hz,t,.053)
       v.pan.pan.setTargetAtTime(azimuth,t,.039)
     }
-    steer(0,116+36*s+21*pass,(.59*s+.176*c+.17*g)*gusts,.068*side,.099)
-    steer(1,208+169*s+92*pass+350*g,(.31*s+.114*c+.189*g)*(.78+.22*pass),.63*side,.05)
-    steer(2,433+267*c+164*s-121*pass,(.152*s+.097*c)*(.77-.22*pass),-.72*side,.083)
+    // Let the narrow, high hiss appear only on a fast pass. The low
+    // pressure component lingers briefly after the ribs of the parasol
+    // open. This preserves contrast with the quiet apex of the swing.
+    const pressure=g*g,edge=pressure*g
+    steer(0,116+36*s+21*pass+29*pressure,(.59*s+.176*c+.125*pressure)*gusts,.068*side,.1)
+    steer(1,208+169*s+92*pass+375*g,(.31*s+.114*c+.082*g+.135*pressure)*(.78+.22*pass),.63*side,.045)
+    steer(2,433+267*c+164*s-121*pass+390*pressure,(.152*s+.097*c+.11*pressure)*(.77-.22*pass),-.72*side,.067)
     steer(3,(302+c*c*913+s*244)*(1+.081*pass+.022*sin(t*14.7)),
       (.18*c+.136*s)*gusts,.47*sin(phase+.72),.054)
-    steer(4,1450+1040*c+670*s+1740*g+427*pass,
-      (.031*s+.024*c+.055*g)*gusts,-.54*cos(phase+.39),.036)
+    steer(4,1450+1040*c+670*s+2030*pressure+427*pass,
+      (.031*s+.024*c+.014*g+.055*edge)*gusts,-.54*cos(phase+.39),.031)
   }
-  function cue(name,power=1){
+  function cue(name,power=1,bank=0){
     const r=rig
     if(!r || r.quiet || !Object.hasOwn(gaps,name) || r.ctx.state==='closed')return
     const ctx=r.ctx,t=ctx.currentTime
@@ -61008,26 +61229,39 @@ function createWind(){
       src.playbackRate.value=rate*speed
       play(src,src,delay,.72/(rate*speed),.009,level,x,-.64*x,0)
     }
-    const side=rnd()<.5?-1:1
+    const side=bank?Math.sign(bank):rnd()<.5?-1:1
     switch(name){
       case 'lash':
         rush(0,.115,.002,780,5400,.26,-.25*side,.36*side,2.6)
         rush(.046,.18,.008,4230,1280,.15,.14*side,.8*side,4.8)
-        thump(.086,.126,313,105,.063)
+        break
+      case 'pin':
+        // The line reaches the wall sooner on a dive. Fire on contact.
+        thump(0,.087,313,138,.044)
         break
       case 'taut':
-        thump(0,.26,154,48,.157)
-        rush(0,.13,.004,3160,520,.21,.22,-.21)
-        rush(.015,.44,.024,540,113,.32,-.17,.11)
+        // A strand snapping into tension has a short, rising edge and
+        // a softer low recoil. Leave a gap before the wind at the nadir.
+        rush(0,.084,.002,1670,5340,.32,.18*side,-.13*side,3.4)
+        thump(.003,.127,482,845,.052)
+        thump(.006,.19,157,68,.114)
+        rush(.011,.225,.012,760,171,.27,-.14*side,.1*side)
+        break
+      case 'pass':
+        // A lateral Doppler sweep instead of another percussive hit.
+        rush(0,.287,.023,1650,369,.26,-.39*side,.55*side,1.24)
+        rush(.012,.32,.036,430,133,.28,-.15*side,.31*side,.84)
         break
       case 'cut':
-        rush(0,.084,.002,4900,1050,.143,.07,-.29*side)
-        rush(.016,.32,.018,920,2680,.166,-.26*side,.61*side,2.5)
+        // A tiny downward flick reads even over the fast wind bed.
+        rush(0,.089,.002,5520,790,.227,.07,-.29*side)
+        thump(.001,.069,915,334,.033)
+        rush(.012,.236,.016,920,2680,.156,-.26*side,.61*side,2.5)
         break
       case 'zip':
-        thump(0,.31,213,58,.18)
-        rush(.002,.39,.027,365,3870,.55,-.76*side,.79*side,3.2)
-        rush(.055,.48,.041,2160,179,.46,.85*side,-.73*side)
+        thump(0,.21,213,73,.114)
+        rush(.002,.29,.018,495,4330,.52,-.62*side,.67*side,3.2)
+        rush(.046,.366,.03,2160,250,.36,.72*side,-.57*side)
         break
       case 'ready':
         // Inhale and close sharply, like air snapping through tightened cloth.
@@ -61406,6 +61640,56 @@ function scaresAlive(dt){
  for(let i=scars.length-1;i>=0;i--)if((scars[i].time-=dt)<=0)scars.splice(i,1)
  return scars
 }
+// Street solids are shared by landing, flight, the camera and blood silk.
+// The train has one consistent overhead clearance even between carriages.
+const viaduct=[-1,1].map(s=>({x:s*16.15,z:48,w:2.1,d:4.5,h:6.15}))
+function insideDeck(p,r=0){return abs(p.z-48)<3.36+r&&abs(p.x)<24+r}
+function deckRay(a,b,pad=0){
+ const start=V(a.x,a.y-6.15,a.z),end=V(b.x,b.y-6.15,b.z)
+ if(max(a.y,b.y)<6.15-pad)return 1
+ if(a.y<6.15-pad){
+  const t=(6.15-pad-a.y)/(b.y-a.y)
+  start.lerp(end,t)
+  return t+(1-t)*cameraHit(start,end,{x:0,z:48,w:48,d:6.72,h:5},pad)
+ }
+ if(b.y<6.15-pad){
+  const t=(a.y-6.15+pad)/(a.y-b.y)
+  end.lerp(start,1-t)
+  const hit=cameraHit(start,end,{x:0,z:48,w:48,d:6.72,h:5},pad)
+  return hit===1?1:t*hit
+ }
+ return cameraHit(start,end,{x:0,z:48,w:48,d:6.72,h:5},pad)
+}
+function streetBlocked(a,b){
+ for(const o of streetSolids)if(cameraHit(a,b,o,.06)<.9999)return true
+ return deckRay(a,b,.06)<.9999
+}
+const streetSolids=[...district.buildings,...viaduct]
+function resolveStreet(p,v,r){
+ const bounds=district.bounds
+ let hit=false
+ function slide(axis,edge,normal){
+  p[axis]=edge
+  if(v&&v[axis]*normal<0){
+   if(abs(v[axis])>3)hit=true
+   v[axis]=0
+  }
+ }
+ if(p.x<bounds.minX)slide('x',bounds.minX,1)
+ if(p.x>bounds.maxX)slide('x',bounds.maxX,-1)
+ if(p.z<bounds.minZ)slide('z',bounds.minZ,1)
+ if(p.z>bounds.maxZ)slide('z',bounds.maxZ,-1)
+ for(const o of streetSolids){
+  if(p.y>o.h+.08)continue
+  const dx=p.x-o.x,dz=p.z-o.z,rx=o.w*.5+.38+r,rz=o.d*.5+.38+r
+  const ox=rx-abs(dx),oz=rz-abs(dz)
+  if(ox<=0||oz<=0)continue
+  if(ox<oz)slide('x',o.x+Math.sign(dx||1)*rx,Math.sign(dx||1))
+  else slide('z',o.z+Math.sign(dz||1)*rz,Math.sign(dz||1))
+ }
+ if(insideDeck(p,r))p.y=p.y<7.4?min(p.y,3.54):max(p.y,11.7)
+ return hit
+}
 function blockPush(p,r,hero=false){
  for(const o of obstacles){
   if(o.hp<=0||o.carried)continue
@@ -61416,7 +61700,8 @@ function blockPush(p,r,hero=false){
   if(X<Z)p.x+=Math.sign(dx||1)*X
   else p.z+=Math.sign(dz||1)*Z
  }
- p.x=clamp(p.x,-18.6,18.6);p.z=clamp(p.z,-32,20)
+ if(hero)resolveStreet(p,player.v,r)
+ else{p.x=clamp(p.x,-18.6,18.6);p.z=clamp(p.z,-32,20)}
 }
 // Shared pose, independent plated silhouette. +Z is the backpack side.
 function sentinelHull(b,walk,aim,warning,cold){
@@ -62644,7 +62929,11 @@ const skyBook=(()=>{
    g.hide();live.delete(a);pool.push(g)
   }
   return {
-   init(a){live.set(a,pool.pop()||layer(limit));init(a)},
+   init(a){
+    if(a.target&&streetBlocked(a.origin,a.p))a.target=null
+    spellStop(a.origin,a.p)
+    live.set(a,pool.pop()||layer(limit));init(a)
+   },
    step(a,dt){if(live.has(a))step(a,dt)},
    draw(a,dt,t){const g=live.get(a);if(!g)return;g.start();paint(a,g,t);g.end()},
    finish(a){release(a)},
@@ -62656,7 +62945,7 @@ const skyBook=(()=>{
   for(const e of foes){
    if(!alive(e)||ignore?.has(e))continue
    const q=aimHeight(e),d=point.distanceTo(q)
-   if(d<score&&!cameraOccluded(origin,q)){best=e;score=d}
+   if(d<score&&!cameraOccluded(origin,q)&&!streetBlocked(origin,q)){best=e;score=d}
   }
   return best
  }
@@ -62699,6 +62988,8 @@ const skyBook=(()=>{
   else if(a.mark)a.mark=nearest(b.goal,6,null,prev)
   b.at.lerpVectors(a.origin,b.goal,u).addScaledVector(b.side,b.sign*sin(PI*u)*1.38)
   b.at.y+=sin(PI*u)*.91
+  const blocked=streetBlocked(prev,b.at)
+  if(blocked)spellStop(prev,b.at)
   if(prev.distanceToSquared(b.at)>.006){
    b.trail.push(b.at.clone())
    if(b.trail.length>14)b.trail.shift()
@@ -62708,9 +62999,9 @@ const skyBook=(()=>{
   for(const e of foes){
    if(!alive(e))continue
    const q=aimHeight(e),k=clamp(q.clone().sub(prev).dot(path)/length)
-   if(k<first&&q.distanceToSquared(prev.clone().addScaledVector(path,k))<(.56+.49*e.size)**2){best=e;first=k}
+   if(k<first&&q.distanceToSquared(prev.clone().addScaledVector(path,k))<(.56+.49*e.size)**2&&!streetBlocked(prev,q)){best=e;first=k}
   }
-  if(!best&&u<1)return
+  if(!best&&!blocked&&u<1)return
   b.hitAt=a.elapsed
   if(best){
    b.at.copy(aimHeight(best))
@@ -62776,10 +63067,10 @@ const skyBook=(()=>{
    if(link.fired||a.elapsed<link.at)continue
    const e=link.target
    link.fired=true
-   if(alive(e)){
-    link.end.copy(aimHeight(e))
+   if(alive(e))link.end.copy(aimHeight(e))
+   if(alive(e)&&!streetBlocked(link.start,link.end)){
     strike(e,(link.root?65:43)*(.66+.34*a.scale),a.dir.clone().setY(0).multiplyScalar(2.5),.63)
-   }
+   }else spellStop(link.start,link.end)
    const p=link.end
    fx.burst('storm',p,1.06)
    if(p.y<3.45){breakStreet(p,2.34,46);rainWake.plume(p,1.56,.75,67)}
@@ -62829,7 +63120,8 @@ const skyBook=(()=>{
    const last=i===8,side=last?0:i%2?1:-1,z=2.2+i*2.45
    const p=floorAt(a.origin).addScaledVector(course,z).addScaledVector(right,side*(1.1+.12*i))
    const origin=up(a.origin,1.05).addScaledVector(course,z*.42).addScaledVector(right,side*3.2)
-   p.x=clamp(p.x,-18.7,18.7)
+   spellStop(floorAt(a.origin),p)
+   spellStop(a.origin,origin)
    a.bombs.push({origin,p,start:.057*i,time:.32+.079*i,last,r:(last?6.4:4.25)*a.scale})
   }
  },a=>{
@@ -62838,7 +63130,7 @@ const skyBook=(()=>{
    b.fired=true
    const {p,r,last}=b
    for(const e of foes){
-    if(!alive(e)||flat(e.p,p)>r+.47*e.size||e.p.y>r+1)continue
+    if(!alive(e)||flat(e.p,p)>r+.47*e.size||e.p.y>r+1||streetBlocked(p,aimHeight(e)))continue
     const old=a.wounds.get(e)||0
     const amount=min(155-old,(last?89:54)*(.76+.24*a.scale))
     if(amount<1)continue
@@ -62886,7 +63178,7 @@ const skyBook=(()=>{
  // The wind seals close from the outside in. Pull enemies toward the eye
  // before its expansion knocks them back through the collapsing sigils.
  const tempest=art(3700,a=>{
-  a.eye=floorAt(a.p);a.eye.x=clamp(a.eye.x,-18.6,18.6)
+  a.eye=spellStop(floorAt(a.origin),floorAt(a.p))
   a.range=8.4+5.2*a.scale;a.pulses=0;a.flash=false
   fx.burst('dash',a.eye,2.1)
  },(a,dt)=>{
@@ -62895,7 +63187,7 @@ const skyBook=(()=>{
   const pulse=a.elapsed>=.24+.41*a.pulses&&a.pulses<3
   if(pulse){a.pulses++;rainWake.plume(c,r*.63,.84,138);rattle(.12);light(up(c,2),sun,93)}
   for(const e of foes){
-   if(!alive(e)||flat(e.p,c)>r+.4*e.size)continue
+   if(!alive(e)||flat(e.p,c)>r+.4*e.size||streetBlocked(c,aimHeight(e)))continue
    const dir=c.clone().sub(e.p).setY(0).normalize()
    if(burst){
     strike(e,82+55*a.scale,dir.multiplyScalar(-15),.83,true)
@@ -63003,6 +63295,7 @@ function selectSpell(i){
  if(!spellBook[i]||mode==='end'||mode==='pause'||portrait.active)return
  if(player.casting){message('松开释放后再切换法术');return}
  if(spellIndex===i)return
+ if(air.active){castId=null;air.buffered=-1}
  spellIndex=i
  if(!air.active&&storm)message('下一式 · '+spellBook[i].name,.85)
  if(mode==='play')SFX.play('select')
@@ -63069,18 +63362,22 @@ const spellKeys=spellBook.map((spec,i)=>{
 const groundIcons=spellKeys.map(b=>b.innerHTML)
 const airGauge=$('#airspeed')
 function flightLabels(on){
- const swing=on&&air.swing,catchable=swing||air.recover
+ const swing=on&&air.swing,catchable=swing
  game.classList.toggle('silk',swing)
- nice($('#fly').firstChild,on?'归航 ':'血线 ')
- $('#fly').title=on?'返回战斗街口降落，途中可取消':'自动连荡 · 手动按住空格，松开抛出 · U 御风'
+ nice($('#fly').firstChild,on&&!swing?(air.landing?'取消降落 ':'降落 '):'血线 ')
+ const key=on&&!swing?'U':'G'
+ nice($('#fly kbd'),key)
+ $('#fly').setAttribute('aria-keyshortcuts',key)
+ $('#fly').title=on&&!swing?'降落，途中可取消':'按住挂线，松手抛出 · U 御风'
  nice($('#jump'),on?catchable?'牵线':'撑伞':'跳跃')
  nice($('#evade'),on?swing?'收线':'蹬阵':'瞬步')
  nice(UI.bars.lastChild,on?swing?' 收线':' 蹬阵':' 瞬步')
  UI.guide.innerHTML=on?(catchable?
-  '<span><kbd>空格</kbd>按住连荡 · 松开抛出</span><span><kbd>A D</kbd>选边</span><span><kbd>W S</kbd>变速</span><span><kbd>X</kbd>俯冲</span><span><kbd>左键</kbd>施法</span>':
+  '<span><kbd>空格</kbd>抓线 · 松手抛出</span><span><kbd>WASD</kbd>摆向</span><span><kbd>右键拖动</kbd>选点</span><span><kbd>X</kbd>俯冲</span><span><kbd>左键</kbd>施法</span>':
   '<span><kbd>W</kbd>加速</span><span><kbd>A D</kbd>转向</span><span><kbd>S</kbd>悬停</span><span><kbd>X</kbd>俯冲</span><span><kbd>空格</kbd>撑伞</span><span><kbd>左键</kbd>施法</span>'):normalHint
 }
 function switchBook(on){
+ air.buffered=-1
  if(on){air.groundSlot=spellIndex;spellIndex=air.airSlot;spellBook=skyBook}
  else{air.airSlot=spellIndex;spellIndex=air.groundSlot;spellBook=groundBook}
  game.classList.toggle('flying',on)
@@ -63099,20 +63396,22 @@ function switchBook(on){
 function airBar(h){
  const spec=skyBook[spellIndex]
  const v=air.swing?hypot(h.v.x,h.v.z,h.vy):h.v.length()
- const phase=air.bend?'回旋':air.dive>.5?'俯冲':air.kick>.2?'疾引':air.anchor?
-  air.hookAge<.1?'出线':air.low?'扬起':air.tension>.29?'绷紧':'牵引':h.vy>0?'抛出':'下落'
- const status=air.landing?'归航':air.swing?phase:air.age<.45?'踏阵':air.bend?'回旋':air.surge>0?'借风升空':air.flare>0?'拉升':air.updraft>.27?'上升气流':v<3?'悬停':h.p.y<2.15?'贴地掠行':air.dive>.4?'俯冲':air.sail>.42?'乘风':'滑翔'
+ const phase=air.dive>.5?'俯冲':air.kick>.2?'疾引':air.anchor?
+  air.hookAge<air.catchTime?'出线':air.snap>.33?'绷紧':air.glideRush>.24&&abs(air.phase)<.21?'掠过':air.phase>.16?'扬起':air.tension>.29?'摆荡':'牵引':air.catchWind>.38?'迎风':h.vy>0?'抛出':'下落'
+ const status=air.landing?'降落':air.swing?phase:air.age<.45?'踏阵':air.surge>0?'借风升空':air.flare>0?'拉升':air.updraft>.27?'上升气流':v<3?'悬停':h.p.y<2.15?'贴地掠行':air.dive>.4?'俯冲':air.sail>.42?'乘风':'滑翔'
  nice(airGauge.querySelector('b'),String(Math.round(v*3.6)))
  nice(airGauge.querySelector('em'),status)
- nice(airGauge.querySelector('small'),'高度 '+h.p.y.toFixed(1)+' m　'+(air.landing?'G 取消归航':air.swing?('连荡 × '+air.chain+(air.auto?'　自动':'')):air.recover?'按住空格再牵线':(air.updraft>.18?'按空格借风上升':air.dropped>1?'松开 X 再撑伞':'穿过青色风柱')))
- airGauge.querySelector('i').style.setProperty('--speed',clamp(v/(air.swing?38:28))*100+'%')
+ const silkHint=air.anchor?'松手抛出':keys.has('KeyX')?
+  (silk.buffer>0?'松开俯冲接线':'结束俯冲再抓'):air.nextHook?'按住再抓':'转向楼面'
+ nice(airGauge.querySelector('small'),'高度 '+h.p.y.toFixed(1)+' m　'+(air.landing?'U 取消降落':air.swing?silkHint:(air.updraft>.18?'按空格借风上升':air.dropped>1?'松开 X 再撑伞':'穿过青色风柱')))
+ airGauge.querySelector('i').style.setProperty('--speed',clamp(v/(air.swing?50:28))*100+'%')
  nice($('#spell'),spec.name);nice(UI.actions,spec.hint);nice($('#chant'),spellIndex?'施法':'连射')
  $('#chant').style.setProperty('--castHue',spellTint(spec))
  spellKeys.forEach((b,i)=>{
   const cd=air.cd[i]
   b.setAttribute('aria-pressed',String(i===spellIndex))
   b.classList.toggle('executing',cd>0)
-  nice(b.querySelector('small'),cd>0?cd.toFixed(1):'')
+  nice(b.querySelector('small'),air.buffered===i?'蓄势':cd>0?(Math.ceil(cd*10)/10).toFixed(1):'')
  })
 }
 let lastSpellState=''
@@ -63139,7 +63438,7 @@ function actionBar(h,full){
  nice($('#chant'),storm?live.finisher:h.casting?'松开':'吟唱')
 }
 UI.bars.innerHTML='<i><b></b></i><i><b></b></i> <kbd>Shift</kbd> 瞬步'
-const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>点按跳跃 · 长按荡线</span><span><kbd>左键</kbd>吟唱</span><span><kbd>右键拖动</kbd>环视</span><span><kbd>Q</kbd>锁定</span><span><kbd>R</kbd>回正</span>'
+const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>点按跳跃 · 长按牵线</span><span><kbd>左键</kbd>吟唱</span><span><kbd>右键拖动</kbd>环视</span><span><kbd>Q</kbd>锁定</span><span><kbd>R</kbd>回正</span>'
 UI.guide.innerHTML=normalHint
 const stars=Array.from(document.querySelectorAll('#blinks b'))
 const tmp=V()
@@ -63237,7 +63536,7 @@ function pause(){
  WarAudio.scene(false);music.pause()
  $('#panel').hidden=false;$('#resume').hidden=false
  nice($('h2'),'暂停')
- $('article p').innerHTML=air.swing?'按住空格，向楼面打出血线。松开时沿切线飞出，再按可接下一栋楼。<br>低处放手冲得远，上扬时放手飞得高。一直按住会自动换线。<br>A / D 指定挂线方向，W 加速，S 减速，Shift 快速收线，X 断线俯冲。<br>1–4 切换空战法术，左键或 J 施放。G 自动归航。':air.active?'G 降落，W 加速，S 悬停，A / D 压弯，Shift 蹬阵冲刺。<br>按住 X 收伞俯冲，松开后马上按空格撑伞，用速度换高度。<br>穿过青色气流借风上升。飞过高架时，可从桥下掠过或从车顶越过。<br>1–4 换空战法术，左键或 J 施放。第 1 式可按住连射。<br>Q 锁定，拖动右键环视，R 回正。':'按住空格荡血线，松开抛出。G 自动连荡，U 御风飞行。<br>按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>Q 或中键锁定及解锁，Tab 或滚轮换敌，R 回正，Z 切换鼠标跟随。'
+ $('article p').innerHTML=air.swing?'按住空格或 G 挂住一面墙。松开沿切线飞出，再按可抓新位置。<br>右键拖动或方向键改变视线。WASD 摆向，Shift 收线，X 断线俯冲。<br>弧底放手贴街冲刺，上扬时松手越过路口。<br>1–4 切换空战法术，左键或 J 施放。U 撑伞。':air.active?'U 降落，W 加速，S 悬停，A / D 压弯，Shift 蹬阵冲刺。<br>按住 X 收伞俯冲，松开后马上按空格撑伞，用速度换高度。<br>穿过青色气流借风上升。飞过高架时，可从桥下掠过或从车顶越过。<br>1–4 换空战法术，左键或 J 施放。第 1 式可按住连射。<br>Q 锁定，拖动右键环视，R 回正。':'按住空格或 G 抓一根血线，松开抛出，再按重新选点。U 御风飞行。<br>按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>Q 或中键锁定及解锁，Tab 或滚轮换敌，R 回正，Z 切换鼠标跟随。'
  nice($('#stats'),'右键拖动或方向键环视　 ·　 C 切换镜头　 ·　 B 切换角色材质　 ·　 M 声音　 ·　 F 全屏')
 }
 function finish(won){
@@ -63281,7 +63580,7 @@ function reset(){
  player.p.set(0,0,12);player.v.set(0,0,0);player.dest.set(0,0,-6)
  player.dashDir.set(0,0,0);movement.set(0,0,0)
  Object.assign(player,{hp:120,yaw:0,casting:false,charge:0,release:0,dash:0,safe:0,stacks:2,hurt:0,recovery:0,
-   floating:0,jump:0,vy:0,coil:0,land:0,jumpBuffer:0,grounded:true,walk:0,moveX:0,moveZ:0,mps:0,lookAhead:0})
+   floating:0,jump:0,vy:0,coast:0,coil:0,land:0,jumpBuffer:0,grounded:true,walk:0,moveX:0,moveZ:0,mps:0,lookAhead:0})
  time=elapsed=countdown=chain=combo=record=kills=damage=broken=stage=stageKills=casts=slow=halt=shake=slam=whiteout=age=look=0
  clearSpells();storm=forced=locked=null;rainWake.clear()
  keys.clear();joystick.set(0,0,0);fx.clear();wind.stop();WarAudio.cancel()
@@ -63308,13 +63607,32 @@ function spawn(){
 // The brass diamond is a soft suggestion. Only the player can ask for
 // orbit movement. A spell in flight never owns either the next lock or input.
 function aimHeight(e){return up(e.p,e.kind==='drone'?0:1.28*e.size)}
+function inCordon(p){return abs(p.x)<=18.6&&p.z>=-32&&p.z<=20}
+// Stop a cast on the near side of a facade, never at a point found by
+// pushing its end out through the opposite wall. Ground casts stay level.
+function spellStop(from,p){
+ const b=district.bounds
+ p.x=clamp(p.x,b.minX,b.maxX);p.z=clamp(p.z,b.minZ,b.maxZ)
+ if(streetBlocked(from,p)){
+  const end=p.clone()
+  let lo=0,hi=1
+  for(let i=0;i<10;i++){
+   const t=(lo+hi)*.5
+   if(streetBlocked(from,p.lerpVectors(from,end,t)))hi=t
+   else lo=t
+  }
+  p.lerpVectors(from,end,max(0,lo-.12/max(.12,from.distanceTo(end))))
+ }
+ resolveStreet(p,null,.12)
+ return p
+}
 function canAim(e,wide=false){
  if(!e||e.dead||e.carried)return false
  const {d,ang}=heroThreat(e)
  if(d>35||abs(ang)>(wide?1.32:.76))return false
  const at=aimHeight(e),point=at.clone().project(camera)
  if(point.z<0||point.z>1||abs(point.x)>(wide?1:.91)||abs(point.y)>1)return false
- return !cameraOccluded(camera.position,at)
+ return !cameraOccluded(camera.position,at)&&!streetBlocked(up(player.p,1.2),at)
 }
 function preferredTarget(wide){
  let best=null,rank=Infinity
@@ -63386,8 +63704,8 @@ function releaseSpell(){
  const p=target()
  player.casting=false;player.release=1
  const q=player.charge,level=q>=.999?2:q>=.37?1:0,life=[2.25,3.9,6.15][level]
+ spellStop(ground(player.p),p)
  player.dest.copy(p)
- p.x=clamp(p.x,-18,18);p.z=clamp(p.z,-31,19)
  const scale=[.39,.68,1][level]
  const spec=spellBook[spellIndex],dir=ground(p).sub(ground(player.p))
  if(dir.lengthSq()<.001)dir.copy(front(player.yaw))
@@ -63417,7 +63735,7 @@ function updateLift(h,dt){
  if(!targetLift&&h.floating<.025)h.floating=0
  h.land=max(0,h.land-dt*5.4)
  if(h.jumpBuffer>0&&!h.jump&&h.floating<.32){
-  h.coil=.001;h.jumpBuffer=0
+  h.coil=.001;h.jumpBuffer=0;h.coast=0
  }
  h.jumpBuffer=max(0,h.jumpBuffer-dt)
  if(h.coil>0){
@@ -63469,7 +63787,7 @@ function dash(){
  if(mode!=='play'||h.dash>.01||h.stacks<1)return
  keyMotion()
  const move=movement.lengthSq()>.002?movement:forced?front(look).negate():front(h.yaw)
- h.dashDir.copy(move).normalize();h.dash=.32;h.safe=.47;h.stacks--
+ h.dashDir.copy(move).normalize();h.dash=.32;h.coast=0;h.safe=.47;h.stacks--
  h.v.multiplyScalar(.3)
  fx.burst('dash',h.p,1.22);WarAudio.cast({form:'dash'},0)
  if(foes.some(e=>e.warn>0&&e.warn<.33&&flat(e.aim,h.p)<e.area+.6)){
@@ -63500,6 +63818,7 @@ function hit(e,n,heavy){
 function strike(e){
  const boss=e.kind==='boss',q=e.aim
  const p=up(e.p,e.kind==='drone'?.15:1.34*e.size)
+ if(streetBlocked(p,q))return
  if(boss){
   fx.bolt(up(q,34),q,'enemy',.21)
   fx.burst('enemy',q,3.1);boom(.48,q,'fire');crack(q,3.1);wreck(q,3.5,47)
@@ -63508,53 +63827,115 @@ function strike(e){
   WarAudio.element('fire',0,true)
  }
  // Jumping clears low strikes. The boss lightning fills the column.
- if(flat(player.p,q)<=e.area&&player.safe<=0&&(boss||(air.active?abs(player.p.y-q.y)<1.8:!player.jump||player.p.y<.88))){
+ if(flat(player.p,q)<=e.area&&player.safe<=0&&(boss||(air.active?abs(player.p.y-q.y)<1.8:!player.jump||player.p.y<.88))&&!streetBlocked(q,up(player.p,1))){
   const amount=boss?25:e.kind==='guard'?16:9
   player.hp=max(0,player.hp-amount);player.hurt=1;player.safe=.61;rattle(.4);WarAudio.hurt(0,amount)
   if(!player.hp)finish(false)
  }
 }
+// The drone's hull needs more clearance around corners than its shots.
+function droneBlocked(from,to){
+ for(const o of streetSolids)if(cameraHit(from,to,o,.94)<1)return true
+ return false
+}
+// All patrol drones share a reverse search through tower and pier footprints.
+// Rebuild only when a blocked pursuit crosses into a new two-metre cell.
+// A padded border keeps the four-neighbour search from wrapping at an edge.
+const droneDetour=(()=>{
+ const b=district.bounds,s=2,w=Math.ceil((b.maxX-b.minX)/s)+2,h=Math.ceil((b.maxZ-b.minZ)/s)+2
+ const map=new Int32Array(w*h),next=map.slice(),queue=map.slice(),steps=[1,-1,w,-w]
+ const x=i=>b.minX+(i%w-.5)*s,z=i=>b.minZ+(Math.floor(i/w)-.5)*s
+ const id=p=>clamp(1+Math.floor((p.x-b.minX)/s),1,w-2)+w*clamp(1+Math.floor((p.z-b.minZ)/s),1,h-2)
+ for(let i=0;i<w*h;i++)if(i<w||i>=w*(h-1)||i%w===0||i%w===w-1)map[i]=-1
+ for(const o of streetSolids){
+  const r=o.w*.5+1.05,d=o.d*.5+1.05
+  const left=max(1,Math.ceil((o.x-r-b.minX)/s+.5)),right=min(w-2,Math.floor((o.x+r-b.minX)/s+.5))
+  if(right<left)continue
+  for(let j=1;j<h-1;j++)if(abs(z(j*w)-o.z)<d)map.fill(-1,j*w+left,j*w+right+1)
+ }
+ function cell(p){
+  const at=id(p)
+  if(!map[at])return at
+  let best=0,dist=Infinity
+  for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){
+   const i=at+v*w+u
+   if(map[i]!==0)continue
+   const q=(x(i)-p.x)**2+(z(i)-p.z)**2
+   if(q<dist){dist=q;best=i}
+  }
+  return best
+ }
+ let goal=0
+ const point=V()
+ return p=>{
+  const end=cell(player.p)
+  let at=cell(p)
+  if(!end||!at)return heading(p,player.p)
+  if(goal!==end){
+   goal=end;next.set(map);next[goal]=queue[0]=goal
+   for(let i=0,n=1;i<n;i++){
+    const cur=queue[i]
+    for(const d of steps)if(!next[cur+d]){next[cur+d]=cur;queue[n++]=cur+d}
+   }
+  }
+  // Look through the next few cells without cutting across a corner.
+  for(let k=0;k<4&&at!==goal&&next[at]>0;k++){
+   const j=next[at]
+   if(droneBlocked(p,point.set(x(j),p.y,z(j))))break
+   at=j
+  }
+  return heading(p,point.set(x(at),p.y,z(at)))
+ }
+})()
 function enemyStep(e,dt){
  e.flash=max(0,e.flash-dt);e.stun=max(0,e.stun-dt)
  e.flinch*=exp(-dt*7)
  if(e.dead){e.deadT+=dt;e.p.addScaledVector(e.force,dt);return}
  if(e.carried)return
  const boss=e.kind==='boss',guard=e.kind==='guard',drone=e.kind==='drone',gun=e.kind==='gun'
- const d=flat(e.p,player.p),a=heading(e.p,player.p)
- e.yaw+=turn(e.yaw,a)*blend(7,dt)
+ const d=flat(e.p,player.p),outside=!inCordon(player.p)||!inCordon(e.p)
+ const chase=drone&&(air.active||outside)
  if(drone)e.p.y=lerp(e.p.y,2.86+sin(time*1.9+e.phase)*.33+(air.active?max(0,player.p.y-2.3):0),blend(3.5,dt))
+ const hidden=outside&&(!drone&&d>40||streetBlocked(aimHeight(e),up(player.p,1)))
+ // Leave the span before changing decks, even if the rider is directly
+ // overhead and both positions occupy the same cell of the street grid.
+ const exitDeck=chase&&insideDeck(e.p,2.5)&&(player.p.y>11?e.p.y<11.6:player.p.y<5&&e.p.y>5.8)
+ const route=exitDeck||outside&&chase&&(hidden||d>12&&droneBlocked(e.p,player.p))
+ const a=exitDeck?(e.p.z<48?0:PI):route?droneDetour(e.p):heading(e.p,player.p)
+ e.yaw+=turn(e.yaw,a)*blend(7,dt)
  if(mode!=='play')return
  e.phase+=dt*6
  if(e.force.lengthSq()>.01){e.p.addScaledVector(e.force,dt);e.force.multiplyScalar(exp(-dt*5))}
+ if(chase&&(e.stun>0||e.warn>0))resolveStreet(e.p,e.force,.57)
+ if(!chase&&!inCordon(e.p))blockPush(e.p,.36*e.size)
  if(e.stun>0||storm&&flat(e.p,storm.p)<storm.radius*.83&&boss&&storm.elapsed<1.2){e.walk=0;return}
  if(e.warn>0){
   e.warn-=dt;e.walk=0
   if(e.warn<=0)strike(e)
   return
  }
+ // Ground troops guard their junction. They do not march into a blind wall
+ // or spend all their cooldowns on targets across the district.
+ if(hidden&&!drone){e.walk=0;return}
  const reach=boss?14:guard?2.3:gun?19:drone?12:8
- const go=d>reach?1:d<reach*.6?-.44:0
- const chase=drone&&(air.active||e.p.z<-32||e.p.z>20)
+ const go=route||d>reach?1:d<reach*.6?-.44:0
  const speed=guard?4.3:chase?lerp(5.5,17,ease((d-11)/21)):drone?3.5:boss?2.1:2.45
  e.walk=abs(go);e.p.addScaledVector(front(a),dt*speed*go)
- if(!guard)e.p.addScaledVector(side(a),dt*sin(time*.95+e.max+e.phase*.05+e.p.z*.2)*1.2)
+ if(!guard&&!route)e.p.addScaledVector(side(a),dt*sin(time*.95+e.max+e.phase*.05+e.p.z*.2)*1.2)
  for(const other of foes)if(other!==e&&!other.dead&&!other.carried){
   const dist=flat(e.p,other.p)
   if(dist<2.3)e.p.addScaledVector(front(heading(other.p,e.p)),dt*(2.3-dist)*2.5)
  }
- if(chase){
-  // A patrol drone can follow a rider past the cordon. When the rider
-  // lands it flies back into combat instead of snapping to the boundary.
-  e.p.x=clamp(e.p.x,-13.5,13.5);e.p.z=clamp(e.p.z,-265,78)
-  if(abs(e.p.z-48)<6)e.p.y=e.p.y>7?max(e.p.y,11.7):min(5.2,e.p.y)
- }else blockPush(e.p,.36*e.size)
+ if(chase)resolveStreet(e.p,e.force,.57)
+ else blockPush(e.p,.36*e.size)
  e.cd-=dt
- if(e.cd<=0&&d<(guard?3.6:boss?40:32)&&foes.filter(x=>x.warn>0).length<3){
+ if(!hidden&&e.cd<=0&&d<(guard?3.6:boss?40:32)&&foes.filter(x=>x.warn>0).length<3){
   e.aim.copy(ground(player.p))
   if(air.active&&!guard&&!boss){
    e.aim.addScaledVector(player.v,drone?.47:.32)
    e.aim.y=max(.06,player.p.y+player.vy*.23)
   }
+  if(streetBlocked(aimHeight(e),e.aim))return
   e.area=boss?4.9:guard?3.6:drone?2.18:1.9
   e.warn=e.windup=boss?1.28:guard?.86:1.02
   e.cd=boss?1.3:range(2,4.45);WarAudio.warning(!guard,0)
@@ -63573,7 +63954,7 @@ function step(dt){
   h.charge=min(1,h.charge+dt/2.12)
   if(h.charge>=1&&prev<1){wind.cue('ready');WarAudio.proc('ward',0)}
  }
- if(silk.pending&&!air.active&&(silk.hold+=dt)>=.16)startSwing(false)
+ if(silk.pending&&!air.active&&(silk.hold+=dt)>=silk.threshold)startSwing()
  if(air.active)stepFlight(h,dt)
  else groundTravel(h,dt)
  stepSkyCasts(dt)
@@ -63588,9 +63969,18 @@ function groundTravel(h,dt){
  const input=raw<.001?0:lerp(raw,min(1,raw*2),slowStep)
  const desired=movement.clone().multiplyScalar(input*speedLimit*(h.casting?.84:1)/(raw||1))
  const reversing=h.v.dot(desired)<-.05
+ if(reversing||h.jumpBuffer||h.casting)h.coast=0
  // Brake first. Steering through zero in one long frame would instantly
  // swap the forward and trailing feet.
- if(reversing&&!h.jump&&h.v.lengthSq()>.14)h.v.multiplyScalar(exp(-25*dt))
+ if(h.coast>0&&!reversing&&!h.casting&&!h.jumpBuffer){
+  // The ground takes speed progressively over a short sliding step.
+  // Keep sideways input responsive throughout the plant.
+  const remain=Math.max(0,1-dt/h.coast)
+  h.v.lerp(desired,1-remain**1.6)
+  h.coast=max(0,h.coast-dt)
+  if(h.coast>.03&&h.v.lengthSq()>64&&h.coast% .045<dt)
+   rainWake.plume(h.p,.21,.24,8,h.v.clone().normalize())
+ }else if(reversing&&!h.jump&&h.v.lengthSq()>.14)h.v.multiplyScalar(exp(-25*dt))
  else h.v.lerp(desired,blend(h.jump?4.8:h.casting?9:!input?15:14,dt))
  if(h.dash>0){
   const prev=h.p.clone()
@@ -63632,8 +64022,10 @@ function updateBattle(dt){
 // independent movement heading. The effect never writes to the input yaw.
 let cinema=true
 const lens={at:V(),eye:V(),drag:null,dragged:false,lastX:0,lastY:0,delta:0}
+const airCut={arm:V(),from:V(),axis:V(0,1,0),mode:-1,left:0}
 function initCamera(){
- Object.assign(lens,{arcFollow:0,pull:0,focus:0,boom:0,height:0,slide:0,follow:0,pitchOffset:0,inputPitch:0,
+ airCut.mode=-1;airCut.left=0
+ Object.assign(lens,{flightPitch:undefined,airOrbit:false,airBank:0,airLength:5.7,arcFollow:0,pull:0,focus:0,boom:0,height:0,slide:0,follow:0,pitchOffset:0,inputPitch:0,
    recenter:0,centerYaw:0,obscured:0,dismissed:null,combat:0,range:13,lookSpeed:0,manual:0,steer:0,swap:0,safeDistance:1,impact:0,drag:null,dragged:false,delta:0,drive:0})
  lens.at.copy(player.p)
  lens.shoulderScale=1;lens.shoulderOffset=0;lens.clearanceLift=0;lens.clearWait=0
@@ -63645,6 +64037,8 @@ function toggleView(){
 }
 function centerView(){
  breakLock()
+ lens.airOrbit=false
+ if(air.swing)air.freeAim=false
  lens.recenter=.65;lens.centerYaw=player.yaw;lens.inputPitch=0
  lens.manual=lens.steer=0
 }
@@ -63656,9 +64050,10 @@ function manualStart(e){
 function steerCamera(yaw,pitch){
  if(abs(yaw)+abs(pitch)<.00001)return
  breakLock()
+ if(air.swing)air.freeAim=true
  lens.manual=1.4;lens.recenter=0
  lens.steer+=yaw
- lens.inputPitch=clamp(lens.inputPitch+pitch,-.54,.67)
+ lens.inputPitch=clamp(lens.inputPitch+pitch,air.swing?-.98:-.54,.67)
  if(storm)lens.dismissed=storm
 }
 function manualMove(e){
@@ -63692,6 +64087,7 @@ function adjustHeading(dt,h){
  const vkey=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'))
  if(key||vkey)steerCamera(key*dt*2.46,vkey*dt*1.23)
  const manual=lens.manual>0||lens.drag!==null&&lens.dragged
+ if(air.active&&(manual||air.freeAim))lens.airOrbit=true
  const explicit=lens.swap>0||lens.recenter>0
  lens.manual=max(0,lens.manual-dt);lens.swap=max(0,lens.swap-dt)
  lens.pitchOffset=lerp(lens.pitchOffset,lens.inputPitch,blend(28,dt))
@@ -63708,13 +64104,21 @@ function adjustHeading(dt,h){
  const zone=explicit?0:forced?.035:.12
  let diff=0
  if(lens.recenter>0)diff=turn(look,lens.centerYaw)
- else if(air.active&&!forced&&!manual)diff=turn(look,air.course+air.rate*.068)
+ else if(air.active&&!forced&&!manual&&!air.freeAim&&!lens.airOrbit){
+  diff=turn(look,air.course+air.rate*.072)
+  if(air.swing){
+   // A turn in progress may lead the camera. Passing the apex backwards
+   // or bouncing off a wall must not trigger a half-turn of the view.
+   const follow=ease((air.speed-3)/11)*(1-ease((abs(diff)-1.23)/1.08))
+   diff=Math.sign(diff)*max(0,abs(diff)-.074)*follow*.65
+  }
+ }
  else if(aim&&d>1.2&&(forced||abs(face)<.9)){
    const rate=forced?ease((d-1.2)/2.2):ease((d-1.55)/3.6)
    diff=rate*Math.sign(face)*max(0,abs(face)-zone)
  }
  lens.recenter=max(0,lens.recenter-dt)
- const maxSpeed=explicit?5.2:air.active?4.5:forced?3.35:1.4
+ const maxSpeed=explicit?5.2:air.swing&&!forced?2.85:air.active?4.5:forced?3.35:1.4
  const goal=clamp((explicit?9:air.active?10.4:forced?6.4:3.35)*diff,-maxSpeed,maxSpeed)
  const steering=lens.steer*blend(52,dt)
  lens.steer-=steering
@@ -63723,11 +64127,7 @@ function adjustHeading(dt,h){
  lens.drive=look
  return {pressure,manual,lateral}
 }
-// district.blocks contains street furniture, not the surrounding buildings.
-// Include the four lobby facades within reach of the boom, leaving the
-// cross street open. Mullions project about 24 cm beyond the glass.
-const cameraWalls=[[-31,-31,22,24],[32,-31,24,24],[-31,16,22,23],[32,16,24,23]]
- .map(([x,z,w,d])=>({x,z,w:w+.5,d:d+.5,h:55}))
+const cameraWalls=streetSolids.map(o=>({...o,w:o.w+.5,d:o.d+.5}))
 // Segment / expanded oriented box. Clip all three slabs, including a
 // descending shot that enters the top rather than a side of an obstacle.
 function cameraHit(a,b,o,pad=0){
@@ -63745,6 +64145,7 @@ function cameraHit(a,b,o,pad=0){
  return enter<=exit?enter:1
 }
 function cameraOccluded(from,to){
+ if(deckRay(from,to)<1)return true
  for(const o of cameraWalls)if(cameraHit(from,to,o)<1)return true
  for(const o of district.blocks)if(o.w>=.8&&cameraHit(from,to,o)<1)return true
  for(const o of props){
@@ -63759,12 +64160,7 @@ function cameraLimit(delta,room,band){
  return x<=1-band?1:x>=1+band?1/x:1/(1+(x-1+band)**2/(4*band))
 }
 function wallFraction(a,b,pad=.21){
- // Taper the outer envelope before the glass corner. Shorten along
- // the boom axis rather than clamping x and z independently.
- const dx=b.x-a.x,dz=b.z-a.z
- const edge=20.9-pad-1.25*max(ease((max(a.z,b.z)-1.35)/2.8),ease((-15.8-min(a.z,b.z))/2.8))
- const roomX=edge-Math.sign(dx)*a.x,roomZ=(dz<0?36.5:23.5)-Math.sign(dz)*a.z
- let stop=min(cameraLimit(dx,roomX,.65),cameraLimit(dz,roomZ,.35))
+ let stop=deckRay(a,b,pad)
  for(const o of cameraWalls)stop=min(stop,cameraHit(a,b,o,pad))
  return stop
 }
@@ -63828,6 +64224,38 @@ function guardCamera(pivot,pos,right,sway,dt){
  eye.y+=lens.clearanceLift
 }
 function framing(dt){
+ // Carry only the old *relative* boom across a mode switch. A world-space
+ // blend would pin the camera behind takeoff and delay manual yaw.
+ const cut=airCut,p=player.p,mode=air.active?(air.swing?2:1):0
+ if(mode!==cut.mode){
+  if(cut.mode!==-1){
+   cut.from.copy(cut.arm)
+   cut.duration=mode===0?.23:mode===2?.14:.17
+   cut.left=cut.duration
+   cut.pitch=camera.rotation.x;cut.roll=camera.rotation.z
+   cut.yaw=turn(cut.look,camera.rotation.y)
+  }
+  cut.mode=mode
+  lens.at.copy(p);lens.height=p.y;lens.clearanceLift=lens.clearWait=0
+  if(!mode){lens.airOrbit=false;lens.airBank=0;lens.airLength=5.7}
+ }
+ frameRig(dt)
+ if(cut.left>0){
+  cut.left=max(0,cut.left-dt)
+  // Do not carry a ground shoulder through a wall behind a takeoff.
+  const alpha=ease(cut.left/cut.duration)*(mode?ease((lens.safeDistance-.16)/.37):1)
+  cameraProbe.copy(cut.from).applyAxisAngle(cut.axis,look).add(p)
+  const pos=camera.position.lerp(cameraProbe,alpha)
+  const center=up(p,1.2),stop=wallFraction(center,pos,.2)
+  if(stop<1)pos.lerpVectors(center,pos,stop)
+  const r=camera.rotation
+  r.set(lerp(r.x,cut.pitch,alpha),r.y+turn(r.y,look+cut.yaw)*alpha,lerp(r.z,cut.roll,alpha),'YXZ')
+  camera.updateMatrixWorld();sky.position.copy(pos)
+ }
+ cut.look=look
+ cut.arm.subVectors(camera.position,p).applyAxisAngle(cut.axis,-look)
+}
+function frameRig(dt){
  const h=player,p=h.p,a=storm
  const {pressure,manual,lateral}=adjustHeading(dt,h)
  if(air.active)return flightCamera(h,dt,manual)
@@ -64955,56 +65383,75 @@ const skyArt=(()=>{
 const air={
  active:false,landing:false,amount:0,speed:0,bank:0,dive:0,sail:0,burst:0,updraft:0,
  wind:V(),columns:[[0,-4,3.65],[-6,-37,4.7],[5,-67,4.6],[7,20,4.2],[-5,62,4.6]].map(([x,z,r])=>({x,z,r})),
- cd:[0,0,0,0],groundSlot:0,airSlot:0
+ cd:[0,0,0,0],buffered:-1,groundSlot:0,airSlot:0
 }
-// Keep the board low in frame, and accelerate the image at its edges.
-// The boom glides over a change in climb rate but never over a missed turn.
+// Lead the fall by pitch, carry its energy through the bottom by FOV,
+// then let the street slip away on the upswing. Neither changes aim yaw.
 function flightCamera(h,dt,manual){
  const a=air,p=h.p,forward=front(look),right=side(look)
- const rush=ease((h.v.length()-5)/21)
- const low=1-ease((p.y-1.4)/4),climb=clamp(h.vy/10,-1,1)
- const focus=forced||(a.swing?null:locked)
- const rail=a.bridge<0?ease((16-abs(p.z-48))/7):0
+ const speed=h.v.length(),rush=ease((speed-5)/23)
+ const fall=ease((-h.vy-2)/25),rise=ease((h.vy-2)/19)
+ const low=1-ease((p.y-1.5)/5.4),skim=low*rush
+ const arc=a.swing?clamp(a.glideRush||0):0
+ const orbit=manual||a.freeAim||lens.airOrbit
+ const focus=forced||(a.swing||orbit?null:locked)
  const attention=manual?0:focus?(forced?1:.56):0
  lens.combat=lerp(lens.combat,attention,blend(5.5,dt))
  const range=focus?flat(focus.p,p):20
  lens.range=lerp(lens.range,range,blend(6.4,dt))
- const tilt=lens.pitchOffset
- lens.slide=lerp(lens.slide,-a.bank*.85,blend(8,dt))
- lens.at.lerp(p,blend(20+14*rush,dt))
- lens.height=lerp(lens.height,p.y,blend(10,dt))
- const pivot=V(lens.at.x,1.25+lerp(lens.height,p.y,.45),lens.at.z)
+ lens.airBank=lerp(lens.airBank,a.bank*(orbit?.29:1),blend(11,dt))
+ lens.slide=lerp(lens.slide,-lens.airBank*.77,blend(10,dt))
+ lens.at.lerp(p,blend(20+16*rush,dt))
+ lens.height=lerp(lens.height,p.y,blend(13+5*fall,dt))
+ // Cap cross-track lag. Full follow lag at 45 m/s would otherwise put
+ // the pivot beyond the player during a quick look backwards.
+ const centre=up(p,1.10),delta=lens.at.clone().sub(p)
+ const along=clamp(delta.dot(forward),-.52,.08)
+ const across=clamp(delta.dot(right),-.17,.17)*(orbit?.28:1)
+ const lift=clamp((lens.height-p.y)*.43,-.42,.56)
  const down=Math.atan2(max(0,p.y-(focus?.p.y||0)),max(5,lens.range))
- const reaching=a.swing&&a.anchor?1-ease((a.hookAge-.18)/.57):0
- const lead=a.swing?.12-.14*climb+.13*a.dive-.28*reaching:clamp(.17+.027*p.y-.078*rush-.091*climb+.095*a.dive,.07,.78)
- const angle=lerp(lead,clamp(down+.056,.08,.94),lens.combat)
- lens.flightPitch=lerp(lens.flightPitch??.22,angle,blend(7,dt))
- const armTilt=clamp(lens.flightPitch+tilt,-.37,1.24)
- const sway=((a.swing?.18: .48)+lens.slide+1.16*lens.combat)*(.65+.35*clamp(aspect-1))
- const length=a.swing?5.64-.78*rush+.31*a.tension+.7*max(0,1.45-aspect):5.62-.92*rush+.45*low+1.08*lens.combat+.75*max(0,1.45-aspect)
- const reach=length*cos(armTilt)
- const pos=pivot.clone().addScaledVector(forward,-reach).addScaledVector(right,sway)
- pos.y=max(.57,pivot.y+length*sin(armTilt)+.55-.35*rush)
- if(rail)pos.y=min(pos.y,lerp(14,5.37,rail))
- if(abs(pos.z-48)<4.3&&a.bridge>0)pos.y=max(11.6,pos.y)
- // The air route continues past the original 52-metre arena. Near a
- // facade retract along the camera arm. Retain vertical aim on closeups.
- // The sidewalk extends past the air lane. Starting there must not
- // collapse an otherwise clear, nearly parallel camera arm to zero.
- const limit=19.25-1.25*ease((-38-p.z)/7)-2.6*ease((-58-p.z)/9)-1.25*ease((p.z-42)/9)
- let room=cameraLimit(pos.x-pivot.x,limit-Math.sign(pos.x-pivot.x)*pivot.x,.46)
- for(const wall of cameraWalls)room=min(room,cameraHit(pivot,pos,wall,.4))
- lens.safeDistance=min(room,lerp(lens.safeDistance,room,blend(8,dt)))
- lens.eye.lerpVectors(pivot,pos,lens.safeDistance)
+ const reaching=a.swing&&a.anchor?1-ease((a.hookAge-.12)/.5):0
+ const swing=.167+.246*fall+.10*a.dive-.143*rise-.112*reaching-.077*skim-.048*arc
+ const glide=clamp(.17+.027*p.y-.078*rush-.091*clamp(h.vy/10,-1,1)+.095*a.dive,.07,.78)
+ const angle=lerp(orbit?.12:a.swing?swing:glide,clamp(down+.056,.08,.94),lens.combat)
+ lens.flightPitch=lerp(lens.flightPitch??.22,angle,blend(orbit?13:8.6,dt))
+ const armTilt=clamp(lens.flightPitch+lens.pitchOffset,a.swing?-.98:-.43,1.24)
+ const sway=((a.swing?.18:.48)+lens.slide+1.16*lens.combat)*(.65+.35*clamp(aspect-1))
+ const arm=a.swing?5.9-.78*rush-.28*skim+.22*a.tension-.25*a.snap+.20*rise:
+  5.62-.92*rush+.45*low+1.08*lens.combat
+ lens.airLength=lerp(lens.airLength,arm+.74*max(0,1.45-aspect),blend(11,dt))
+ const length=lens.airLength,reach=length*cos(armTilt)
+ const pos=centre.clone().addScaledVector(forward,along-reach).addScaledVector(right,sway+across)
+ const extra=a.swing?.63-.32*rush-.19*skim-.15*arc:.68-.35*rush
+ pos.y=max(.57,centre.y+lift+length*sin(armTilt)+extra)
+ // Restrict the boom near a train by actual rider height. Smooth the
+ // approach at both ends instead of switching on a discrete deck flag.
+ const bridge=ease((16-abs(p.z-48))/7)*ease((29-abs(p.x))/5)
+ if(bridge&&p.y<=3.54)pos.y=min(pos.y,lerp(14,5.46,bridge))
+ if(bridge&&p.y>=11.7)pos.y=max(pos.y,lerp(0,11.65,bridge))
+ // Sweep from the actual rider so even a clipped arm remains behind her.
+ // Hold a compressed arm briefly when peeking around a sharp corner.
+ const room=wallFraction(centre,pos,.29)
+ if(room<lens.safeDistance){lens.safeDistance=room;lens.clearWait=.052}
+ else if(lens.clearWait>0)lens.clearWait=max(0,lens.clearWait-dt)
+ else lens.safeDistance=lerp(lens.safeDistance,room,blend(7.6,dt))
+ lens.eye.lerpVectors(centre,pos,lens.safeDistance)
  camera.position.copy(lens.eye)
- camera.position.y+=shake*.028*sin(time*124)
- const basePitch=armTilt-(a.swing?.143:.092)+Math.atan2(pos.y-(pivot.y+length*sin(armTilt)),length+3)*.74
- const close=1-ease((lens.safeDistance-.36)/.44)
- const pitch=lerp(basePitch,Math.atan2(camera.position.y-p.y-1.18,max(.01,flat(p,camera.position))),close)
- const bias=lerp(Math.atan2(sway,reach+7),turn(look,heading(camera.position,p)),close)
- const fov=a.swing?56+16*ease((h.v.length()-9)/25)+3.4*a.burst+2.1*low:54+12*rush+3.8*a.burst+3.4*low*rush+(cinema?3*a.dive:0)
- camera.fov=lerp(camera.fov,fov,blend(7,dt))
- camera.rotation.set(-pitch,look+bias,-a.bank*(cinema?.116:.034),'YXZ')
+ const jolt=a.swing?.047*a.snap*sin(a.shakeAge*32):0
+ camera.position.y+=lens.safeDistance*(shake*.025*sin(time*124)-jolt)
+ const close=1-ease((lens.safeDistance-.29)/.52)
+ const eyeAngle=Math.atan2(pos.y-centre.y,max(.01,flat(p,pos)))
+ const basePitch=armTilt-(a.swing?.139:.092)+Math.atan2(extra,length+3)*.74
+ // When the floor stops a steep upward orbit, spend the remaining
+ // framing margin smoothly rather than losing the rider below the frame.
+ const error=basePitch-eyeAngle
+ const pitch=eyeAngle+error*cameraLimit(error,.0078*camera.fov,.27)*.76*(1-close)
+ const bias=lerp(Math.atan2(sway,reach+7),turn(look,heading(pos,p)),close)
+ const speedFov=ease((hypot(speed,.9*min(0,h.vy))-7)/33)
+ const fov=a.swing?min(77,55+14.8*speedFov+2.1*fall+2.45*skim+3.6*arc+2.0*a.burst-1.15*rise):
+  54+12*rush+3.8*a.burst+3.4*skim+(cinema?3*a.dive:0)
+ camera.fov=lerp(camera.fov,fov,blend(fov>camera.fov?8:5.4,dt))
+ camera.rotation.set(-pitch,look+bias,-lens.airBank*(cinema?.107:.032),'YXZ')
  camera.updateProjectionMatrix();camera.updateMatrixWorld();sky.position.copy(camera.position)
 }
 const skyCasts=[]
@@ -65020,20 +65467,20 @@ function flyToggle(){
  begin()
  const h=player
  if(air.active){
-  air.landing=!air.landing
+  air.buffered=-1;air.landing=!air.landing
   if(air.landing){
-   silkOff();flightLabels(true);breakLock();castId=null
-   lens.manual=lens.inputPitch=air.bend=air.surge=air.flare=0
+   silkOff();breakLock();castId=null
+   air.surge=air.flare=0
   }
-  nice($('#fly').firstChild,air.landing?'取消归航 ':'归航 ')
+  flightLabels(true)
   return
  }
  if(h.casting){h.casting=false;WarAudio.cancel()}
  castId=null
- Object.assign(h,{jumpBuffer:0,jump:0,land:0,coil:0,floating:0,grounded:false,dash:0,charge:0,release:0,walk:0,lookAhead:0,
+ Object.assign(h,{jumpBuffer:0,jump:0,land:0,coast:0,coil:0,floating:0,grounded:false,dash:0,charge:0,release:0,walk:0,lookAhead:0,
   vy:max(10,h.vy),safe:max(.42,h.safe)})
  const yaw=h.v.length()>1.2?Math.atan2(-h.v.x,-h.v.z):look
- Object.assign(air,{active:true,landing:false,age:0,yaw,course:yaw,rate:0,bend:0,speed:max(10,h.v.length()),burst:.62,
+ Object.assign(air,{active:true,landing:false,age:0,yaw,course:yaw,rate:0,speed:max(10,h.v.length()),burst:.62,
   sail:.52,dive:0,updraft:0,bank:0,flare:0,dropped:0,skid:0,kick:0,flash:0,surge:0,ride:0,inside:false,bridge:0})
  switchBook(true)
  if(!forced){lens.manual=0;lens.inputPitch=0}
@@ -65044,14 +65491,23 @@ function kickAir(){
  if(air.landing||h.stacks<1||air.kick>.24)return
  h.stacks--;h.safe=max(h.safe,.33)
  if(air.swing){zipLine(h,air);return}
- air.speed=min(28,air.speed+11);air.burst=1;air.kick=.46
+ air.speed=max(air.speed,min(28,air.speed+11));air.burst=1;air.kick=.46
  h.vy=max(air.dive>.5?-5:3.2,h.vy+1.4)
  wind.cue('ready');fx.burst('dash',h.p,.85)
 }
 function fireSky(){
  const h=player,spec=skyBook[spellIndex]
- if(!air.active||air.landing||mode!=='play'||air.cd[spellIndex]>1e-5)return
- const origin=h.hand.clone()
+ if(!air.active||air.landing||mode!=='play')return
+ // A single deliberate press in the last 120 ms survives key-up.
+ // A different spell or a cancelled input always invalidates it.
+ if(air.cd[spellIndex]>1e-5){
+  if(air.cd[spellIndex]<=.12)air.buffered=spellIndex
+  return
+ }
+ air.buffered=-1
+ // Follow the pose at the current simulation position, including
+ // substeps between draws. The left hand still owns the blood line.
+ const origin=(air.swing?rig.grasp:rig.hand).getWorldPosition(V()).sub(rig.root.position).add(h.p)
  target()
  const e=locked
  const dir=camera.getWorldDirection(V())
@@ -65064,15 +65520,19 @@ function fireSky(){
  air.cd[spellIndex]=spec.cooldown
  h.dest.copy(p);h.release=1;air.flash=.28
  if(spec.id==='tempest'){
-  if(air.swing){sever(true);h.v.addScaledVector(front(air.course),3)}
-  h.vy=max(h.vy,12.6);air.surge=.74;air.burst=1;air.speed=min(28,air.speed+3)
+  // Lift through the arc. The player still owns the line after the cast.
+  if(air.swing){
+   h.v.addScaledVector(front(air.course),3).clampLength(0,53)
+   air.speed=h.v.length()
+  }else air.speed=max(air.speed,min(28,air.speed+3))
+  h.vy=max(h.vy,12.6);air.surge=.74;air.burst=1
   wind.cue('lift',.63)
  }
  WarAudio.cast(spellAudio(spec),0)
 }
 function stepSkyCasts(dt){
  for(let i=0;i<4;i++)air.cd[i]=max(0,air.cd[i]-dt)
- if(air.active&&castId!==null&&spellIndex===0)fireSky()
+ if(air.active&&air.cd[spellIndex]<=1e-5&&(air.buffered===spellIndex||castId!==null&&spellIndex===0))fireSky()
  for(let i=skyCasts.length-1;i>=0;i--){
   const a=skyCasts[i]
   a.elapsed+=dt;a.time-=dt
@@ -65082,64 +65542,27 @@ function stepSkyCasts(dt){
 }
 function airCourse(h,dt,steer,throttle,brake){
  const a=air,p=h.p
- // Carve a continuous U at each end. Commit to the inside line, even if
- // wind later carries us across the centre of the avenue.
- const north=cos(a.course)>0
- if(!a.bend&&!a.landing&&((north&&p.z<-64)||(!north&&p.z>56))){
-  a.bend=north?1:-1
-  a.turnSign=(abs(p.x)>1?Math.sign(p.x):1)*a.bend
-  a.exitYaw=a.yaw+a.turnSign*PI+turn(a.yaw,north?0:PI)
- }
- const wall=Math.sign(p.x),room=max(0,13.2-abs(p.x))
- const outward=-sin(a.course)*wall
- const danger=ease(1-(room-abs(outward)*a.speed*.25)/5.5)
+ // A landing sheds the rider's actual momentum. No destination, heading
+ // correction, or force towards the central battlefield is applied.
  let yawVel=-steer*(1.95+.85*a.sail+.42*brake)
- const home=V(clamp(p.x,-9,9),0,clamp(p.z,-28,16))
- const dist=flat(home,p)
- if(a.landing){
-  yawVel=dist>1?clamp(turn(a.yaw,heading(p,home))*5,-4.6,4.6):0
-  a.speed=lerp(a.speed,min(24,dist*1.9)*max(0,cos(turn(a.course,heading(p,home)))),blend(5,dt))
- }else if(a.bend){
-  const left=a.turnSign*(a.exitYaw-a.yaw)
-  yawVel=a.turnSign*min(3.32,max(1.9,a.speed/7.1),max(0,left*6))
-  if(left<.13){a.bend=0;a.rate*=.4}
- }else if(lens.manual>0&&throttle>.25&&abs(steer)<.1&&!forced){
+ if(a.landing)yawVel=0
+ else if(lens.manual>0&&throttle>.25&&abs(steer)<.1&&!forced)
   yawVel=clamp(turn(a.yaw,look)*4,-2.5,2.5)
- }
- a.rate=lerp(a.rate,yawVel,blend(a.bend?12:8,dt))
+ a.rate=lerp(a.rate,yawVel,blend(8,dt))
  a.yaw+=a.rate*dt
- if(!a.landing&&danger>0&&outward>-.24){
-  // If the rider is already carving across the lane, assist that turn
-  // to the next tangent instead of straightening against the held key.
-  const committed=!a.bend&&abs(steer)>.26&&outward>.62
-  const along=committed?-wall*steer:cos(a.course)*(a.bend?-1:1)
-  const tangent=(along>=0?0:PI)
-  const correction=tangent+wall*(along>=0?1:-1)*(.14+.56*danger)
-  const limit=dt*(committed?2.3:4.6)*danger
-  a.yaw+=clamp(turn(a.yaw,correction),-limit,limit)
-  if(a.bend&&danger>.85&&outward>.32)a.bend=0
- }
  const slip=turn(a.course,a.yaw)
- a.course+=slip*blend(6.6+3.9*a.sail+danger*6,dt)
- const rate=clamp(-slip*2.1-a.rate*.095,-.76,.76)
- a.bank=lerp(a.bank,rate*clamp(a.speed/7)+sin(time*3.25)*.035,blend(7.5,dt))
- // Crosswind is sampled in world space. In a fast turn the board slides
- // sideways until the sail bites. Drift always leaves authority to steer.
- const course=front(a.course)
- h.v.copy(course).multiplyScalar(a.speed).addScaledVector(a.wind,a.landing?0:(.35+.44*a.sail)*(1-.75*brake))
- if(abs(p.x)>11.3&&Math.sign(h.v.x)===wall)h.v.x*=clamp((13.6-abs(p.x))/2.3)
- // Pull a takeoff from the sidewalk into open air, including while
- // braking. Use sideways velocity, never a position snap.
- if(abs(p.x)>13.3&&!a.landing){
-  const inward=min(6.2,(abs(p.x)-13.3)*3.2)*ease(a.age/.24)
-  h.v.x=wall*min(-inward,h.v.x*wall)
+ a.course+=slip*blend(6.6+3.9*a.sail,dt)
+ const bank=clamp(-slip*2.1-a.rate*.095,-.76,.76)*clamp(a.speed/7)
+ a.bank=lerp(a.bank,a.landing?0:bank+sin(time*3.25)*.035,blend(7.5,dt))
+ if(a.landing){
+  h.v.multiplyScalar(exp(-8*dt));a.speed=h.v.length()
+ }else{
+  h.v.copy(front(a.course)).multiplyScalar(a.speed)
+  h.v.addScaledVector(a.wind,(.35+.44*a.sail)*(1-.75*brake))
  }
- const oldLimit=max(13.65,abs(p.x))
  p.addScaledVector(h.v,dt)
- p.x=clamp(p.x,-oldLimit,oldLimit)
- p.z=clamp(p.z,-265,78)
+ resolveStreet(p,h.v,.62)
  h.yaw+=turn(h.yaw,a.yaw)*blend(12,dt)
- return dist
 }
 function stepFlight(h,dt){
  if(air.swing)return stepSwing(h,dt)
@@ -65155,7 +65578,7 @@ function stepFlight(h,dt){
  let lift=0
  for(const c of a.columns)lift=max(lift,1-ease((flat(c,p)/c.r-.42)/.64))
  if(lift>.51&&!a.inside&&!a.landing){
-  a.inside=true;a.burst=max(.68,a.burst);a.speed=min(28,a.speed+2.7)
+  a.inside=true;a.burst=max(.68,a.burst);a.speed=max(a.speed,min(28,a.speed+2.7))
   h.vy=max(h.vy,dive?1:sail?11.5:7.8);wind.cue('ready')
  }
  if(lift<.12)a.inside=false
@@ -65171,33 +65594,36 @@ function stepFlight(h,dt){
  if(!a.landing){
   const loss=abs(a.bank)*1.95+a.sail*2.3
   const drive=8.7+max(0,throttle)*9.2+a.dive*8.7-loss
+  // Unfurling the parasol bleeds off excess swing speed over time.
+  const limit=28+max(0,a.speed-28)*exp(-dt*1.8)
   a.speed=clamp(a.speed+dt*((drive-a.speed)*(a.kick>0?.17:drive>a.speed?1.95:.84)+
-   .44*max(0,-h.vy)+3.1*lift),0,28)
+   .44*max(0,-h.vy)+3.1*lift),0,limit)
   a.speed*=exp(-dt*brake*8)
   if(brake>.9)a.speed=max(0,a.speed-19*dt)
  }
- const distance=airCourse(h,dt,steer,throttle,brake)
+ airCourse(h,dt,steer,throttle,brake)
  const skim=1-ease((p.y-1.2)/2.5)
  let desired=-2.6+.56*sin(time*3.15+p.x*.5)+1.14*sin(p.z*.36+time*.82)-abs(a.bank)*.87
  desired+=brake*((4.1-p.y)*1.5+2.6)+lift*(13+5*a.sail)+a.sail*(2.25+.37*a.speed)-a.dive*12
  desired+=skim*(5+12*a.dive)
  if(a.surge>0)desired=max(desired,9*a.surge)
- if(a.landing)desired=distance>2.7?clamp(5-p.y,-8,6):-clamp(2.4+p.y*1.85,2.4,13)
+ if(a.landing)desired=-clamp(2.4+p.y*1.85,2.4,13)
  // Reserve a flight corridor around the elevated railway and train.
  // Low passes stay below the deck. A high approach clears the roofs.
- const gap=abs(p.z-48)
+ const gap=abs(p.x)<24?abs(p.z-48):100
  const approaching=(p.z-48)*h.v.z<0
- if(gap>25)a.bridge=0
- if(gap<=25&&(!a.bridge||gap>18&&approaching)){
+ if(gap>25||a.landing&&gap>5)a.bridge=0
+ if(a.landing&&gap<5&&p.y>7){a.landing=false;flightLabels(true);message('先离开高架上方再降落',1)}
+ if(gap<=25&&!(a.landing&&gap>5)&&(!a.bridge||gap>18&&approaching)){
   // Read the rider's intent again until the last safe point. Hysteresis
   // allows changing lanes while the deck is still a long way ahead.
   const arrival=p.y+clamp(h.vy*.27,-2.25,2.25)+(sail?2.4:dive?-2.4:0)
-  const timeLeft=(gap-6)/30
+  const timeLeft=(gap-6)/max(30,a.speed+2)
   if(!a.bridge)a.bridge=arrival>6.55?1:-1
   if(arrival>7.3&&p.y+timeLeft*14>=11.85)a.bridge=1
   if(arrival<5.9&&p.y-timeLeft*14<=2.35)a.bridge=-1
  }
- desired=min(desired,(19-p.y)*3)
+ desired=min(desired,max(-10,(19-p.y)*3))
  h.vy=lerp(h.vy,desired,blend(a.age<.42||a.flare>0?1.15:dive?4.8:3.25,dt))
  // Spend the remaining vertical clearance at a bounded speed. Reserve
  // room for a late kick at 28 m/s plus tailwind. Constrain velocity, so
@@ -65205,11 +65631,11 @@ function stepFlight(h,dt){
  if(a.bridge){
   // Let a turn back toward the bridge stay in the same lane until
   // there is enough room to change again, even during a hover.
-  const horizon=max(0,(gap-6)/30)
+  const horizon=max(0,(gap-6)/max(30,a.speed+2))
   const limit=((a.bridge>0?11.85:2.35)-p.y)/(dt+horizon)
   h.vy=a.bridge>0?max(h.vy,limit):min(h.vy,limit)
  }
- h.vy=clamp(h.vy,-p.y/dt,max(-6,(19-p.y)/dt))
+ h.vy=clamp(h.vy,-p.y/dt,p.y>19.001?Infinity:(19-p.y)/dt)
  p.y+=h.vy*dt
  // The ground solver would resolve a car under the landing circle in
  // one large sideways jump. Let the descending plate shatter it first.
@@ -65219,15 +65645,15 @@ function stepFlight(h,dt){
    if(abs(p.x-o.x)<o.w*.5+.48&&abs(p.z-o.z)<o.d*.5+.48)smash(o,p)
   }
  }
- if(a.landing&&distance<=2.7&&p.y<.08){
-  a.recover=false;a.active=a.landing=false;a.flash=0;castId=null;switchBook(false)
+ if(a.landing&&p.y<.08){
+  a.active=a.landing=false;a.flash=0;castId=null;switchBook(false)
   h.v.clampLength(0,5);h.p.y=h.vy=0;h.grounded=true;h.land=1;h.release=0
   blockPush(h.p,.34,true);rainWake.plume(h.p,.54,.42,44)
   a.amount=a.sail=a.dive=a.bank=a.burst=0
   skyArt.clear();wind.cue('crunch',.44)
   return
  }
- if(!a.landing||distance>2.7){
+ if(!a.landing){
   if(p.y<1.08&&a.age>.28){
    if(h.vy<-4){a.skid=.28;a.burst=max(a.burst,.65);wind.cue('crunch',.49)}
    p.y=1.08;h.vy=dive?1.4:4.8
@@ -65242,256 +65668,425 @@ function stepFlight(h,dt){
 }
 
 ;
-// Blood silk • fixed world-space latches. Positions are metres and velocities
-// are m/s. The free trajectory and the tether share the same velocity.
-const silk={hold:0,pending:false}
-const silkNorth=-238,silkSouth=57
-function swingInput(down){
+// Blood silk. A press owns one cast and one fixed attachment. A cut
+// returns the same world-space velocity to the ballistic controller.
+const silk={hold:0,threshold:.12,pending:false,buffer:0,grips:new Set()}
+function swingInput(down,id='Space'){
+ const a=air
  if(!down){
-  silk.pending=false;keys.delete('Space')
-  if(air.swing&&!air.landing&&mode==='play'){
-   air.auto=false
-   sever(false)
-  }
+  if(id==='Space')keys.delete('Space')
+  if(!silk.grips.delete(id)||silk.grips.size)return
+  silk.pending=false;silk.buffer=0
+  if(a.swing)sever()
   return
  }
  if(mode==='end'||mode==='pause'||portrait.active)return
- keys.add('Space')
- if(!air.active){
+ if(id==='Space')keys.add('Space')
+ if(a.active&&!a.swing&&id==='Space')return // classic glider sail
+ if(silk.grips.has(id))return
+ silk.grips.add(id)
+ if(!a.active&&id==='Space'&&player.coast<=0){
+  // A tap during a normal jump still belongs to the foot controller,
+  // including its pre-landing buffer. A held second press catches
+  // almost immediately. G and re-grabs during flight have no delay.
+  silk.threshold=player.jump?.04:.12
   silk.hold=0;silk.pending=true;requestJump()
- }else if(air.recover&&!air.landing){startSwing(false)}
- else if(air.swing&&!air.landing){
-  air.auto=false;air.reach=0
-  if(!air.anchor&&!air.bend)throwLine()
+ }else if(!a.swing)startSwing()
+ else if(!a.anchor){
+  // Only a *new* press can request a re-grab. A grip that was held
+  // through a dive never fires again by itself.
+  silk.buffer=.155
+  if(!keys.has('KeyX'))throwLine()
  }
 }
-function swingToggle(){
- if(air.active){flyToggle();return}
- startSwing(true)
+function resetGrip(){
+ silk.pending=false;silk.hold=silk.buffer=0;silk.grips.clear()
+ if(air.swing)sever(true)
 }
-function startSwing(auto){
- if(mode==='end'||mode==='pause'||portrait.active)return
+function startSwing(){
+ if(mode==='end'||mode==='pause'||portrait.active||!silk.grips.size)return
  silk.pending=false
- const a=air,h=player
- if(!a.active)flyToggle()
- else wind.cue('lift',.57)
+ const a=air,h=player,takeoff=!a.active
+ const jump=h.jump
+ const prior=h.vy,tilt=lens.inputPitch,manual=lens.manual
+ if(takeoff)flyToggle()
  if(!a.active)return
- breakLock()
- skyArt.clear()
- const sign=cos(look)>=0?1:-1
- const steer=clamp(-sin(look),-.48,.48)
- const yaw=(sign<0?PI:0)-sign*steer
- Object.assign(a,{swing:true,recover:false,auto,landing:false,course:yaw,yaw,age:0,speed:16,rate:0,
-  anchor:null,tether:0,tension:0,launch:0,reach:0,hookAge:0,rope:0,
-  bend:0,chain:0,lastSide:0,low:false,taut:false,sail:0,burst:.64,bridge:0,
-  hookDir:V(0,1,0),flare:0,kick:0})
- h.v.copy(front(yaw)).multiplyScalar(a.speed)
- h.vy=max(h.vy,24)
- lens.manual=lens.inputPitch=0
+ breakLock();skyArt.clear()
+ lens.manual=manual;lens.inputPitch=tilt
+ keyMotion()
+ const direction=h.v.length()>2?h.v.clone().normalize():movement.length()>.1?movement.clone().normalize():front(look)
+ const yaw=Math.atan2(-direction.x,-direction.z)
+ Object.assign(a,{swing:true,landing:false,course:yaw,yaw,age:0,rate:0,speed:h.v.length(),
+  anchor:null,nextHook:null,tether:0,tension:0,launch:0,glideRush:0,fallStart:h.p.y,fallSpeed:0,hookAge:0,rope:0,phase:-1,snap:0,catchWind:0,released:10,exitRise:0,exitSide:0,recross:0,
+  chain:0,lastPin:null,lastNormal:null,taut:false,sail:0,burst:0,dive:0,bridge:0,hookDir:V(0,1,0),flare:0,kick:0,
+  wasLow:false,probe:0,freeAim:manual>0||abs(turn(look,yaw))>.72,skim:0,shakeAge:2,wall:0})
+ h.coast=0;h.vy=prior
+ // A push off the pavement is a single takeoff impulse, never a cruise
+ // speed. A jump or a glider catch carries its own entry velocity.
+ if(takeoff&&(!jump||h.p.y<1.65)){
+  h.vy=max(prior,jump&&prior<0?14:20.5)
+  h.v.addScaledVector(direction,max(0,(movement.length()>.1?13:10.5)-h.v.length()))
+  a.burst=.35
+ }
+ a.speed=h.v.length()
  flightLabels(true)
+ silk.buffer=.12
  throwLine()
 }
-function openGlider(recover){
+function openGlider(){
  const a=air,h=player
  silkOff()
- a.recover=recover;a.speed=min(28,h.v.length());a.burst=.5
- a.dropped=a.bend=a.rate=0
+ a.speed=h.v.length();a.burst=.5
+ a.dropped=a.rate=0
  a.yaw=a.course
  flightLabels(true)
 }
 function silkOff(){
  const a=air
- a.swing=a.auto=a.recover=false;a.tension=a.launch=a.tether=0;a.anchor=null
- silk.hold=0;silk.pending=false
- threadArt.clear()
+ a.swing=false;a.glideRush=0;a.tension=a.launch=a.tether=a.snap=a.phase=0;a.anchor=a.nextHook=null
+ a.hookNormal=a.nextNormal=a.corner=null;a.catchWind=0;a.freeAim=false
+ resetGrip();threadArt.clear()
 }
-// Pick a window on the nearest street-facing wall. Score distance along
-// the street and favour the outside of the intended turn. No sky hooks.
-function findWindow(h,a,steer,dir){
- const p=h.p
- const desired=abs(steer)>.18?Math.sign(steer)*dir:abs(p.x)>5?-Math.sign(p.x):-(a.lastSide||1)
- const lead=clamp(19+.16*a.speed+max(0,h.vy)*.51,18,34)
- const wishZ=p.z-dir*lead
- let best=Infinity,chosen=null
- for(const b of district.facades){
-  const side=Math.sign(b.x),wall=b.x-side*(b.w/2+.24)
-  if(abs(wall)>23||abs(wall)<12||b.h<p.y+9)continue
-  const z=clamp(wishZ,b.z-b.d*.5+1.12,b.z+b.d*.5-1.12)
-  const ahead=(p.z-z)*dir
-  if(ahead<5||ahead>47)continue
-  const y=min(b.h-1.25,clamp(31+.12*a.speed+2*sin(.071*z)+max(0,p.y-10)*.76,24,50))
-  const score=abs(z-wishZ)+(side===desired?0:20)+max(0,29-y)*.6+.086*abs(wall-p.x)
-  if(score<best){chosen=V(wall,y,z);best=score}
+// Continuously sample four real facade planes, not a lattice of pins.
+// Aiming high or low adjusts the vertical attachment. A side input
+// influences the cast immediately, even before the body has turned.
+function findWindow(h,a){
+ const p=up(h.p,1.28),speed=h.v.length(),view=front(look),right=side(look)
+ const aim=a.freeAim||lens.manual>0
+ const move=movement.clone(),across=move.dot(right)
+ const heading=aim?view.clone():view.clone().multiplyScalar(.62).addScaledVector(h.v,.38/max(1,speed))
+ if(move.lengthSq()>.01)heading.addScaledVector(move,aim?.32:.94)
+ if(heading.lengthSq()<.01)heading.copy(view)
+ heading.normalize()
+ const sideway=V(-heading.z,0,heading.x)
+ const ahead=clamp(12+.43*speed+max(0,h.vy)*.63+min(0,h.vy)*.24,11,36)
+ const rise=clamp(21+.22*speed-31*lens.pitchOffset+.21*max(0,h.vy),10,45)
+ const last=a.lastNormal
+ const candidates=[]
+ const ray=aim&&lens.pitchOffset<-.15?camera.getWorldDirection(V()):null
+ for(const b of district.buildings){
+  const dx=p.x-b.x,dz=p.z-b.z,hw=b.w*.5,hd=b.d*.5
+  if(abs(dx)>hw+54||abs(dz)>hd+54||b.h<p.y+5)continue
+  for(const alongX of [true,false]){
+   const delta=alongX?dx:dz,extent=alongX?hw:hd
+   if(abs(delta)<extent+.32)continue
+   const normal=Math.sign(delta)
+   const axis=alongX?'x':'z',other=alongX?'z':'x'
+   const wall=b[axis]+normal*(extent+.26),half=(alongX?hd:hw)-.72
+   const minEdge=b[other]-half,maxEdge=b[other]+half
+   const d=wall-p[axis],facing=heading[axis]*normal
+   if(ray&&ray[axis]*normal<-.05){
+    const t=(wall-camera.position[axis])/ray[axis]
+    const point=camera.position.clone().addScaledVector(ray,t)
+    if(t>2&&t<63&&point.y>p.y+5&&point.y<b.h-.6&&point[other]>=minEdge&&point[other]<=maxEdge){
+     const n=V();n[axis]=normal
+     candidates.push({q:point,n,cost:-100+t})
+    }
+   }
+   const direct=facing<-.15?p[other]+heading[other]*d/heading[axis]:Infinity
+   // A ray aimed at a face wins over corner assistance when looking up.
+   const tip=p[other]+heading[other]*ahead
+   const sight=aim&&facing<-.15&&direct>minEdge-2&&direct<maxEdge+2
+   for(const pin of [tip,sight?direct:tip+heading[other]*6]){
+    const lateral=clamp(pin,minEdge,maxEdge)
+    const q=V();q[axis]=wall;q[other]=lateral
+    const rx=q.x-p.x,rz=q.z-p.z,dist=hypot(rx,rz)
+    if(dist>52||dist<3)continue
+    const lead=rx*heading.x+rz*heading.z
+    const off=rx*sideway.x+rz*sideway.z
+    if(lead<2.2||lead<dist*.16)continue
+    const dh=rise+.19*(dist-24)
+    q.y=clamp(p.y+dh,10,b.h-1)
+    const cross=rx*right.x+rz*right.z
+    // Prefer a grazing wall when travelling down a street. A wall
+    // directly across the trajectory would hide the pin after passing it.
+    let cost=(aim?0:9)*abs(facing)+abs(ahead-lead)*.94+abs(abs(off)-12)*.33+abs(dh-(q.y-p.y))*.85
+    if(aim)cost+=abs(cross)*.92+(sight?-7:0)
+    if(abs(across)>.14)cost-=clamp(cross*across*.65,-14,14)
+    if(last&&last[axis]===normal)cost+=1.1
+    if(a.lastPin&&q.distanceToSquared(a.lastPin)<20)cost+=6
+    const n=V();n[axis]=normal
+    candidates.push({q,n,cost})
+   }
+  }
  }
- return chosen
+ candidates.sort((x,y)=>x.cost-y.cost)
+ return candidates.find(c=>!streetBlocked(p,c.q))
 }
 function throwLine(){
  const a=air,h=player
- if(!a.swing||a.anchor||a.bend||a.landing||keys.has('KeyX')||a.bridge<0)return
- const steer=+keys.has('KeyD')-keys.has('KeyA')+joystick.x
- const dir=h.v.z>0?-1:1
- const anchor=findWindow(h,a,steer,dir)
- if(!anchor){a.reach=.06;return}
- a.anchor=anchor;a.hookAge=0;a.low=false;a.taut=false
- a.lastSide=Math.sign(anchor.x);a.sign=dir;a.rope=anchor.distanceTo(up(h.p,1.23));a.reach=0
- a.chain++
- wind.cue('lash',.89)
+ if(!a.swing||a.anchor||a.landing||keys.has('KeyX'))return
+ keyMotion()
+ const hit=findWindow(h,a)
+ if(!hit)return
+ silk.buffer=0
+ // A quick cross-street handover carries the last lean into the next pull.
+ const sideNow=side(a.course).dot(hit.q.clone().sub(h.p).normalize())
+ a.recross=(a.exitSide*sideNow<0?1:0)*(1-ease((a.released-.18)/1.27))*clamp(abs(a.exitSide)*2)
+ a.corner=null;a.anchor=hit.q;a.hookNormal=hit.n;a.nextHook=null;a.nextNormal=null
+ a.catchTime=.10-.055*ease((-h.vy-14)/28)
+ a.hookAge=0;a.brakeArc=0;a.taut=false;a.wasLow=false;a.phase=-1
+ const q=up(h.p,1.23)
+ a.rope=a.anchor.distanceTo(q)
+ a.hookDir.subVectors(a.anchor,q).normalize()
+ a.chain++;a.launch=0;a.tension=0
+ a.lastPin=a.anchor;a.lastNormal=a.hookNormal
+ wind.cue('lash',.9)
 }
-// A manual cut never snaps the velocity onto the forward axis. Early cuts
-// go long and low. On the climb a tight line can loft the rider over traffic.
-function sever(assist){
+function sever(quiet=false){
  const a=air
  if(!a.anchor)return
- a.anchor=null
- a.launch=1;a.reach=assist?.28:.07
- a.burst=max(a.burst,.24+.45*a.tension)
- wind.cue('cut',.6+.32*a.tension)
+ a.exitSide=side(a.course).dot(a.hookDir)
+ a.anchor=null;a.corner=null;a.probe=0;a.released=0;a.exitRise=player.vy
+ if(quiet)return
+ a.launch=1;a.burst=max(a.burst,.18+.5*a.tension)
+ wind.cue('cut',.52+.46*a.tension)
 }
 function zipLine(h,a){
- const dir=a.anchor?a.anchor.clone().sub(up(h.p,1.23)).normalize():front(a.course)
- const dv=max(0,36-a.speed)
- h.v.addScaledVector(front(a.course),min(7,dv)).addScaledVector(V(dir.x,0,dir.z),4).clampLength(0,36)
- h.vy=min(22,max(4,h.vy+5+6*dir.y))
- a.burst=1;a.kick=.48
- wind.cue('zip',1);fx.burst('dash',h.p,.85)
+ const dir=a.anchor?a.hookDir.clone():front(look)
+ h.v.addScaledVector(V(dir.x,0,dir.z),a.anchor?8:10).clampLength(0,53)
+ h.vy=min(24,h.vy+2+dir.y*8)
+ a.burst=1;a.kick=.42
+ wind.cue('zip',1);fx.burst('dash',h.p,.68)
 }
-// A one-sided rope constraint, with the umbrella resisting movement across
-// the avenue. Remove outward radial motion only. The spool takes up slack as
-// we fall toward the wall, then locks until the rope starts paying out.
-function constrainSilk(h,a,dt){
- const p=h.p,q=a.anchor
+// Attachment acts only in tension. The spool can take up slack while
+// approaching. Once loaded we project out ONLY the outward component,
+// and damp sideways drift when the player pushes away from the building.
+// When passing the edge of a building keep the pin fixed. The red cord
+// touches the nearest visible vertical edge, then unrolls as sight returns.
+function silkPath(chest,a){
+ const q=a.anchor
+ if(!streetBlocked(chest,q)){a.corner=null;return 0}
+ let corner=null,shortest=Infinity
+ for(const b of district.buildings){
+  if(cameraHit(chest,q,b,.06)>=.9999)continue
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+   const r=V(b.x+sx*(b.w*.5+.26),0,b.z+sz*(b.d*.5+.26))
+   const first=flat(chest,r),end=flat(r,q)
+   if(first+end>shortest||first<.28)continue
+   r.y=lerp(chest.y,q.y,first/(first+end))
+   if(r.y>b.h||streetBlocked(chest,r)||streetBlocked(r,q))continue
+   corner=r;shortest=first+end
+  }
+  break
+ }
+ a.corner=corner
+ return corner?corner.distanceTo(q):-1
+}
+function constrainSilk(h,a,dt,steer){
+ const p=h.p,q=a.anchor,chest=up(p,1.23)
  a.hookAge+=dt
- a.hookDir.subVectors(q,up(p,1.23)).normalize()
- if(a.hookAge<.1){a.rope=q.distanceTo(up(p,1.23));return}
- const x=p.x-q.x,y=p.y+1.23-q.y,z=p.z-q.z
- const len=hypot(x,y,z)
- a.rope=min(a.rope,len)
- // A brief low-altitude wind-up allows the next arc to regain height.
- const weight=.23,denom=x*x*weight+y*y+z*z
- const along=x*h.v.x+y*h.vy+z*h.v.z
- const reel=4.5*ease((9-p.y)/6)*ease((10-a.sign*z)/9)+8*ease(a.kick/.45)
- const impulse=max(0,(along+len*reel)/denom)
+ const tail=silkPath(chest,a)
+ if(tail<0){sever();return}
+ const n=a.hookDir.subVectors(a.corner||q,chest),arm=max(.001,n.length())
+ const len=arm+tail
+ n.divideScalar(arm)
+ const moving=h.v.length(),side=V(cos(a.course),0,-sin(a.course))
+ const forward=front(a.course)
+ const off=side.dot(n),ahead=forward.dot(n)
+ a.phase=clamp(-ahead*1.75,-1,1)
+ if(a.hookAge<a.catchTime){a.rope=len;return}
+ const descent=max(0,-h.vy),entrySq=h.v.lengthSq()+descent*descent
+ const closing=h.v.dot(n)+n.y*h.vy
+ const winch=13*ease(a.kick/.36)+ease((5.6-p.y)/4.2)*ease((.81-ahead)/.52)*3.6
+ const along=clamp(.29+steer*off*.5,.14,.84)
+ // A short amount of compliance spreads a hard catch across a few
+ // physics steps. No change to the direction of gravity in free flight.
+ const pull=n.clone().addScaledVector(side,-off*(1-along))
+ const denom=max(.15,n.dot(pull))
+ const stretch=max(0,len-a.rope)
+ const impulse=clamp((winch-closing+stretch*9)/denom,0,dt*172)
+ a.rope=min(len,a.rope)
  if(impulse>0){
-  h.v.x-=x*weight*impulse;h.v.z-=z*impulse;h.vy-=y*impulse
-  const shift=(len-a.rope)*len/denom
-  p.x-=x*weight*shift;p.z-=z*shift;p.y-=y*shift
-  if(!a.taut&&a.hookAge>.14){
-   a.taut=true;wind.cue('taut',.8)
+  h.v.x+=pull.x*impulse;h.v.z+=pull.z*impulse;h.vy+=pull.y*impulse
+  // A slack catch normally throws away radial velocity. Bend part of
+  // the lost falling energy into travel, never beyond the entry speed.
+  // Do this on the way down only. Uphill the tether still costs speed.
+  if(descent>0&&moving>4&&ahead>-.5){
+   const lost=min(entrySq-h.v.lengthSq()-h.vy*h.vy,descent*descent-h.vy*h.vy)
+   if(lost>0)bankDrop(h,a,lost,.77*ease((ahead+.5)/.52))
+  }
+  const fix=min(.125,stretch*.49/denom)
+  p.addScaledVector(pull,fix)
+  if(!a.taut&&a.hookAge>=a.catchTime&&impulse>dt*6){
+   a.taut=true;a.snap=1;a.shakeAge=0
+   wind.cue('taut',clamp(.47+moving/58))
   }
  }
- const load=clamp(impulse*len/(48*dt))
- a.tension=lerp(a.tension,load,blend(14,dt))
- const past=-a.sign*z
- if(!a.low&&past>=0){
-  a.low=true;a.burst=max(a.burst,.52)
-  if(p.y<4.2)rainWake.plume(p,.73,.54,30,h.v.clone().normalize())
+ const load=clamp(impulse/(dt*48))
+ a.tension=lerp(a.tension,load,blend(load>a.tension?24:10,dt))
+ if(a.taut&&!a.wasLow&&a.phase>=0){
+  a.wasLow=true;a.burst=max(a.burst,.22+.42*clamp(moving/35))
+  if(p.y<3.8)rainWake.plume(p,.73,.54,30,h.v.clone().normalize())
  }
- // At cruising speed, cut on a rising tangent. A short catch never
- // deadlocks if the player brakes under a sill.
- if((past>clamp(19.4-.53*(p.y-4),11,18)&&h.vy>6)||past>19||a.hookAge>2.9)sever(true)
 }
-// The two ends of this demo street have no adjoining playable blocks.
-// Bank through an open, semicircular return instead of hitting a boundary.
-function swingTurn(h,a,dt){
- const p=h.p
- if(!a.bend){
-  if(!(p.z<silkNorth&&h.v.z<0||p.z>silkSouth&&h.v.z>0))return false
-  a.bend=h.v.z<0?1:-1
-  a.turnSign=(Math.sign(p.x)||1)*a.bend
-  a.exitYaw=a.course+turn(a.course,a.bend>0?0:PI)+a.turnSign*PI
-  a.turnRadius=clamp(5.6+abs(p.x)*.48,5.6,10.4)
-  sever(true);h.vy=max(h.vy,9)
+// Redirect a fraction of *lost* vertical speed squared. A short
+// horizontal swing at constant altitude has no extra energy to spend.
+function bankDrop(h,a,energy,fraction){
+ const v=h.v,speed=v.length()
+ if(speed<4||energy<=0)return
+ const carry=ease((a.fallStart-h.p.y-.35)/5.8)
+ const gain=min(53,sqrt(speed*speed+energy*fraction*carry))
+ if(gain>speed)v.multiplyScalar(gain/speed)
+}
+function landSilk(h,a){
+ const along=h.v.length(),hard=ease((-h.vy-6)/29)
+ h.p.y=h.vy=0;h.grounded=true;h.land=.26+.58*hard;h.release=0
+ // Let the leading boot skim through the spray. A backward input,
+ // jump, cast, or dash can break this carry immediately.
+ h.coast=(.17+.095*ease((along-5)/28))*(1-.21*hard)*ease((along-6)/8)
+ h.v.multiplyScalar(1-.13*hard).clampLength(0,36)
+ castId=null;silkOff();a.active=a.landing=false
+ a.amount=a.burst=a.dive=a.bank=a.sail=0
+ switchBook(false);wind.cue('crunch',.5);rainWake.plume(h.p,.63,.43,42)
+ blockPush(h.p,.34,true)
+}
+// Sweep the rider's root through the same clearance used by resolveStreet.
+// An end-point height test alone can move a side impact several metres
+// onto the roof or under the bridge. Keep motion tangent to the first face.
+function sweepSilkDeck(h,x,y,z,r){
+ const p=h.p,w=24+r,lo=48-(3.36+r),hi=48+(3.36+r),bottom=3.54,top=11.7
+ if(max(z,p.z)<=lo||min(z,p.z)>=hi||max(y,p.y)<=bottom||min(y,p.y)>=top||
+    max(x,p.x)<=-w||min(x,p.x)>=w)return false
+ let enter=-Infinity,exit=1,axis,edge,normal
+ function slab(key,from,to,l,u){
+  const delta=to-from
+  if(abs(delta)<1e-10)return
+  const face=delta>0?l:u,near=(face-from)/delta
+  if(near>enter){
+   enter=near;axis=key;edge=face;normal=delta>0?-1:1
+  }
+  exit=min(exit,((delta>0?u:l)-from)/delta)
  }
- const left=(a.exitYaw-a.course)*a.turnSign
- const speed=lerp(a.speed,18,blend(6,dt))
- a.course+=a.turnSign*min(left,dt*min(3.5,speed/a.turnRadius))
- h.v.copy(front(a.course)).multiplyScalar(speed)
- h.vy=lerp(h.vy,clamp((10-p.y)*2,-3,10),blend(4,dt))
- if(left<.08){a.bend=0;a.reach=0}
- return true
-}
-function swingDeck(h,a,dt){
- const p=h.p,gap=abs(p.z-48)
- if(gap>26||(p.z<39&&h.v.z<0&&!a.bend)){a.bridge=0;return}
- if(!a.bridge){
-  a.bridge=p.y>7.6||p.y+max(0,h.vy)*.35>9.8?1:-1
-  if(a.bridge<0)sever(true)
+ slab('x',x,p.x,-w,w);slab('z',z,p.z,lo,hi);slab('y',y,p.y,bottom,top)
+ if(enter>=exit||exit<=0)return false
+ if(enter<0){
+  // Switching from the smaller glider hull right at an edge can start
+  // inside the padding. Let an outward crossing finish unimpeded.
+  if(!insideDeck(p,r)||p.y<=bottom||p.y>=top)return false
+  axis=w-abs(x)<min(z-lo,hi-z)?'x':'z'
+  normal=axis==='x'?Math.sign(x):z<48?-1:1
+  edge=axis==='x'?normal*w:normal<0?lo:hi
  }
- // Even high-speed dives pass below the train or above its roof, and
- // never cast a line upward through the track.
- const horizon=max(0,(gap-6)/37)
- if(a.bridge<0)h.vy=min(h.vy,(2.2-p.y)/(dt+horizon))
- else h.vy=max(h.vy,(12.1-p.y)/(dt+horizon))
+ const speed=normal*(axis==='y'?h.vy:h.v[axis])
+ p[axis]=edge+(axis==='y'?0:normal*.001)
+ if(speed<0){
+  if(axis==='y')h.vy=0
+  else h.v[axis]=0
+ }
+ return speed< -3
 }
+// Only direct player input does work in the horizontal plane. Hold one
+// line through the apex and she will slow, hang and swing back.
 function stepSwing(h,dt){
  const a=air,p=h.p
- const steer=clamp(+keys.has('KeyD')-keys.has('KeyA')+joystick.x,-1,1)
- const throttle=clamp(+keys.has('KeyW')-keys.has('KeyS')+joystick.z,-1,1)
- const dive=keys.has('KeyX'),held=a.auto||keys.has('Space')
- const prevCourse=a.course
- a.age+=dt;a.amount=lerp(a.amount,1,blend(12,dt))
- for(const k of ['reach','kick','flash','surge','flare','skid'])a[k]=max(0,a[k]-dt)
- a.burst=max(0,a.burst-1.69*dt);a.launch=max(0,a.launch-1.72*dt)
- a.dive=lerp(a.dive,dive?1:0,blend(9,dt))
- if(dive||!held)sever(false)
- const turning=swingTurn(h,a,dt)
- if(!turning){
-  const dir=h.v.z>0?-1:1
-  if(!a.anchor&&held&&!dive&&a.reach<=0&&(h.vy<1.3||p.y<3))throwLine()
-  // Gravity plus a modest tangential pump. Downhill acceleration comes
-  // from the drop, not from an animation curve or an imposed travel time.
-  h.vy=max(dive?-34:-27,h.vy-dt*(dive?52:28))
-  const drive=(a.anchor?7.8:1.6)+max(0,throttle)*5.7+min(0,throttle)*19+(dive?7:0)
-  const drag=.0077*h.v.z*h.v.z
-  h.v.z=-dir*clamp(abs(h.v.z)+dt*(drive-drag),9,36)
-  const influence=clamp(-sin(look)*.95,-.78,.78)
-  const lateral=abs(steer)<.1&&lens.manual>0&&throttle>0?influence:dir*steer
-  const bias=a.anchor?clamp((a.anchor.x-p.x)*.18,-4.4,4.4):0
-  const vx=lateral*12+bias-(abs(lateral)<.18?.65:.15)*p.x
-  h.v.x=lerp(h.v.x,vx,blend(2.85,dt))
-  if(abs(p.x)>8.9){
-   const wall=Math.sign(p.x),t=ease((abs(p.x)-8.9)/4.5)
-   h.v.x=wall*lerp(h.v.x*wall,min(-2,h.v.x*wall),blend(16*t,dt))
+ const dive=keys.has('KeyX'),v=h.v
+ const steer=movement.dot(side(a.course))
+ const pump=movement.dot(front(a.course))
+ a.age+=dt;a.released+=dt;a.shakeAge+=dt;a.amount=lerp(a.amount,1,blend(13,dt))
+ for(const k of ['kick','flash','surge','flare','skid','wall'])a[k]=max(0,a[k]-dt)
+ a.burst=max(0,a.burst-1.78*dt);a.launch=max(0,a.launch-1.56*dt)
+ a.snap=max(0,a.snap-5.1*dt)
+ a.dive=lerp(a.dive,dive?1:0,blend(10,dt))
+ a.glideRush=max(0,a.glideRush-dt*2.45)
+ if(h.vy>=0){a.fallStart=p.y;a.fallSpeed=0;a.brakeArc=0}
+ else a.fallSpeed=max(a.fallSpeed,-h.vy)
+ if(dive||!silk.grips.size)sever()
+ if(silk.buffer>0&&silk.grips.size&&!a.anchor){
+  if(!dive)throwLine()
+  if(silk.buffer>0){
+   silk.buffer=max(0,silk.buffer-dt)
+   if(!silk.buffer&&!dive)message('前方无挂点 · 转向楼面',.65)
   }
  }
- const oldLimit=max(abs(p.x),13.35)
- p.addScaledVector(h.v,dt)
- swingDeck(h,a,dt)
- p.y+=h.vy*dt
- p.x=clamp(p.x,-oldLimit,oldLimit)
- if(a.anchor)constrainSilk(h,a,dt)
- else a.tension*=exp(-11*dt)
- // Obstacles and track clearance take precedence over the cable.
- if(a.bridge>0&&abs(p.z-48)<6&&p.y<12.1){p.y=12.1;h.vy=max(0,h.vy)}
- if(p.y>24){p.y=24;h.vy=min(0,h.vy)}
- if(p.y<1.4&&h.vy<0){
-  if(!held&&!a.bend&&p.z>-31&&p.z<19){
-   silkOff();flyToggle();return
+ // The parasol catches wind only after the throw. A dive or a fresh
+ // press folds it immediately. There is lift from airflow, never thrust.
+ const catchAir=a.anchor||dive||a.exitRise<1?0:ease((a.released-.24)/.34)*ease((12-h.vy)/10)*ease((1.6-a.released)/.46)
+ a.catchWind=lerp(a.catchWind,catchAir,blend(catchAir>0?13:25,dt))
+ const drag=exp(-dt*(.033+.0012*v.length()+.058*a.catchWind))
+ v.multiplyScalar(drag)
+ const left=v.length()
+ if(movement.lengthSq()>.001){
+  // Turning is quicker into the attached side. Carry speed around the
+  // bend by rotating the velocity, without forcing a heading on release.
+  const inward=a.anchor?steer*side(a.course).dot(a.hookDir):0
+  const omega=(a.anchor?2.05+.62*inward:1.91)*lerp(1,.81,ease((left-27)/22))
+  const phi=steer*dt*omega*clamp(left/8)
+  const x=v.x,z=v.z
+  v.x=x*cos(phi)-z*sin(phi);v.z=x*sin(phi)+z*cos(phi)
+  // Stop pumping above cruise speed. Extra speed has to come from
+  // spending altitude or explicitly reeling in.
+  const throttle=1-ease((left-26)/13)*max(0,pump)
+  v.addScaledVector(movement,dt*(a.anchor?12.6:7.7)*(pump<-.1?1.75:throttle))
+ }
+ // Full gravity on the swing. Only the open canopy buys extra hang
+ // time. The high ceiling softens after a deliberate upward release.
+ const g=dive?56:27+4*ease((-h.vy-7)/18)-a.catchWind*min(13,v.length()*.48)
+ const oldVy=h.vy
+ // Folding out of a steep dive must not erase the last 7 m/s before
+ // the line loads. Ease back to the lower terminal speed in free fall.
+ h.vy=!dive&&h.vy<-42?-42+(h.vy+42)*exp(-dt*1.1):max(dive?-49:-42,h.vy-dt*g)
+ if(p.y>34&&h.vy>0)h.vy*=exp(-dt*(p.y-34)*.31)
+ v.clampLength(0,53)
+ const x0=p.x,y0=p.y,z0=p.z,r=.78
+ p.addScaledVector(v,dt);p.y+=h.vy*dt
+ if(a.anchor)constrainSilk(h,a,dt,steer)
+ else{
+  a.tension*=exp(-12*dt)
+  a.probe-=dt
+  if(!dive&&a.probe<=0){
+   const hit=findWindow(h,a)
+   a.nextHook=hit?.q;a.nextNormal=hit?.n;a.probe=.032
   }
-  // Catch the boot on a single sigil before hitting the road. Outside
-  // the combat district glide to a stop until the next throw or recall.
-  if(!held&&!a.bend){
-   h.vy=0;openGlider(true)
-   wind.cue('crunch',.48);rainWake.plume(p,.52,.48,42)
-   return
+  if(dive)a.nextHook=null
+ }
+ // Round out a last-second low catch over a short braking distance.
+ // An unhooked dive must still land. Don't pull the rider up from below.
+ if(a.anchor&&h.vy<0&&p.y>1.02&&a.hookAge>=a.catchTime){
+  // Adapt the radius once, as the hand takes the incoming dive. Carry
+  // the boot just above the street and sweep out the remaining fall.
+  if(!a.brakeArc)a.brakeArc=clamp(h.vy*h.vy/(2*(p.y-1.02)),94,340)
+  const floorVy=-sqrt(2*a.brakeArc*(p.y-1.02))
+  if(h.vy<floorVy){
+   bankDrop(h,a,h.vy*h.vy-floorVy*floorVy,.83)
+   h.vy=floorVy
   }
-  if(!a.skid){wind.cue('crunch',.48);a.skid=.38;a.burst=max(a.burst,.55)}
-  p.y=1.4;h.vy=dive||a.bridge<0?0:a.anchor?3.8:10.8
-  if(!a.anchor)a.reach=0
+ }
+ // Skim close to the ground only while physically attached. The instant
+ // the hand opens, landing is possible anywhere in the street network.
+ if(a.anchor&&p.y<1.02&&h.vy<=0){
+  const falling=-h.vy
+  if(!a.skid&&falling>2){wind.cue('crunch',.43);a.skid=.33}
+  bankDrop(h,a,falling*falling,.80)
+  p.y=max(p.y,min(1.02,y0));h.vy=0
+  a.rope=min(a.rope,(a.corner||a.anchor).distanceTo(up(p,1.23))+(a.corner?a.corner.distanceTo(a.anchor):0))
  }
  if(p.y<2.5){
   for(const o of props)if(o.hp>0&&!o.carried&&p.y<o.h+.7&&flat(p,o)<2.25)smash(o,p)
-  if(a.ride<=0){rainWake.plume(p,.38,.24,12,h.v.clone().normalize());a.ride=.083}
+  if(a.ride<=0&&v.length()>9){rainWake.plume(p,.38,.24,12,v.clone().normalize());a.ride=.083}
   a.ride-=dt
  }
- a.tether=lerp(a.tether,a.anchor?1:0,blend(a.anchor?23:13,dt))
- a.speed=h.v.length()
- if(!turning)a.course+=turn(a.course,Math.atan2(-h.v.x,-h.v.z))
- a.rate=lerp(a.rate,clamp(turn(prevCourse,a.course)/dt,-4,4),blend(7,dt))
+ if(a.anchor&&a.fallSpeed>3&&oldVy<0&&h.vy>oldVy){
+  const fast=ease((v.length()-16)/24),fall=ease((a.fallStart-p.y)/13)
+  const rounded=1-ease((-h.vy-1)/12)
+  a.glideRush=max(a.glideRush,rounded*fall*(.26+.74*fast))
+ }
+ const deck=sweepSilkDeck(h,x0,y0,z0,r),y=p.y
+ const wall=resolveStreet(p,v,r)
+ if((wall||deck)&&a.wall<=0){a.wall=.34;wind.cue('crunch',.32)}
+ a.bridge=abs(p.x)<24&&abs(p.z-48)<16?(p.y<=3.54?-1:p.y>=11.7?1:0):0
+ if(p.y!==y)h.vy=0
+ if(p.y<=0&&!a.anchor){landSilk(h,a);return}
+ a.tether=lerp(a.tether,a.anchor?1:0,blend(a.anchor?21:11,dt))
+ a.speed=v.length()
+ const prev=a.course
+ if(a.speed>.85)a.course+=turn(a.course,Math.atan2(-v.x,-v.z))
+ a.rate=lerp(a.rate,clamp(turn(prev,a.course)/dt,-3,3),blend(7,dt))
  a.yaw=a.course
- const bank=clamp(-a.rate*.16+(a.anchor?a.sign*a.lastSide*(.11+.15*a.tension):0),-.65,.65)
- a.bank=lerp(a.bank,bank,blend(8,dt))
- h.yaw+=turn(h.yaw,a.course)*blend(12,dt)
+ const force=a.anchor?side(a.course).dot(a.hookDir):0
+ const bank=clamp(-a.rate*.115+.13*steer*ease(a.speed/9)+force*(.15+.35*a.tension),-.63,.63)
+ a.bank=lerp(a.bank,bank,blend(11,dt))
+ h.yaw+=clamp(turn(h.yaw,a.course)*blend(13,dt),-8.5*dt,8.5*dt)
  h.dest.copy(target(dt))
 }
 
@@ -65673,70 +66268,134 @@ const threadArt=(()=>{
   m.scale.setScalar(size);m.material.opacity=alpha
  }
 
+ // An open garnet setting over the actual window, never a HUD target.
+ // The wine under-stroke keeps the thin light edge readable in bright glass.
+ function setting(){
+  const c=document.createElement('canvas');c.width=c.height=192
+  const g=c.getContext('2d')
+  g.translate(96,96);g.lineJoin=g.lineCap='round'
+  function stroke(width,color){g.lineWidth=width;g.strokeStyle=color;g.stroke()}
+  g.beginPath()
+  for(let i=0;i<4;i++){
+   const a=i*PI/2+.37
+   g.moveTo(79*cos(a),79*sin(a));g.arc(0,0,79,a,(i+1)*PI/2-.37)
+  }
+  stroke(14,'#31061a');stroke(6,'#ff897c')
+  g.beginPath();g.moveTo(0,-73);g.lineTo(59,0);g.lineTo(0,73);g.lineTo(-59,0);g.closePath()
+  stroke(26,'#3a0319');stroke(16,'#c60137');stroke(5,'#ffaf9f')
+  g.beginPath();g.arc(0,0,27,0,TAU);g.fillStyle='#450119';g.fill()
+  g.beginPath();g.arc(0,0,17,0,TAU);g.fillStyle='#fff1d5';g.fill()
+  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
+  const m=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+   map:tex,transparent:true,depthWrite:false,fog:false
+  }))
+  m.name='Next thread anchor';m.visible=false;m.renderOrder=5;root.add(m)
+  return m
+ }
+ const preview=setting(),eye=V()
+ function face(n,at,hand){
+  if(n&&n.lengthSq()>.0001)return normal.copy(n).normalize()
+  const x=hand.x-at.x,z=hand.z-at.z
+  return abs(x)>abs(z)?normal.set(Math.sign(x),0,0):normal.set(0,0,Math.sign(z)||1)
+ }
+ function hint(t,h,a){
+  const at=a.nextHook,n=face(a.nextNormal,at,h.hand)
+  const depth=-eye.copy(at).applyMatrix4(camera.matrixWorldInverse).z
+  if(depth<.2)return
+  eye.subVectors(camera.position,at).normalize()
+  const incidence=eye.dot(n)
+  if(incidence<=0)return
+  // Keep the rim about 18 CSS pixels across. A tiny faceted pin projects
+  // out of the wall so the centre stays legible even at grazing angles.
+  const size=min(2.45,2*depth*clamp(H*.025,17,25)/(H*camera.projectionMatrix.elements[5]))
+  point.copy(at).addScaledVector(n,.055)
+  mark(preview,point,n,size*(1+.035*sin(4*t)),0,.94)
+  preview.scale.x*=1+.58*(1-incidence)
+  point.addScaledVector(n,size*.055)
+  bead(point,upAxis,.087*size,.12*size,pearl)
+ }
+
  // Curl away from the straight line only where there is slack. Tension
  // sends one white pulse from the attachment back to the caster's hand.
- function strand(from,to,t,pull,slack,opacity,pulse,recoil=false){
+ const twist=V()
+ function strand(from,to,t,pull,slack,opacity,pulse,recoil=false,stress=0){
   axis.subVectors(to,from)
   const length=axis.length()
   if(length<.04)return
   axis.multiplyScalar(1/length)
-  across.crossVectors(axis,abs(axis.y)>.98?zAxis:upAxis).normalize()
+  // Carry the twist frame along the moving thread. A world-up cross alone
+  // flips both strands as the caster swings directly beneath the anchor.
+  across.copy(twist).addScaledVector(axis,-twist.dot(axis))
+  if(across.lengthSq()<.001)across.crossVectors(axis,abs(axis.y)>.98?zAxis:upAxis)
+  across.normalize()
+  if(!recoil)twist.copy(across)
   lift.crossVectors(across,axis)
-  const n=min(100,24+Math.floor(length*2.1)),sag=min(1.12,length*.054)*slack
+  const n=min(100,24+Math.floor(length*2.1)),sag=min(1.45,length*.071)*slack
   for(let i=0;i<(recoil?1:3);i++){
    for(let j=0;j<=n;j++){
     const u=j/n,k=sin(PI*u),f=u*(1-u)*4
-    const curl=sin(u*9-t*13)*sag*.29*k
     const hit=max(0,1-abs(pulse-u)*8)
-    const hot=hit*hit+.28*pull
+    const curl=sin(u*9-t*13)*sag*.24*k+.052*hit*pull*k
+    const hot=hit*hit+.22*pull+stress*(.47+.62*(1-u)**3)
     point.lerpVectors(from,to,u).addScaledVector(across,curl)
+    point.addScaledVector(axis,axis.y*sag*f)
     point.y-=sag*f
     if(i){
      const angle=t*3+u*min(22,length*.69)+i*PI
-     const radius=(.03+(.092+.13*slack)*k)*(1-.57*pull)
+     const radius=(.03+(.092+.13*slack)*k)*(1-.79*pull)*(1-.36*hit)
      point.addScaledVector(across,radius*sin(angle)*k).addScaledVector(lift,radius*cos(angle)*k)
     }
-    const w=i?.019*(1-.65*u):(.048-.014*u+.01*hot)*(recoil?.72:1)
-    lines.knot(!j,point,w,hot,opacity*(i?.81*k:1),i?1:0)
+    const w=i?.019*(1-.65*u):(.041-.012*u+.024*hit+.007*pull+.014*stress)*(recoil?.72:1)
+    lines.knot(!j,point,w,hot,opacity*(i?(.83-.44*pull)*k:1),i?1:0)
    }
   }
  }
  // Sample real motion rather than drawing straight speed lines in screen
  // space. Pause and very fast displays must not consume the history.
  const history=Array.from({length:48},()=>({at:0,p:V(),right:V()}))
- let count=0,index=0
+ let count=0,index=0,sampled=0
  function trails(t,h,a){
-  const rush=smooth((a.speed-9)/13),flow=clamp(.67*rush+.34*a.burst+.16*(a.launch||0))
+  // An upward throw trades speed for height. Don't draw the same full
+  // length wake all the way to the apex or on a slow, nearly vertical grab.
+  const falling=max(0,-h.vy),speed=hypot(h.v.length(),.84*falling)
+  const rush=smooth((speed-8)/31),carry=clamp(a.glideRush||0)
+  const flow=clamp((.76*rush+.22*carry+.16*a.burst+.13*(a.launch||0))*smooth(speed/13))
   const last=history[index]
   if(count&&(last.p.distanceToSquared(h.p)>20||t-last.at>.2||t<last.at))count=0
-  if(!count||t-last.at>=1/100){index=(index+1)%history.length;count=min(count+1,history.length)}
+  // Compare to the last *committed* sample. At 120/144 Hz the most recent
+  // point follows the hand every render, so its timestamp never ages.
+  if(!count||t-sampled>=1/100){
+   sampled=t;index=(index+1)%history.length;count=min(count+1,history.length)
+  }
   const entry=history[index]
   entry.at=t;entry.p.copy(h.p)
   entry.right.set(cos(h.yaw)*cos(a.bank),-sin(a.bank),-sin(h.yaw)*cos(a.bank))
   if(flow<.025||count<2)return
   for(let s=-1;s<=1;s+=2)for(let j=0;j<count;j++){
    const sample=history[(index-j+history.length)%history.length]
-   const u=clamp((t-sample.at)/(.16+.086*flow))
-   point.copy(sample.p).addScaledVector(sample.right,s*(.49+u*.27))
+   const u=clamp((t-sample.at)/(.112+.166*flow))
+   point.copy(sample.p).addScaledVector(sample.right,s*(.48+u*(.19+.21*flow)))
    point.y+=.49+.13*sin(u*4+s)+.23*a.dive
-   lines.knot(!j,point,.049*(1-.77*u),.67*flow,.83*flow*(1-u)*smooth(u*6),2)
+   lines.knot(!j,point,(.032+.019*flow)*(1-.77*u),.76*flow,.79*flow*(1-u)*smooth(u*6),2)
    if(u>=1)break
   }
  }
  const origin=V(),sever=V(),reel=V()
- let prev=null,cut=1,first=true,impact=false,taut=false,lastKick=0,pulse=1,flash=1,grip=1
+ let prev=null,cut=1,first=true,impact=false,taut=false,lastKick=0,pulse=1,flash=1,grip=1,pull=0
+ let passed=false,passAge=1,tightAge=1,letGo=0
  function clear(){
-  root.visible=wall.visible=stamp.visible=palm.visible=false
+  root.visible=preview.visible=wall.visible=stamp.visible=palm.visible=false
   prev=null;first=true;impact=taut=false;count=lastKick=drops.count=0
-  cut=pulse=flash=grip=1
+  cut=pulse=flash=grip=passAge=tightAge=1;passed=false;pull=letGo=0;twist.set(0,0,0)
   for(const b of bits)b.life=0
  }
  function draw(dt,t,h,a){
   const hook=a.swing?a.anchor:null
   if(!a.swing&&!root.visible)return
   root.visible=true;lines.start();drops.count=0
-  stamp.visible=wall.visible=palm.visible=false
-  cut+=dt;pulse+=dt;flash+=dt;grip+=dt
+  preview.visible=stamp.visible=wall.visible=palm.visible=false
+  if(a.swing&&!hook&&a.nextHook)hint(t,h,a)
+  cut+=dt;pulse+=dt;flash+=dt;grip+=dt;tightAge+=dt;passAge+=dt
   if(first&&a.swing){
    first=false
    if(a.age<.35){origin.copy(h.p);origin.y=max(.078,h.p.y-.11);flash=a.age}
@@ -65747,36 +66406,69 @@ const threadArt=(()=>{
   }
   if(prev!==hook){
    if(prev){
-    sever.copy(tip);cut=0
+    sever.copy(tip);cut=0;letGo=pull
     axis.subVectors(tip,h.hand).normalize()
-    spray(tip,h.hand,15)
+    spray(tip,h.hand,4+Math.round(6*pull))
    }
-   prev=hook;impact=taut=false;pulse=1
+   prev=hook;impact=taut=passed=false;pulse=passAge=tightAge=1;pull=0
+   if(hook)twist.set(0,0,0)
   }
-  if(cut<.175){
-   const u=cut/.175
-   reel.lerpVectors(sever,h.hand,u*(1.55-.55*u))
-   strand(h.hand,reel,t,0,1.16,.93*(1-u*u),u,true)
-   bead(reel,axis,.039*(1-u),.16*(1-u),ruby)
+  // A loaded cut recoils sharply. A slack miss curls and fades.
+  const life=.18-.072*letGo
+  if(cut<life){
+   const u=cut/life
+   reel.lerpVectors(sever,h.hand,u*(1+(.27+.55*letGo)*(1-u)))
+   strand(h.hand,reel,t,0,1.12-.79*letGo,.94*(1-u*u),1-u,true,letGo*(1-u))
+   bead(reel,axis,.043*(1-u),.18*(1-u),letGo>.66?pearl:ruby)
   }
   if(a.swing&&a.kick>lastKick)pulse=grip=0
   if(hook){
-   const age=a.hookAge,reach=clamp(age/.1),pull=clamp(a.tension)
+   const age=a.hookAge,travel=a.catchTime||.1,reach=clamp(age/travel),load=clamp(a.tension)
    tip.lerpVectors(h.hand,hook,reach)
    axis.subVectors(tip,h.hand).normalize()
-   if(reach===1&&!impact){impact=true;pulse=0;spray(tip,tip,8)}
-   if(!taut&&(a.taut||pull>.42)){
-    taut=true
-    if(pulse>.16)pulse=0
+   if(reach===1&&!impact){
+    impact=true;pulse=0;spray(tip,tip,6)
+    wind.cue('pin',.89)
    }
+   if(impact&&!taut&&(a.taut||load>.42)){
+    taut=true;tightAge=pulse=0
+   }
+   if(taut&&a.wasLow&&!passed){
+    passed=true
+    // Ignore a static line, or a hook grabbed behind us during ascent.
+    if(a.phase<.48&&a.speed>10){
+     passAge=0
+     wind.cue('pass',clamp(.13+.63*smooth((a.speed-10)/26)+.24*(a.glideRush||0)),a.bank)
+    }
+   }
+   // The free end bows while the winch is unloaded. Take up the slack
+   // rapidly at the first impulse, then let the visible tension decay gently.
+   const snap=1-smooth(tightAge/.16),sweep=1-smooth(passAge/.17)
+   const approaching=!passed&&taut?smooth(1+a.phase/.32)*smooth((a.speed-10)/18):0
+   const stress=max(snap,.79*sweep,.67*approaching,1-smooth(grip/.18))
+   const demand=impact?max(a.taut?.29:0,sqrt(load),stress):0
+   pull=lerp(pull,demand,blend(demand>pull?36:9,dt))
    const spark=1-smooth(pulse/.25)
-   const slack=(1-pull)*.31+.49*(1-smooth(age/.18))
-   strand(h.hand,tip,t,pull,slack,1,1-pulse/.235)
+   const slack=.68*(1-pull)*(1-pull)+.31*(1-smooth(age/(travel+.08)))
+   // Carry one highlight through a wrapped corner. At the wrist it
+   // settles just in time for an upward throw; zip sends it back out.
+   const crest=grip<.14?grip/.14:1-pulse/(taut?.135:.2)
+   if(a.corner&&impact){
+    const near=h.hand.distanceTo(a.corner),far=a.corner.distanceTo(tip)
+    const along=crest*(near+far)
+    strand(a.corner,tip,t,pull,.025,.84,(along-near)/max(.01,far),true,stress)
+    bead(a.corner,axis,.065,.09,pearl)
+    strand(h.hand,a.corner,t,pull,slack,1,along/max(.01,near),false,stress)
+   }else strand(h.hand,tip,t,pull,slack,1,crest,false,stress)
+   if(stress>.04){
+    point.copy(h.hand).addScaledVector(axis,.168)
+    bead(point,axis,.046*stress,.078+.106*stress,pearl)
+   }
    bead(tip,axis,.058+.046*spark,reach<1?.29:.11,pearl)
    if(impact){
-    normal.set(-Math.sign(hook.x)||1,0,0)
+    face(a.hookNormal,hook,h.hand)
     point.copy(hook).addScaledVector(normal,.05)
-    mark(wall,point,normal,1.02+.64*spark,t*.61,.73+.26*spark)
+    mark(wall,point,normal,1.08+.64*spark-.18*pull,t*.61,.73+.26*spark)
    }
   }
   if(grip<.24){
@@ -65805,7 +66497,7 @@ let castId=null,stickId=null
 function clearInput(){
  if(document.pointerLockElement===canvas)document.exitPointerLock()
  lens.drag=null;lens.steer=0;lens.lookSpeed=0;lens.manual=lens.recenter=0
- silk.pending=false
+ resetGrip();air.buffered=-1
  keys.clear();movement.set(0,0,0);joystick.set(0,0,0);castId=stickId=null
  $('#stick i').style.transform=''
  player.jumpBuffer=player.coil=0
@@ -65824,7 +66516,13 @@ function fullscreen(){
  action?.catch(()=>message('当前窗口不支持全屏',1.4))
 }
 addEventListener('fullscreenchange',()=>$('#full').firstChild.textContent=document.fullscreenElement?'退出全屏 ':'全屏 ')
-$('#fly').onclick=()=>{swingToggle();$('#fly').blur()}
+$('#fly').onpointerdown=e=>{
+ e.preventDefault()
+ if(air.active&&!air.swing){flyToggle();return}
+ e.currentTarget.setPointerCapture(e.pointerId)
+ swingInput(true,'grip'+e.pointerId)
+}
+$('#fly').onlostpointercapture=e=>swingInput(false,'grip'+e.pointerId)
 $('#view').onclick=toggleView;$('#sound').onclick=soundToggle;$('#full').onclick=fullscreen;$('#pause').onclick=pause;$('#resume').onclick=pause;$('#retry').onclick=restart
 addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return
@@ -65840,8 +66538,8 @@ addEventListener('keydown',e=>{
  if(mode==='pause'||mode==='end')return
  if(/^(Key[WASDX]|Arrow)/.test(k)){if(!k.startsWith('Arrow')&&k!=='KeyX')begin();keys.add(k);keyMotion()}
  if(/^(Digit|Numpad)[1-4]$/.test(k)){selectSpell(Number(k.slice(-1))-1);return}
- if(k==='KeyG')swingToggle()
- if(k==='KeyU'){if(air.swing)openGlider(false);else flyToggle()}
+ if(k==='KeyG')swingInput(true,'KeyG')
+ if(k==='KeyU'){if(air.swing)openGlider();else flyToggle()}
  if(k==='KeyB'){rig.finish.enabled=!rig.finish.enabled;message(rig.finish.enabled?'角色 · 像素绘':'角色 · 原材质')}
  if(k==='Space')swingInput(true)
  if(k==='ShiftLeft'||k==='ShiftRight')dash()
@@ -65851,7 +66549,7 @@ addEventListener('keydown',e=>{
  if(k==='KeyZ')toggleMouse()
  if(k==='KeyJ'||k==='KeyE')holdCast(k)
 })
-addEventListener('keyup',e=>{if(e.code==='Space')swingInput(false);else keys.delete(e.code);if(e.code==='KeyJ'||e.code==='KeyE')endCast(e.code)})
+addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='KeyG')swingInput(false,e.code);else keys.delete(e.code);if(e.code==='KeyJ'||e.code==='KeyE')endCast(e.code)})
 function holdCast(id){
  if(castId!==null||portrait.active||mode==='pause'||mode==='end')return
  castId=id;startSpell()
@@ -65859,7 +66557,7 @@ function holdCast(id){
 function endCast(id,cancel=false){
  if(castId!==id)return
  castId=null
- if(cancel){player.casting=false;player.charge=0;WarAudio.cancel()}
+ if(cancel){air.buffered=-1;player.casting=false;player.charge=0;WarAudio.cancel()}
  else releaseSpell()
 }
 function toggleMouse(){
@@ -65930,25 +66628,46 @@ canvas.onwheel=e=>{e.preventDefault();if(!portrait.active&&performance.now()>scr
 function leave(){if(portrait.active)portrait.toggle();if(mode==='play')pause();else clearInput()}
 addEventListener('blur',leave);addEventListener('pagehide',leave)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()})
+// Keep the outgoing body pose across release, new hand targets and
+// touchdown. Physics remains instantaneous; only the articulated pose lags.
+const swingPose={pitch:0,roll:0,fade:0,dir:V(0,1,0)}
+function poseRoot(h,dt){
+ const pose=swingPose,a=air
+ if(!time||mode==='ready'){pose.pitch=pose.roll=pose.fade=0;pose.dir.set(0,1,0)}
+ const tilt=a.swing?.17*a.tether+.08*a.tension+.11*a.snap-.055*a.launch-.38*a.dive:-.27*a.dive+.095*a.sail
+ if(a.swing){
+  const next=a.hookDir
+  if(!pose.fade)pose.dir.copy(next)
+  else pose.dir.lerp(next,blend(24,dt)).normalize()
+  pose.fade=a.amount
+ }else{
+  pose.fade*=exp(-dt*18)
+  if(pose.fade<.01)pose.fade=0
+ }
+ const alpha=pose.fade?blend(18,dt):1
+ pose.pitch=lerp(pose.pitch,tilt,alpha)
+ pose.roll=lerp(pose.roll,-a.bank,alpha)
+ rig.root.position.copy(h.p)
+ rig.root.rotation.set(pose.pitch,h.yaw,pose.roll,'YXZ')
+ return pose.fade?pose.dir.clone().applyQuaternion(rig.root.quaternion.clone().invert()):null
+}
 function renderFrame(dt,realDt=dt){
  const spec=air.active?spellBook[spellIndex]:storm?.spec||spellBook[spellIndex]
  const h=player,cast=h.casting,level=h.charge>=1?2:h.charge>.37?1:0
  const dir=h.dest.clone().sub(up(h.p,1.2)).normalize()
- rig.root.position.copy(h.p);rig.root.rotation.set(
-  air.swing?.27*air.tether+.12*air.tension-.066*air.launch-.28*air.dive:-.27*air.dive+.095*air.sail,
-  h.yaw,-air.bank,'YXZ')
- const hook=air.swing?air.hookDir.clone().applyQuaternion(rig.root.quaternion.clone().invert()):null
+ const hook=poseRoot(h,dt)
  const right=side(h.yaw),ahead=front(h.yaw),vx=h.moveX,vz=h.moveZ
  const x=right.x*vx+right.z*vz,z=ahead.x*vx+ahead.z*vz
  const pace=air.active?0:clamp(h.mps/locomotionLimit(x,z,h.walk)),inv=pace/(h.mps||1)
  const strafe=x*inv,forward=z*inv
  rig.update(dt,{time,charge:cast?h.charge:0,casting:cast,forward,strafe,speed:air.active?clamp(h.mps/24):pace,
-  swing:air.swing?air.amount:0,tether:air.tether,tension:air.tension,launch:air.launch,
+  flick:air.swing?sin(PI*clamp(air.flash/.28))**2:0,swing:swingPose.fade,tether:air.tether,tension:air.tension,launch:air.launch,snap:air.snap,phase:air.phase,catchWind:air.catchWind,
+  exitRise:air.exitRise,exitSide:air.exitSide,recross:air.recross,hookAge:air.hookAge,
   hookX:hook?.x,hookY:hook?.y,hookZ:hook?.z,
-  flight:air.amount,bank:air.bank,dive:air.dive,sail:air.sail,burst:air.burst,
+  flight:max(air.amount,swingPose.fade),bank:-swingPose.roll,dive:air.dive,sail:air.sail,burst:air.burst,
   mps:h.mps,walk:h.walk,lookAhead:h.lookAhead,
   mx:h.dash>0?right.dot(h.dashDir):strafe,mz:h.dash>0?ahead.dot(h.dashDir):forward,
-  jump:h.jump,vy:h.vy,land:h.land,coil:h.coil,grounded:h.grounded,air:!h.jump&&h.floating>.13,
+  jump:h.jump,vy:h.vy,coast:h.coast,land:h.land,coil:h.coil,grounded:h.grounded,air:!h.jump&&h.floating>.13,
   release:h.release,dash:h.dash/.32,hurt:h.hurt,aim:cast?1:0,pitch:cast?.45*h.charge:0,element:spec.element,dead:h.hp<=0})
  rig.root.updateMatrixWorld(true);rig.tip.getWorldPosition(h.tip);rig.hand.getWorldPosition(h.hand)
  heroShade.position.set(h.p.x,.067,h.p.z);heroShade.scale.setScalar(1.6+h.p.y*.55);heroShade.material.opacity=max(.03,.78-.2*h.p.y)
@@ -65957,6 +66676,8 @@ function renderFrame(dt,realDt=dt){
  const power=storm?storm.scale*ease(storm.elapsed/.83)*ease(storm.time/.65):0
  // Keep the warm sunlight on the hero. Shadow falls under the vortex only.
  const shadowZ=h.p.z-clamp(h.p.z,-23,17)
+ const shadowX=h.p.x-clamp(h.p.x,-10,10)
+ sun.position.x=-25+shadowX;sun.target.position.x=shadowX
  sun.position.z=-72+shadowZ;sun.target.position.z=-7+shadowZ
  sun.intensity=2.12-power*.64;rim.intensity=.74+power*.26
  district.update(dt,time);drawFoes(dt,time);rubble(dt);animateWind(dt,time,h.tip)
@@ -65970,7 +66691,7 @@ function renderFrame(dt,realDt=dt){
 }
 function tick(raw){
  const frozen=mode==='pause'||mode==='end'||portrait.active
- wind.update(WarAudio.context,{charge:player.casting?player.charge:0,strength:storm?.id==='wind'?storm.scale*ease(storm.elapsed/.43)*ease(storm.time/.42):0,gust:air.active?clamp(player.v.length()*.033+air.burst*.26+air.dive*.21):max(player.dash/.32,player.v.length()*.052),muted,pause:frozen})
+ wind.update(WarAudio.context,{charge:player.casting?player.charge:0,strength:storm?.id==='wind'?storm.scale*ease(storm.elapsed/.43)*ease(storm.time/.42):0,gust:air.swing?clamp(.018*hypot(player.v.length(),player.vy)+.19*air.glideRush+.095*air.burst+.12*air.dive):air.active?clamp(player.v.length()*.033+air.burst*.26+air.dive*.21):max(player.dash/.32,player.v.length()*.052),muted,pause:frozen})
  if(portrait.active){portrait.draw(raw);return}
  if(frozen)return
  halt=max(0,halt-raw);slow=max(0,slow-raw)
@@ -65997,7 +66718,7 @@ function frame(now){
 reset()
 renderFrame(1/60)
 if(location.hash==='#flight')flyToggle()
-if(location.hash==='#swing')swingToggle()
+if(location.hash==='#swing')message('按住空格挂线　·　松开抛出',3)
 if(location.hash==='#portrait')portrait.turntable()
 if(location.hash==='#cast')portrait.cast()
 if(location.hash==='#idle')portrait.idle()

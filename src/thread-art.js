@@ -175,70 +175,134 @@ const threadArt=(()=>{
   m.scale.setScalar(size);m.material.opacity=alpha
  }
 
+ // An open garnet setting over the actual window, never a HUD target.
+ // The wine under-stroke keeps the thin light edge readable in bright glass.
+ function setting(){
+  const c=document.createElement('canvas');c.width=c.height=192
+  const g=c.getContext('2d')
+  g.translate(96,96);g.lineJoin=g.lineCap='round'
+  function stroke(width,color){g.lineWidth=width;g.strokeStyle=color;g.stroke()}
+  g.beginPath()
+  for(let i=0;i<4;i++){
+   const a=i*PI/2+.37
+   g.moveTo(79*cos(a),79*sin(a));g.arc(0,0,79,a,(i+1)*PI/2-.37)
+  }
+  stroke(14,'#31061a');stroke(6,'#ff897c')
+  g.beginPath();g.moveTo(0,-73);g.lineTo(59,0);g.lineTo(0,73);g.lineTo(-59,0);g.closePath()
+  stroke(26,'#3a0319');stroke(16,'#c60137');stroke(5,'#ffaf9f')
+  g.beginPath();g.arc(0,0,27,0,TAU);g.fillStyle='#450119';g.fill()
+  g.beginPath();g.arc(0,0,17,0,TAU);g.fillStyle='#fff1d5';g.fill()
+  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
+  const m=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+   map:tex,transparent:true,depthWrite:false,fog:false
+  }))
+  m.name='Next thread anchor';m.visible=false;m.renderOrder=5;root.add(m)
+  return m
+ }
+ const preview=setting(),eye=V()
+ function face(n,at,hand){
+  if(n&&n.lengthSq()>.0001)return normal.copy(n).normalize()
+  const x=hand.x-at.x,z=hand.z-at.z
+  return abs(x)>abs(z)?normal.set(Math.sign(x),0,0):normal.set(0,0,Math.sign(z)||1)
+ }
+ function hint(t,h,a){
+  const at=a.nextHook,n=face(a.nextNormal,at,h.hand)
+  const depth=-eye.copy(at).applyMatrix4(camera.matrixWorldInverse).z
+  if(depth<.2)return
+  eye.subVectors(camera.position,at).normalize()
+  const incidence=eye.dot(n)
+  if(incidence<=0)return
+  // Keep the rim about 18 CSS pixels across. A tiny faceted pin projects
+  // out of the wall so the centre stays legible even at grazing angles.
+  const size=min(2.45,2*depth*clamp(H*.025,17,25)/(H*camera.projectionMatrix.elements[5]))
+  point.copy(at).addScaledVector(n,.055)
+  mark(preview,point,n,size*(1+.035*sin(4*t)),0,.94)
+  preview.scale.x*=1+.58*(1-incidence)
+  point.addScaledVector(n,size*.055)
+  bead(point,upAxis,.087*size,.12*size,pearl)
+ }
+
  // Curl away from the straight line only where there is slack. Tension
  // sends one white pulse from the attachment back to the caster's hand.
- function strand(from,to,t,pull,slack,opacity,pulse,recoil=false){
+ const twist=V()
+ function strand(from,to,t,pull,slack,opacity,pulse,recoil=false,stress=0){
   axis.subVectors(to,from)
   const length=axis.length()
   if(length<.04)return
   axis.multiplyScalar(1/length)
-  across.crossVectors(axis,abs(axis.y)>.98?zAxis:upAxis).normalize()
+  // Carry the twist frame along the moving thread. A world-up cross alone
+  // flips both strands as the caster swings directly beneath the anchor.
+  across.copy(twist).addScaledVector(axis,-twist.dot(axis))
+  if(across.lengthSq()<.001)across.crossVectors(axis,abs(axis.y)>.98?zAxis:upAxis)
+  across.normalize()
+  if(!recoil)twist.copy(across)
   lift.crossVectors(across,axis)
-  const n=min(100,24+Math.floor(length*2.1)),sag=min(1.12,length*.054)*slack
+  const n=min(100,24+Math.floor(length*2.1)),sag=min(1.45,length*.071)*slack
   for(let i=0;i<(recoil?1:3);i++){
    for(let j=0;j<=n;j++){
     const u=j/n,k=sin(PI*u),f=u*(1-u)*4
-    const curl=sin(u*9-t*13)*sag*.29*k
     const hit=max(0,1-abs(pulse-u)*8)
-    const hot=hit*hit+.28*pull
+    const curl=sin(u*9-t*13)*sag*.24*k+.052*hit*pull*k
+    const hot=hit*hit+.22*pull+stress*(.47+.62*(1-u)**3)
     point.lerpVectors(from,to,u).addScaledVector(across,curl)
+    point.addScaledVector(axis,axis.y*sag*f)
     point.y-=sag*f
     if(i){
      const angle=t*3+u*min(22,length*.69)+i*PI
-     const radius=(.03+(.092+.13*slack)*k)*(1-.57*pull)
+     const radius=(.03+(.092+.13*slack)*k)*(1-.79*pull)*(1-.36*hit)
      point.addScaledVector(across,radius*sin(angle)*k).addScaledVector(lift,radius*cos(angle)*k)
     }
-    const w=i?.019*(1-.65*u):(.048-.014*u+.01*hot)*(recoil?.72:1)
-    lines.knot(!j,point,w,hot,opacity*(i?.81*k:1),i?1:0)
+    const w=i?.019*(1-.65*u):(.041-.012*u+.024*hit+.007*pull+.014*stress)*(recoil?.72:1)
+    lines.knot(!j,point,w,hot,opacity*(i?(.83-.44*pull)*k:1),i?1:0)
    }
   }
  }
  // Sample real motion rather than drawing straight speed lines in screen
  // space. Pause and very fast displays must not consume the history.
  const history=Array.from({length:48},()=>({at:0,p:V(),right:V()}))
- let count=0,index=0
+ let count=0,index=0,sampled=0
  function trails(t,h,a){
-  const rush=smooth((a.speed-9)/13),flow=clamp(.67*rush+.34*a.burst+.16*(a.launch||0))
+  // An upward throw trades speed for height. Don't draw the same full
+  // length wake all the way to the apex or on a slow, nearly vertical grab.
+  const falling=max(0,-h.vy),speed=hypot(h.v.length(),.84*falling)
+  const rush=smooth((speed-8)/31),carry=clamp(a.glideRush||0)
+  const flow=clamp((.76*rush+.22*carry+.16*a.burst+.13*(a.launch||0))*smooth(speed/13))
   const last=history[index]
   if(count&&(last.p.distanceToSquared(h.p)>20||t-last.at>.2||t<last.at))count=0
-  if(!count||t-last.at>=1/100){index=(index+1)%history.length;count=min(count+1,history.length)}
+  // Compare to the last *committed* sample. At 120/144 Hz the most recent
+  // point follows the hand every render, so its timestamp never ages.
+  if(!count||t-sampled>=1/100){
+   sampled=t;index=(index+1)%history.length;count=min(count+1,history.length)
+  }
   const entry=history[index]
   entry.at=t;entry.p.copy(h.p)
   entry.right.set(cos(h.yaw)*cos(a.bank),-sin(a.bank),-sin(h.yaw)*cos(a.bank))
   if(flow<.025||count<2)return
   for(let s=-1;s<=1;s+=2)for(let j=0;j<count;j++){
    const sample=history[(index-j+history.length)%history.length]
-   const u=clamp((t-sample.at)/(.16+.086*flow))
-   point.copy(sample.p).addScaledVector(sample.right,s*(.49+u*.27))
+   const u=clamp((t-sample.at)/(.112+.166*flow))
+   point.copy(sample.p).addScaledVector(sample.right,s*(.48+u*(.19+.21*flow)))
    point.y+=.49+.13*sin(u*4+s)+.23*a.dive
-   lines.knot(!j,point,.049*(1-.77*u),.67*flow,.83*flow*(1-u)*smooth(u*6),2)
+   lines.knot(!j,point,(.032+.019*flow)*(1-.77*u),.76*flow,.79*flow*(1-u)*smooth(u*6),2)
    if(u>=1)break
   }
  }
  const origin=V(),sever=V(),reel=V()
- let prev=null,cut=1,first=true,impact=false,taut=false,lastKick=0,pulse=1,flash=1,grip=1
+ let prev=null,cut=1,first=true,impact=false,taut=false,lastKick=0,pulse=1,flash=1,grip=1,pull=0
+ let passed=false,passAge=1,tightAge=1,letGo=0
  function clear(){
-  root.visible=wall.visible=stamp.visible=palm.visible=false
+  root.visible=preview.visible=wall.visible=stamp.visible=palm.visible=false
   prev=null;first=true;impact=taut=false;count=lastKick=drops.count=0
-  cut=pulse=flash=grip=1
+  cut=pulse=flash=grip=passAge=tightAge=1;passed=false;pull=letGo=0;twist.set(0,0,0)
   for(const b of bits)b.life=0
  }
  function draw(dt,t,h,a){
   const hook=a.swing?a.anchor:null
   if(!a.swing&&!root.visible)return
   root.visible=true;lines.start();drops.count=0
-  stamp.visible=wall.visible=palm.visible=false
-  cut+=dt;pulse+=dt;flash+=dt;grip+=dt
+  preview.visible=stamp.visible=wall.visible=palm.visible=false
+  if(a.swing&&!hook&&a.nextHook)hint(t,h,a)
+  cut+=dt;pulse+=dt;flash+=dt;grip+=dt;tightAge+=dt;passAge+=dt
   if(first&&a.swing){
    first=false
    if(a.age<.35){origin.copy(h.p);origin.y=max(.078,h.p.y-.11);flash=a.age}
@@ -249,36 +313,69 @@ const threadArt=(()=>{
   }
   if(prev!==hook){
    if(prev){
-    sever.copy(tip);cut=0
+    sever.copy(tip);cut=0;letGo=pull
     axis.subVectors(tip,h.hand).normalize()
-    spray(tip,h.hand,15)
+    spray(tip,h.hand,4+Math.round(6*pull))
    }
-   prev=hook;impact=taut=false;pulse=1
+   prev=hook;impact=taut=passed=false;pulse=passAge=tightAge=1;pull=0
+   if(hook)twist.set(0,0,0)
   }
-  if(cut<.175){
-   const u=cut/.175
-   reel.lerpVectors(sever,h.hand,u*(1.55-.55*u))
-   strand(h.hand,reel,t,0,1.16,.93*(1-u*u),u,true)
-   bead(reel,axis,.039*(1-u),.16*(1-u),ruby)
+  // A loaded cut recoils sharply. A slack miss curls and fades.
+  const life=.18-.072*letGo
+  if(cut<life){
+   const u=cut/life
+   reel.lerpVectors(sever,h.hand,u*(1+(.27+.55*letGo)*(1-u)))
+   strand(h.hand,reel,t,0,1.12-.79*letGo,.94*(1-u*u),1-u,true,letGo*(1-u))
+   bead(reel,axis,.043*(1-u),.18*(1-u),letGo>.66?pearl:ruby)
   }
   if(a.swing&&a.kick>lastKick)pulse=grip=0
   if(hook){
-   const age=a.hookAge,reach=clamp(age/.1),pull=clamp(a.tension)
+   const age=a.hookAge,travel=a.catchTime||.1,reach=clamp(age/travel),load=clamp(a.tension)
    tip.lerpVectors(h.hand,hook,reach)
    axis.subVectors(tip,h.hand).normalize()
-   if(reach===1&&!impact){impact=true;pulse=0;spray(tip,tip,8)}
-   if(!taut&&(a.taut||pull>.42)){
-    taut=true
-    if(pulse>.16)pulse=0
+   if(reach===1&&!impact){
+    impact=true;pulse=0;spray(tip,tip,6)
+    wind.cue('pin',.89)
    }
+   if(impact&&!taut&&(a.taut||load>.42)){
+    taut=true;tightAge=pulse=0
+   }
+   if(taut&&a.wasLow&&!passed){
+    passed=true
+    // Ignore a static line, or a hook grabbed behind us during ascent.
+    if(a.phase<.48&&a.speed>10){
+     passAge=0
+     wind.cue('pass',clamp(.13+.63*smooth((a.speed-10)/26)+.24*(a.glideRush||0)),a.bank)
+    }
+   }
+   // The free end bows while the winch is unloaded. Take up the slack
+   // rapidly at the first impulse, then let the visible tension decay gently.
+   const snap=1-smooth(tightAge/.16),sweep=1-smooth(passAge/.17)
+   const approaching=!passed&&taut?smooth(1+a.phase/.32)*smooth((a.speed-10)/18):0
+   const stress=max(snap,.79*sweep,.67*approaching,1-smooth(grip/.18))
+   const demand=impact?max(a.taut?.29:0,sqrt(load),stress):0
+   pull=lerp(pull,demand,blend(demand>pull?36:9,dt))
    const spark=1-smooth(pulse/.25)
-   const slack=(1-pull)*.31+.49*(1-smooth(age/.18))
-   strand(h.hand,tip,t,pull,slack,1,1-pulse/.235)
+   const slack=.68*(1-pull)*(1-pull)+.31*(1-smooth(age/(travel+.08)))
+   // Carry one highlight through a wrapped corner. At the wrist it
+   // settles just in time for an upward throw; zip sends it back out.
+   const crest=grip<.14?grip/.14:1-pulse/(taut?.135:.2)
+   if(a.corner&&impact){
+    const near=h.hand.distanceTo(a.corner),far=a.corner.distanceTo(tip)
+    const along=crest*(near+far)
+    strand(a.corner,tip,t,pull,.025,.84,(along-near)/max(.01,far),true,stress)
+    bead(a.corner,axis,.065,.09,pearl)
+    strand(h.hand,a.corner,t,pull,slack,1,along/max(.01,near),false,stress)
+   }else strand(h.hand,tip,t,pull,slack,1,crest,false,stress)
+   if(stress>.04){
+    point.copy(h.hand).addScaledVector(axis,.168)
+    bead(point,axis,.046*stress,.078+.106*stress,pearl)
+   }
    bead(tip,axis,.058+.046*spark,reach<1?.29:.11,pearl)
    if(impact){
-    normal.set(-Math.sign(hook.x)||1,0,0)
+    face(a.hookNormal,hook,h.hand)
     point.copy(hook).addScaledVector(normal,.05)
-    mark(wall,point,normal,1.02+.64*spark,t*.61,.73+.26*spark)
+    mark(wall,point,normal,1.08+.64*spark-.18*pull,t*.61,.73+.26*spark)
    }
   }
   if(grip<.24){

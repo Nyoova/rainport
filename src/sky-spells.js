@@ -68,7 +68,11 @@ const skyBook=(()=>{
    g.hide();live.delete(a);pool.push(g)
   }
   return {
-   init(a){live.set(a,pool.pop()||layer(limit));init(a)},
+   init(a){
+    if(a.target&&streetBlocked(a.origin,a.p))a.target=null
+    spellStop(a.origin,a.p)
+    live.set(a,pool.pop()||layer(limit));init(a)
+   },
    step(a,dt){if(live.has(a))step(a,dt)},
    draw(a,dt,t){const g=live.get(a);if(!g)return;g.start();paint(a,g,t);g.end()},
    finish(a){release(a)},
@@ -80,7 +84,7 @@ const skyBook=(()=>{
   for(const e of foes){
    if(!alive(e)||ignore?.has(e))continue
    const q=aimHeight(e),d=point.distanceTo(q)
-   if(d<score&&!cameraOccluded(origin,q)){best=e;score=d}
+   if(d<score&&!cameraOccluded(origin,q)&&!streetBlocked(origin,q)){best=e;score=d}
   }
   return best
  }
@@ -123,6 +127,8 @@ const skyBook=(()=>{
   else if(a.mark)a.mark=nearest(b.goal,6,null,prev)
   b.at.lerpVectors(a.origin,b.goal,u).addScaledVector(b.side,b.sign*sin(PI*u)*1.38)
   b.at.y+=sin(PI*u)*.91
+  const blocked=streetBlocked(prev,b.at)
+  if(blocked)spellStop(prev,b.at)
   if(prev.distanceToSquared(b.at)>.006){
    b.trail.push(b.at.clone())
    if(b.trail.length>14)b.trail.shift()
@@ -132,9 +138,9 @@ const skyBook=(()=>{
   for(const e of foes){
    if(!alive(e))continue
    const q=aimHeight(e),k=clamp(q.clone().sub(prev).dot(path)/length)
-   if(k<first&&q.distanceToSquared(prev.clone().addScaledVector(path,k))<(.56+.49*e.size)**2){best=e;first=k}
+   if(k<first&&q.distanceToSquared(prev.clone().addScaledVector(path,k))<(.56+.49*e.size)**2&&!streetBlocked(prev,q)){best=e;first=k}
   }
-  if(!best&&u<1)return
+  if(!best&&!blocked&&u<1)return
   b.hitAt=a.elapsed
   if(best){
    b.at.copy(aimHeight(best))
@@ -200,10 +206,10 @@ const skyBook=(()=>{
    if(link.fired||a.elapsed<link.at)continue
    const e=link.target
    link.fired=true
-   if(alive(e)){
-    link.end.copy(aimHeight(e))
+   if(alive(e))link.end.copy(aimHeight(e))
+   if(alive(e)&&!streetBlocked(link.start,link.end)){
     strike(e,(link.root?65:43)*(.66+.34*a.scale),a.dir.clone().setY(0).multiplyScalar(2.5),.63)
-   }
+   }else spellStop(link.start,link.end)
    const p=link.end
    fx.burst('storm',p,1.06)
    if(p.y<3.45){breakStreet(p,2.34,46);rainWake.plume(p,1.56,.75,67)}
@@ -253,7 +259,8 @@ const skyBook=(()=>{
    const last=i===8,side=last?0:i%2?1:-1,z=2.2+i*2.45
    const p=floorAt(a.origin).addScaledVector(course,z).addScaledVector(right,side*(1.1+.12*i))
    const origin=up(a.origin,1.05).addScaledVector(course,z*.42).addScaledVector(right,side*3.2)
-   p.x=clamp(p.x,-18.7,18.7)
+   spellStop(floorAt(a.origin),p)
+   spellStop(a.origin,origin)
    a.bombs.push({origin,p,start:.057*i,time:.32+.079*i,last,r:(last?6.4:4.25)*a.scale})
   }
  },a=>{
@@ -262,7 +269,7 @@ const skyBook=(()=>{
    b.fired=true
    const {p,r,last}=b
    for(const e of foes){
-    if(!alive(e)||flat(e.p,p)>r+.47*e.size||e.p.y>r+1)continue
+    if(!alive(e)||flat(e.p,p)>r+.47*e.size||e.p.y>r+1||streetBlocked(p,aimHeight(e)))continue
     const old=a.wounds.get(e)||0
     const amount=min(155-old,(last?89:54)*(.76+.24*a.scale))
     if(amount<1)continue
@@ -310,7 +317,7 @@ const skyBook=(()=>{
  // The wind seals close from the outside in. Pull enemies toward the eye
  // before its expansion knocks them back through the collapsing sigils.
  const tempest=art(3700,a=>{
-  a.eye=floorAt(a.p);a.eye.x=clamp(a.eye.x,-18.6,18.6)
+  a.eye=spellStop(floorAt(a.origin),floorAt(a.p))
   a.range=8.4+5.2*a.scale;a.pulses=0;a.flash=false
   fx.burst('dash',a.eye,2.1)
  },(a,dt)=>{
@@ -319,7 +326,7 @@ const skyBook=(()=>{
   const pulse=a.elapsed>=.24+.41*a.pulses&&a.pulses<3
   if(pulse){a.pulses++;rainWake.plume(c,r*.63,.84,138);rattle(.12);light(up(c,2),sun,93)}
   for(const e of foes){
-   if(!alive(e)||flat(e.p,c)>r+.4*e.size)continue
+   if(!alive(e)||flat(e.p,c)>r+.4*e.size||streetBlocked(c,aimHeight(e)))continue
    const dir=c.clone().sub(e.p).setY(0).normalize()
    if(burst){
     strike(e,82+55*a.scale,dir.multiplyScalar(-15),.83,true)

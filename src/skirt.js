@@ -7,9 +7,11 @@ function makeSkirt(api,hips){
   const ink=0x14121e,blood=0x7d1027,red=0xcd1d35,silver=0xf3eee5
   // A periodic basis carries the hoop's expansion, lateral bias, oval
   // and three-lobed fold into the shared half-mesh. Only odd-in-X
-  // weights change sign across its seam. The remaining channels carry
-  // torsion and the local bulge above a raised knee.
+  // weights change sign across its seam. The remaining channels describe
+  // the front and back lift in radians around the waist.
   const basis=(c,s)=>[1,c,s,c*c-s*s,2*c*s,c*(4*c*c-3),s*(3-4*s*s)]
+  const smooth=x=>{const t=clamp(x);return t*t*(3-2*t)}
+  const channelCount=16
 
   // One continuous right-hand piece from the purple centre front at -Z,
   // around the red wing to the centre-back box pleat at +Z. Only the
@@ -184,27 +186,49 @@ function makeSkirt(api,hips){
     geo.setAttribute('uv',new T.Float32BufferAttribute(tex,2))
     geo.setIndex(index)
     geo.morphTargetsRelative=true
-    const modes=Array.from({length:9},()=>new Float32Array(p.length))
+    const modes=Array.from({length:channelCount},()=>new Float32Array(p.length))
     for(let j=0;j<p.length;j+=3){
       const x=p[j],y=p[j+1],z=p[j+2],r=hypot(x,z/.787)
-      if(y>=-8||r<.1)continue
+      if(y>=-4||r<.1)continue
       const s=x/r,c=z/(.787*r),weights=basis(c,s)
-      const u=clamp((-y-8)/(68.26-10.58*s**4.45))
-      const flex=u**1.37,lace=clamp((u-.77)/.23)
+      const u=clamp((-y-4)/(72.26-10.58*s**4.45))
+      // The lining gradually closes above the knees. At its centre
+      // opposite azimuths share a voxel, so don't bend by azimuth there.
+      const radial=hypot(x,z),shell=smooth((r/(9.7+42.5*u)-.07)/.77)
+      const flex=shell*u**1.39,lace=smooth((u-.77)/.23)
+      const ux=x/radial,uz=z/radial
       for(let m=0;m<7;m++){
-        // The flare takes up length vertically. Extra freedom is
-        // confined to the last rows of the gathered petticoat.
-        const f=weights[m]*flex*(m>=5?.38+.87*lace*lace:1)
-        modes[m][j]=s*f
-        modes[m][j+1]=f*(.52+.14*lace)
-        modes[m][j+2]=c*f*.787
+        const f=weights[m]*flex*(m>=5?.28+.42*lace:1)
+        modes[m][j]=ux*f*.76
+        modes[m][j+1]=f*(.42+.17*lace)
+        modes[m][j+2]=uz*f*.76
       }
       modes[7][j]=z*flex
       modes[7][j+2]=-x*flex
-      const knee=clamp(-1.55*c)*clamp((-y-8)/22)*(1-.83*clamp((-y-46)/30))
-      modes[8][j]=s*knee
-      modes[8][j+1]=.16*knee
-      modes[8][j+2]=c*.787*knee
+      // Rotate in each gore's own vertical plane, preserving azimuth.
+      // The cut at the waist stays fixed; length along the underside is
+      // maintained even when the front of the dress rises above the hip.
+      const hinge=shell*smooth((hypot(radial,y)-8)/24)*smooth((-y-4)/10)
+      // The knee tents the panel locally. Ease that pressure off past the
+      // knee so the free lace falls back instead of forming a flat fan.
+      const length=hypot(radial,y),drape=smooth((length-53)/33)
+      const fore=hinge*smooth((.055-c)/.96)*(1-.28*drape)
+      const aft=hinge*smooth((.10+c)/.96)*(1-.17*drape)
+      for(let m=8;m<=14;m++){
+        const bend=m<12?(m-7)*.405*fore:(m-11)*.39*aft
+        if(!bend)continue
+        const cosine=cos(bend)-1,sine=sin(bend)
+        const extend=radial*cosine-y*sine
+        modes[m][j]=ux*extend
+        modes[m][j+1]=y*cosine+radial*sine
+        modes[m][j+2]=uz*extend
+      }
+      // Bias the apron toward the active thigh, keeping the centre
+      // seam continuous and the free side a little closer to the floor.
+      const asym=fore*s*1.44
+      modes[15][j]=ux*asym*(-.7*y-.55*radial)
+      modes[15][j+1]=asym*(.7*radial-.55*y)
+      modes[15][j+2]=uz*asym*(-.7*y-.55*radial)
     }
     geo.morphAttributes.position=modes.map(a=>new T.BufferAttribute(a,3))
     // A woven edge on the centimetre cells. Mipmaps let this disappear at
@@ -307,19 +331,25 @@ function makeSkirt(api,hips){
     const a=2*PI*i/count,c=cos(a),s=sin(a)
     return {a,c,s,b:basis(c,s),offset:0,velocity:0,target:0}
   })
-  const modes=new Float64Array(9),kneePoint=new T.Vector3()
-  let yawLast,twist=0,omega=0,swirl=0,oldPush=0,kneeEase=0,lastLand=0
+  const modes=new Float64Array(channelCount),kneePoint=new T.Vector3(),calfPoint=new T.Vector3()
+  let yawLast,twist=0,omega=0,swirl=0,oldPush=0,lastLand=0
+  let frontLift=0,rearLift=0,apron=0
+  function bendBand(first,count,amount){
+    const u=min(count,max(0,amount)),low=Math.floor(u)
+    if(low>0)modes[first+low-1]=1-(u-low)
+    if(low<count)modes[first+low]=u-low
+  }
   const bounded=(x,r)=>max(-r,min(r,x))
   function clothStep({walk=0,dt=0,t=0,charge=0,hover=0,drive=0,lean=0,dash=0,raise=0,push=0,
     flight=0,bank=0,dive=0,sail=0,burst=0,
-    swing=0,loft=0,tuck=0,rush=0,hookX=0,tether=0,
+    swing=0,loft=0,tuck=0,rush=0,hookX=0,tether=0,yank=0,plunge=0,kick=0,
     wind=0,gait=0,cycle=0,direction=0,fold=0,study=false,axis,grip,spin=0,
     mx=lean,mz=direction,turn:pivotTurn=0,pivot=0,start=0,brake=0,coil=0,land=0,jump=0,vy=0}){
     const yaw=(hips.parent?.parent?.rotation.y||0)+hips.rotation.y
     if(study){
       for(const p of hoop)p.offset=p.velocity=0
       for(const {mesh} of panels)mesh.morphTargetInfluences.fill(0)
-      yawLast=yaw;twist=omega=swirl=oldPush=kneeEase=lastLand=0
+      yawLast=yaw;twist=omega=swirl=oldPush=frontLift=rearLift=apron=lastLand=0
       return
     }
     if(!(dt>0))return
@@ -346,7 +376,7 @@ function makeSkirt(api,hips){
       const gusts=cos(3*p.a-swirl)*(.18+.52*drive+1.65*casting+.58*push)
       p.target=flare+(4.9*drive+3.8*dash+1.7*start-4.5*brake)*wake+.75*wind*p.s+
         flight*((3.1*dive+3.6*burst)*p.c-3.7*bank*p.s+(.57+1.45*dive)*sin(3*p.a-8*t))+
-        swing*((6.1*rush+2.4*loft)*p.c-4.6*hookX*tether*p.s+1.4*rush*cos(3*p.a-12*t))+
+        swing*((6.1*rush+2.4*loft+4*yank)*p.c-4.6*hookX*tether*p.s+2.7*rush*cos(3*p.a-12*t))+
         2.1*pivotTurn*sin(p.a-pivot)+jump*(1.4*p.s+2*p.c)+
         gait*(1.24*sin(cycle)*p.s-1.6*cos(2*cycle)*p.b[3])+
         casting*(2.6*local+1.5*sin(2*p.a-swirl*.76))+gusts+push*(6.8*p.c+3.5*p.s)
@@ -366,42 +396,49 @@ function makeSkirt(api,hips){
     }
     modes.fill(0)
     for(const p of hoop)for(let j=0;j<7;j++)modes[j]+=p.offset*p.b[j]*(j?2:1)/count
-    modes[7]=twist
-    // Project both knees onto the elliptical underskirt. A bend in
-    // the front panel takes contact locally so lifting a knee doesn't
-    // snap the whole hem upwards. Let the fold fall back under gravity.
-    let contact=0
+    // Test a capsule above and below each knee. Both knees contribute
+    // to both sides of the dress through a continuous angular footprint.
+    // In particular, crossing z=0 never drops an entire train at once.
     inverse.copy(bell.quaternion).invert()
-    for(const {thigh} of legs){
-      kneePoint.set(0,-L1,0).applyQuaternion(thigh.quaternion).add(thigh.position).applyQuaternion(inverse)
-      const {x,y,z}=kneePoint,r=hypot(x,z/.787)
-      if(r<20)continue
-      const s=x/r,c=z/(.787*r),end=76.26-10.58*abs(s)**4.45
-      const base=9.73+42.47*(-y/end)**.966+1.25*sin(-y*PI/end)
-      const flex=clamp((-y-8)/(end-8))**1.37
-      const b=basis(c,s)
-      let radial=0
-      for(let j=0;j<7;j++)radial+=modes[j]*b[j]*(j>=5?.38:1)
-      const need=max(0,r+6.6-base-radial*flex)
-      if(c<-.66){
-        const weight=clamp((-y-8)/22)*(1-.83*clamp((-y-46)/30))
-        contact=max(contact,need/max(.25,weight))
-      }
-      else if(need>0){
-        const support=.5*min(12,need/max(.25,flex))
-        modes[0]+=support
-        modes[1]+=support*c
-        modes[2]+=support*s
-      }
+    let fore=0,aft=0,left=0,right=0
+    function contact(point){
+      const {x,y,z}=point,r=hypot(x,z),depth=hypot(r,y)
+      if(r<5||depth<20||depth>87)return
+      const c=z/r,lat=x/r
+      const clearance=.395+.134*lat*lat
+      const bend=max(0,atan2(r,-y)-clearance)*(1-smooth((depth-73)/14))
+      const f=bend*smooth((.35-c)/.87),b=bend*smooth((.35+c)/.87)
+      fore=max(fore,f);aft=max(aft,b)
+      left=max(left,f*smooth(.5-x/13));right=max(right,f*smooth(.5+x/13))
     }
-    // Ease into the next knee lift just before the stride reaches it.
+    for(const {thigh,shin} of legs){
+      kneePoint.set(0,-L1,0).applyQuaternion(thigh.quaternion).add(thigh.position).applyQuaternion(inverse)
+      contact(kneePoint)
+      calfPoint.set(0,-19,0).applyQuaternion(shin.quaternion).applyQuaternion(thigh.quaternion).applyQuaternion(inverse)
+      contact(calfPoint.add(kneePoint))
+    }
     const stride=max(0,cos(2*(cycle+.47-.72*direction)))
-    const anticipate=gait*(2.5+abs(direction)*(6+7*stride))*(1-.54*walk)+jump*8+coil*3
-    kneeEase=max(min(31,contact),mix(kneeEase,anticipate,1-Math.exp(-seconds*(anticipate>kneeEase?18:7))))
-    modes[8]=kneeEase
+    fore=max(fore,gait*(.033+.082*stride)*(1-.55*walk)+.044*coil)
+    // Pin the first centimetres to the girdle. Momentum goes into the
+    // train rather than rotating the waistband against the bodice.
+    aft=max(aft,.1*drive+.075*dash+flight*(.063+.12*dive)+
+      swing*(.25*rush+.09*plunge+.055*loft+.07*yank))
+    const settle=(a,b,v)=>a+bounded((b-a)*(1-Math.exp(-seconds*(b>a?52:v))),8*seconds)
+    frontLift=settle(frontLift,min(1.62,fore),13)
+    rearLift=settle(rearLift,min(1.17,aft),11)
+    apron=settle(apron,bounded(.31*(right-left),.245),14)
+    // Wind already lifts the lace. Fade its radial component before
+    // applying a large rotational bend, keeping the length of each gore.
+    const amount=max(frontLift,rearLift)
+    const pressure=1-.78*smooth(amount/1.16)
+    for(let j=0;j<7;j++)modes[j]*=pressure
+    modes[7]=twist*(.4+.6*pressure)
+    bendBand(8,4,frontLift/.405)
+    bendBand(12,3,rearLift/.39)
+    modes[15]=apron
     for(const {mesh,x} of panels){
       const m=mesh.morphTargetInfluences
-      for(let j=0;j<modes.length;j++)m[j]=modes[j]*(j===2||j===4||j===6||j===7?x:1)
+      for(let j=0;j<modes.length;j++)m[j]=modes[j]*(j===2||j===4||j===6||j===7||j===15?x:1)
     }
   }
   const frame=hips.parent,root=frame?.parent,unit=frame?.scale.x||.0105
@@ -451,7 +488,7 @@ function makeSkirt(api,hips){
       jump=0,vy=0,asc=1,land=0,coil=0,start=0,brake=0}=state
     const shift=abs(turn),across=abs(mx),fall=ease((5-vy)/11)
     const {flight=0,dive=0,bank=0,sail=0,burst=0,swing:hang=0,tuck=0,tether=0,rush=0,
-      hookX=0,loft=0,climb=0}=state
+      hookX=0,loft=0,climb=0,yank=0,kick=0,plunge=0,pull=0,catchWind=0}=state
     const mounted=ease(flight/.86)
     // Silk sways a fraction of a beat later than the planted pelvis.
     bell.rotation.set(-.024*still-.08*push+.062*hover-.092*drive*mz-.082*jump*(1-.57*fall)-.04*land,
@@ -462,10 +499,11 @@ function makeSkirt(api,hips){
       bell.rotation.z=mix(bell.rotation.z,-.127*bank+.049*push,flight)
     }
     if(hang){
-      bell.rotation.x=mix(bell.rotation.x,-.14-.21*rush+.19*tuck-.082*loft,hang)
-      bell.rotation.y=mix(bell.rotation.y,.21*hookX*tether-.26*loft,hang)
+      bell.rotation.x=mix(bell.rotation.x,-.04-.16*rush+.14*tuck+.13*kick-.14*yank,hang)
+      bell.rotation.y=mix(bell.rotation.y,.13*hookX*tether-.13*loft,hang)
       bell.rotation.z=mix(bell.rotation.z,-.17*hookX*tether-.056*bank,hang)
     }
+    bell.rotation.set(bell.rotation.x*.17,bell.rotation.y*.17,bell.rotation.z*.17)
     inverse.copy(hips.quaternion).invert()
     // Reach down during descent, before the collision root touches down.
     // Keep the first stride compact until the pelvis takes the load.
@@ -520,11 +558,11 @@ function makeSkirt(api,hips){
       pitch-=.27*rock*shift
       yaw=mix(yaw,.65*twist-.11*side,shift)
       // Glide low on one leading heel instead of cycling the run faster.
-      const rush=side*(mz+.76*mx)
+      const slideDir=side*(mz+.76*mx)
       x=mix(x,side*(11+11*across),slide)
-      z=mix(z,-24*rush,slide)
-      lift=mix(lift,2.8+6.6*clamp(-rush),slide)
-      pitch=mix(pitch,-.15-.46*clamp(-rush),slide)
+      z=mix(z,-24*slideDir,slide)
+      lift=mix(lift,2.8+6.6*clamp(-slideDir),slide)
+      pitch=mix(pitch,-.15-.46*clamp(-slideDir),slide)
       yaw=mix(yaw,-.4*mx-.12*side,slide)
       x=mix(x,trailing?-.8:3.4,still)
       z=mix(z,trailing?-14:5.4,still)
@@ -583,15 +621,23 @@ function makeSkirt(api,hips){
       // The board and thread use different supports. Once the hand takes
       // the load, let the trailing boot lag and the leading knee tuck.
       if(hang){
-        const rise=clamp(climb)
-        const hipHang=trailing?-.12-.22*rush+.64*tuck+.23*loft:
-          .17+.16*tether+.81*tuck+.26*rise+.39*loft
-        const kneeHang=trailing?-.47-.32*rush-.86*tuck+.25*loft:
-          -.39-.29*tether-.85*tuck+.12*rise-.45*loft
-        thigh.rotation.x=mix(thigh.rotation.x,hipHang,hang)
-        thigh.rotation.z=mix(thigh.rotation.z,side*(.077+.062*tuck+.09*loft)-.062*tether*hookX,hang)
-        shin.rotation.x=mix(shin.rotation.x,kneeHang,hang)
-      }
+        const gather=tether*(1-pull)*(1-yank)*(1-loft)
+        const hipHang=trailing?-.11-.32*rush-.17*yank+1.08*tuck-.16*kick-.18*loft-.14*plunge+1.25*catchWind+1.17*gather:
+          min(1.17,.17+.185*tether+.214*pull+.46*tuck+.63*kick+.81*loft-.35*plunge+.69*catchWind+.38*gather)
+        const kneeHang=trailing?-.36-.16*rush-.72*tuck+.32*kick+.16*loft-.17*plunge-.91*catchWind-.68*gather:
+          min(-.13,-.32-.27*tether-.19*pull-.31*tuck+.75*kick-.58*loft-.24*plunge-.74*catchWind-.40*gather)
+        // Keep the leg sweep continuous even if the player releases and
+        // catches a second hook on the very next simulation tick.
+        const bend=(a,b,rate,limit)=>a==null?b:a+bounded((b-a)*(1-Math.exp(-rate*dt)),dt*limit)
+        // Bound the absolute boot sweep. Adding two individually smooth
+        // joint speeds to a turning pelvis can still whip the foot around.
+        const femur=hipHang+hips.rotation.x
+        patch.hip=bend(patch.hip,femur,23,5)
+        patch.knee=min(patch.hip-.1,bend(patch.knee,femur+kneeHang,21,6.7))
+        thigh.rotation.x=mix(thigh.rotation.x,patch.hip-hips.rotation.x,hang)
+        thigh.rotation.z=mix(thigh.rotation.z,side*(.159+.14*tuck+.15*loft+.07*plunge)-.052*tether*hookX,hang)
+        shin.rotation.x=mix(shin.rotation.x,patch.knee-patch.hip,hang)
+      }else patch.hip=patch.knee=null
       // Swivel the knee around the hip–ankle axis. In a cross-step the
       // waist may face across the running direction, so a sagittal-only
       // bend would send the far knee through the near thigh.
@@ -608,7 +654,7 @@ function makeSkirt(api,hips){
         }
       }
       if(hang){
-        pitch=mix(pitch,trailing?-.73-.33*rush-.19*tuck:-.39-.27*loft,hang)
+        pitch=mix(pitch,trailing?-.81-.41*rush-.17*tuck-.2*plunge:-.43-.17*loft+1.22*kick-.41*plunge,hang)
         yaw=mix(yaw,-.12*side-.17*hookX*tether,hang)
       }
       q.setFromEuler(angles.set(pitch,yaw,0,'YXZ'))

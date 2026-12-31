@@ -6,6 +6,8 @@ function weaverMotion(T){
  const tilt=new T.Euler(),rotation=new T.Quaternion()
  let lastDrive=0,driftX=0,driftZ=0,change=0,walk=0,mx=0,mz=1,carry=0,start=0,brake=0,turn=0,pivot=0,air=0,fall=0,slide=0
  function sample(dt,s,speed,spin,hover){
+  if(!s.swing||!s.flight||s.study||s.dead||dt>.2)tracing=holding=false
+  seconds=min(.1,dt)
   const dx=s.mx??s.strafe??0,dz=s.mz??s.forward??0
   const magnitude=hypot(dx,dz),v=sat(s.speed||0)
   const advance=k=>1-exp(-k*dt)
@@ -29,7 +31,7 @@ function weaverMotion(T){
   carry=mix(carry,v,advance(4.3))
   start=mix(start,sat((v-carry)*2.8),advance(17))
   brake=mix(brake,sat((carry-v)*2.8),advance(19))
-  slide=mix(slide,abrupt?sat(s.dash*3):0,advance(abrupt?36:15))
+  slide=mix(slide,abrupt?sat(s.dash*3):sat((s.coast||0)/.12),advance(abrupt||s.coast?36:15))
   air=mix(air,s.jump?1:0,advance(s.jump?29:21))
   fall=mix(fall,sat(.48-(s.vy||0)*.105),advance(16))
   change=max(0,change-dt*6.3)
@@ -100,7 +102,7 @@ function weaverMotion(T){
   const distance=min(42.39,max(.3,line.length()))
   line.normalize()
   const along=(21.3*21.3-21.1*21.1+distance*distance)/(2*distance)
-  pole.set(sign*.87,-1,.22)
+  pole.set(sign*.87,-1,holding?-.53:.22)
   pole.addScaledVector(line,-pole.dot(line)).normalize()
   elbow.copy(line).multiplyScalar(along).addScaledVector(pole,Math.sqrt(max(0,21.3*21.3-along*along)))
   bicep.setFromUnitVectors(down,u.copy(elbow).normalize())
@@ -153,24 +155,73 @@ function weaverMotion(T){
  // Load the left shoulder while the hips swing ahead of it. The root
  // supplies travel and banking, so this is only the relative body arc.
  function suspend(m,hips,body,head,breath){
-  const {swing:k,tether,tuck,climb,rush,loft,hookX,hookZ}=m
-  const cross=min(.62,max(0,hookX))*tether,side=min(.56,max(-.39,hookX))*tether
-  hips.position.lerp(target.set(-2.7*side,114.5+1.7*tether-3*tuck+.52*breath,-4*tuck+2.4*loft),k)
-  blendArm(hips,.036+.134*tuck-.137*loft,.15-.18*side+.32*loft,-.092*side+.101*loft,k)
-  blendArm(body,-.11*rush+.35*tether+.087*climb-.34*loft,
-   -.16-.89*cross+.04*hookZ*tether-.6*loft,-.12*tether+.62*side-.2*loft,k)
-  blendArm(head,.081*rush-.199*tether+.11*climb+.28*loft,
-   .014+.27*cross+.22*loft,.092*side+.16*loft,k)
+  const {swing:k,tether,tuck,climb,rush,loft,hookX,hookZ,pull,yank,kick,plunge,catchWind}=m
+  const cross=max(0,hookX)*tether,side=hookX*tether,reach=tether*(1-pull)
+  const exchange=m.exchange||0,skim=m.skim||0,flick=m.flick||0
+  const lag=6*yank+3*reach
+  hips.position.lerp(target.set(-(4*pull+lag)*side,113+5*pull-6*tuck-4*yank+2*loft+.67*breath,
+    -5*tuck-8*kick+4*loft-lag*hookZ),k)
+  blendArm(hips,-.19*reach-.13*yank+.2*tuck+.27*kick-.11*loft-.27*plunge+.13*catchWind,
+   .14*tether+.043*tuck-.13*side-.36*loft+.24*plunge+.24*exchange,
+   .13*pull-.12*side+.17*loft,k)
+  // Opposing rotations sell the long diagonal from the hook to the
+  // trailing heel. Open the chest through the rise, then fold into a dive.
+  blendArm(body,-.23*reach+.24*yank+.25*pull-.14*tuck-.15*kick-.17*loft-.39*plunge+.04*catchWind,
+   -.66*tether-.37*cross-.27*yank+.21*kick+.72*loft-.28*plunge-.56*exchange+.12*flick,
+   -.26*tether-.12*pull-.19*yank+.32*side+.22*loft-.11*plunge+.18*exchange,k)
+  blendArm(head,.16*reach-.14*pull+.11*climb+.24*loft+.46*plunge+.11*skim,
+   .24*tether-.21*side-.31*loft-.2*exchange,.17*pull-.11*side-.16*loft,k)
+ }
+ const reachLast=v(),tipLast=v(),path=q(),zero=q()
+ let tracing=false,holding=false,seconds=0
+ const leftAim=[q(),q(),q()],rightAim=[q(),q(),q()]
+ function carryThrough(arm,prior,k){
+  // Limit axial roll too: a fast side swap can change the elbow pole
+  // even while the hand itself is moving only a short distance.
+  function solve(part,i,rate){
+   const a=prior[i],b=part.quaternion
+   if(!tracing||k<.85)a.copy(b)
+   else b.copy(a.rotateTowards(b,rate*seconds))
+  }
+  solve(arm.upper,0,11)
+  solve(arm.lower,1,13)
+  solve(arm.wrist,2,14)
+ }
+ // A new building can be on the opposite side of the street. Carry
+ // the wrist through an arc rather than lerping through a zero vector.
+ function followDirection(last,goal,rate,limit){
+  if(!tracing){last.copy(goal);return}
+  const angle=last.angleTo(goal)
+  path.setFromUnitVectors(last,goal)
+  last.applyQuaternion(zero.identity().slerp(path,min(1-exp(-rate*seconds),limit*seconds/max(.00001,angle)))).normalize()
+  goal.copy(last)
  }
  function stow(m,hips,body,right,axis){
-  const {swing:k,tether,loft,tuck,rush,hookX}=m
+  const {swing:k,tether,tuck,rush,hookX,yank,pull,carryWaist:waist,sweep,catchWind:open,plunge}=m
   // Sweep the closed shaft out past the right elbow, clear of both
   // the hanging arm and the ribbon. Its origin still follows the palm.
-  aim.set(.38+.24*loft+.086*hookX*tether,-.35+.38*rush+.18*loft,1).normalize()
+  const arc=sin(PI*sweep),flick=m.flick||0
+  aim.set(.29-.13*pull+.07*hookX*tether,
+   -.42+.32*rush-.15*yank+.6*plunge+.14*tuck-.06*waist,1)
+  aim.lerp(target.set(.29,.49,-1),sweep)
+  aim.x+=.83*arc+.17*flick
+  aim.lerp(target.set(.34,1,.44),open).normalize()
+  followDirection(tipLast,aim,25,10.6)
   axis.lerp(aim,k).normalize()
   across.copy(axis).applyQuaternion(rotation.copy(hips.quaternion).multiply(body.quaternion).invert())
-  socket.set(33+5*tether+5*loft,1.7+6*rush+6*loft,17+7*tuck+5*rush)
+  socket.set(27-6*pull,-23+8*rush-6*yank+18*plunge,17+8*rush+10*pull+3*yank)
+   .normalize().multiplyScalar(37+6*pull+4*yank)
+  socket.lerp(target.set(13,-23,8),waist)
+  socket.lerp(target.set(23,-11,-25),sweep)
+  socket.x+=6*arc
+  socket.lerp(target.set(20,7,-11),open)
+  // Flick the wrist outwards without disturbing the loaded left shoulder.
+  socket.x+=5*flick;socket.z-=9*flick;socket.y+=3*flick
+  socket.applyQuaternion(rotation).add(right.upper.position)
+  holding=true
   grip(right,k,1)
+  holding=false
+  carryThrough(right,rightAim,k)
  }
  // A basis around the elbow plane has no up-vector flip at the
  // bottom of the arc, even if the attached line points straight up.
@@ -181,12 +232,15 @@ function weaverMotion(T){
   q.setFromRotationMatrix(basis.makeBasis(bendAxis,armY,armZ))
  }
  function reach(m,hips,body,left){
-  const {swing:k,tether:t,tension,loft,climb,hookX:x,hookY:y,hookZ:z}=m
+  const {swing:k,thread:t,tension,loft,climb,hookAimX:x,hookY:y,hookAimZ:z,yank,plunge,catchWind:open}=m
   const cross=max(0,x),sweep=t*(1-t)
   // For a hook across the body, let the elbow lead in front of the
   // face. A little clearance leaves the line at the fingertips.
-  dir.set(mix(-.8+.28*loft,x,t),mix(-.26+.14*climb+.45*loft,y,t)+1.36*sweep,
-   mix(-.58-.21*loft,z,t)-.92*sweep-t*(.52*cross*(1-abs(z))+sat(x*5)*.44*max(0,z))).normalize()
+  dir.set(mix(-.8+.26*plunge,x,t),mix(-.28+.14*climb+.83*loft-.17*plunge,y,t)+1.36*sweep,
+   mix(-.58+1.01*loft-.41*plunge,z,t)-.92*sweep-t*(.52*cross*(1-abs(z))+sat(x*5)*.44*max(0,z)))
+  dir.lerp(target.set(-.45,.32,-1),open).normalize()
+  if(dir.lengthSq()<.00001)dir.set(0,1,0)
+  followDirection(reachLast,dir,36,10)
   pole.set(-.64,-.95,-.87-.82*cross*t)
   pole.addScaledVector(dir,-pole.dot(dir)).normalize()
   rotation.copy(hips.quaternion).multiply(body.quaternion).invert()
@@ -199,7 +253,7 @@ function weaverMotion(T){
    const escape=u.copy(dir).multiplyScalar(head.dot(dir)).sub(head)
    if(escape.lengthSq()<.0004)escape.set(0,0,-1)
    escape.normalize()
-   dir.addScaledVector(escape,.125*excess*excess).normalize()
+   dir.addScaledVector(escape,.214*excess*excess).normalize()
    pole.lerp(escape,excess).addScaledVector(dir,-pole.dot(dir)).normalize()
   }
   if(dir.lengthSq()<1e-8)dir.set(0,1,0)
@@ -213,7 +267,7 @@ function weaverMotion(T){
   bendAxis.normalize()
   // The two bone lengths are fixed. Pay the slack with elbow flexion,
   // then extend just short of full lock as the line takes her weight.
-  const d=mix(35.5+5*loft,38.6+3.55*tension-2.2*cross-5.5*excess,t)
+  const d=mix(34+7*max(loft,open)+6*plunge,31+11.22*sat(tension*1.4+yank)-1.4*cross-8.5*excess,t)
   const a=(21.3*21.3-21.1*21.1+d*d)/(2*d)
   elbow.copy(dir).multiplyScalar(a).addScaledVector(pole,Math.sqrt(max(0,21.3*21.3-a*a)))
   along(bicep,elbow)
@@ -226,6 +280,8 @@ function weaverMotion(T){
   left.lower.quaternion.slerp(forearm,k)
   left.wrist.quaternion.slerp(wrist,k)
   left.fingers.rotation.x=mix(left.fingers.rotation.x,.15*t-.098*loft,k)
+  carryThrough(left,leftAim,k)
+  tracing=true
  }
  return {sample,upper,support,ride,steer,suspend,stow,reach}
 }

@@ -71,7 +71,7 @@ function instrumentation(measure){
     })
    }
   }
-  return {course:air.course,boom:camera.position.distanceTo(up(player.p,1.25)),fly:air.active,bridge:air.bridge,height:player.p.y,x:player.p.x,z:player.p.z,up:air.updraft,rate:air.rate,vy:player.vy,speed:player.v.length(),angle:air.bank,bend:air.bend,flightCasts:skyCasts.map(a=>a.id),image:show?window.rawFrame:null,steps,renders,sample,mode,damage,kills,broken,casts,index:spellIndex,
+  return {course:air.course,boom:camera.position.distanceTo(up(player.p,1.25)),fly:air.active,bridge:air.bridge,height:player.p.y,x:player.p.x,z:player.p.z,up:air.updraft,rate:air.rate,vy:player.vy,speed:player.v.length(),angle:air.bank,flightCasts:skyCasts.map(a=>a.id),image:show?window.rawFrame:null,steps,renders,sample,mode,damage,kills,broken,casts,index:spellIndex,
    chosen:spellBook[spellIndex].id,casting:player.casting,charge:player.charge,
    selectedHUD:document.querySelector('.spellKey[aria-pressed="true"]')?.getAttribute('aria-keyshortcuts'),
    carried:foes.filter(e=>e.carried).length+props.filter(e=>e.carried).length,
@@ -124,31 +124,29 @@ async function main(){
   await shot(9,'lift');assert.ok(state.vy>0)
   await kb.up('Space');await kb.press('Digit4');await kb.press('KeyJ')
   await shot(11,'storm');assert.equal(state.casts,6)
-  await shot(37,'bend')
-  let minZ=100,maxZ=-100,turn=0
-  for(let i=0;i<45;i++){
-   await shot(8)
-   if(process.argv.includes('--trace'))console.log(i,+state.x.toFixed(1),+state.z.toFixed(1),+state.height.toFixed(1),state.bend)
-   if(Math.abs(state.angle)>.32)turn++
-   minZ=Math.min(minZ,state.z);maxZ=Math.max(maxZ,state.z)
+  await shot(37,'avenue')
+  for(let i=0;i<24;i++){
+   const prev=state
+   await shot(7)
+   assert.ok(state.z<prev.z,'forced U-turn on the avenue')
    assert.ok(state.height>0&&state.height<=19&&Math.abs(state.x)<14)
-   if(Math.abs(state.z-48)<5)assert.ok(state.height<3||state.height>11)
   }
-  console.log('route',minZ,maxZ,turn)
-  assert.ok(minZ<-62&&maxZ>56&&turn>1)
+  assert.ok(state.z<-120,'failed to pass the original flight corridor')
   assert.equal(state.flightCasts.length,0)
   await kb.up('KeyW');await kb.down('KeyS');await shot(30,'hover')
   assert.ok(state.speed<2.4)
+  const here=state
   await kb.up('KeyS');await kb.press('KeyU')
   await shot(150,'land')
+  assert.ok(Math.hypot(state.x-here.x,state.z-here.z)<.8,'drifted back to spawn')
   assert.ok(!state.fly&&state.chosen==='meteor'&&state.height===0)
   await kb.press('KeyU');await shot(5);await kb.press('KeyJ')
   await kb.press('Escape');await kb.press('KeyR')
   await shot(2)
   assert.ok(state.chosen==='meteor'&&!state.fly&&state.casts===0&&!state.flightCasts.length)
   // Turn from spawn to fly south. Rising into the wind clears the train.
+  await page.evaluate(args=>window.edgeSpawn(args),[0,Math.PI])
   await kb.press('KeyU');await kb.down('KeyW');await kb.down('Space')
-  await kb.down('KeyD');await shot(30);await kb.up('KeyD')
   let over=false
   for(let i=0;i<29&&!over;i++){
    await shot(5)
@@ -156,9 +154,11 @@ async function main(){
   }
   assert.ok(over,'high pass above the train')
   await shot(2,'bridge')
+  for(let j=0;j<14&&state.z<55;j++)await shot(2)
+  const pastRail=state
   await kb.press('KeyU');await kb.up('KeyW');await kb.up('Space')
   await shot(160)
-  assert.ok(!state.fly&&state.height===0&&state.z<=20,'return under autopilot')
+  assert.ok(!state.fly&&state.height===0&&state.z>54&&state.z-pastRail.z<4,'non-local landing')
   // A held ground ritual is cancelled before takeoff; an already released
   // ground storm may finish underneath the air spells.
   await kb.down('KeyJ');await shot(8);await kb.press('KeyU');await kb.up('KeyJ');await shot(8)
@@ -168,15 +168,15 @@ async function main(){
   await kb.press('Digit4');await kb.press('KeyJ');await shot(6)
   assert.ok(state.active&&state.flightCasts[0]==='tempest')
   await shot(59);assert.ok(!state.active&&!state.flightCasts.length)
-  // The ground sidewalk runs beyond the air lane. Test departures while
-  // braking immediately, with the boom parallel and normal to both walls.
+  // Outside the old corridor, no invisible force pulls a stationary
+  // glider into the middle of the street.
   for(const sign of [1,-1]){
    for(const yaw of [0,sign*Math.PI/2]){
     await page.evaluate(args=>window.edgeSpawn(args),[sign*18.6,yaw])
     await kb.press('KeyU');await kb.down('KeyS')
-    await shot(13);assert.ok(state.boom>2.5,'near-wall launch boom '+state.boom)
+    await shot(13);assert.ok(state.boom>.45,'near-wall launch boom '+state.boom)
     await shot(52,sign===1&&yaw===0?'sidewalk':'')
-    assert.ok(state.boom>3.2&&Math.abs(state.x)<14,'recovered from wall')
+    assert.ok(state.boom>.45&&state.x*sign>15.5,'involuntary lateral movement')
     await kb.up('KeyS')
    }
   }

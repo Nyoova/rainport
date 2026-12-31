@@ -40,18 +40,22 @@ const spellKeys=spellBook.map((spec,i)=>{
 const groundIcons=spellKeys.map(b=>b.innerHTML)
 const airGauge=$('#airspeed')
 function flightLabels(on){
- const swing=on&&air.swing,catchable=swing||air.recover
+ const swing=on&&air.swing,catchable=swing
  game.classList.toggle('silk',swing)
- nice($('#fly').firstChild,on?'归航 ':'血线 ')
- $('#fly').title=on?'返回战斗街口降落，途中可取消':'自动连荡 · 手动按住空格，松开抛出 · U 御风'
+ nice($('#fly').firstChild,on&&!swing?(air.landing?'取消降落 ':'降落 '):'血线 ')
+ const key=on&&!swing?'U':'G'
+ nice($('#fly kbd'),key)
+ $('#fly').setAttribute('aria-keyshortcuts',key)
+ $('#fly').title=on&&!swing?'降落，途中可取消':'按住挂线，松手抛出 · U 御风'
  nice($('#jump'),on?catchable?'牵线':'撑伞':'跳跃')
  nice($('#evade'),on?swing?'收线':'蹬阵':'瞬步')
  nice(UI.bars.lastChild,on?swing?' 收线':' 蹬阵':' 瞬步')
  UI.guide.innerHTML=on?(catchable?
-  '<span><kbd>空格</kbd>按住连荡 · 松开抛出</span><span><kbd>A D</kbd>选边</span><span><kbd>W S</kbd>变速</span><span><kbd>X</kbd>俯冲</span><span><kbd>左键</kbd>施法</span>':
+  '<span><kbd>空格</kbd>抓线 · 松手抛出</span><span><kbd>WASD</kbd>摆向</span><span><kbd>右键拖动</kbd>选点</span><span><kbd>X</kbd>俯冲</span><span><kbd>左键</kbd>施法</span>':
   '<span><kbd>W</kbd>加速</span><span><kbd>A D</kbd>转向</span><span><kbd>S</kbd>悬停</span><span><kbd>X</kbd>俯冲</span><span><kbd>空格</kbd>撑伞</span><span><kbd>左键</kbd>施法</span>'):normalHint
 }
 function switchBook(on){
+ air.buffered=-1
  if(on){air.groundSlot=spellIndex;spellIndex=air.airSlot;spellBook=skyBook}
  else{air.airSlot=spellIndex;spellIndex=air.groundSlot;spellBook=groundBook}
  game.classList.toggle('flying',on)
@@ -70,20 +74,22 @@ function switchBook(on){
 function airBar(h){
  const spec=skyBook[spellIndex]
  const v=air.swing?hypot(h.v.x,h.v.z,h.vy):h.v.length()
- const phase=air.bend?'回旋':air.dive>.5?'俯冲':air.kick>.2?'疾引':air.anchor?
-  air.hookAge<.1?'出线':air.low?'扬起':air.tension>.29?'绷紧':'牵引':h.vy>0?'抛出':'下落'
- const status=air.landing?'归航':air.swing?phase:air.age<.45?'踏阵':air.bend?'回旋':air.surge>0?'借风升空':air.flare>0?'拉升':air.updraft>.27?'上升气流':v<3?'悬停':h.p.y<2.15?'贴地掠行':air.dive>.4?'俯冲':air.sail>.42?'乘风':'滑翔'
+ const phase=air.dive>.5?'俯冲':air.kick>.2?'疾引':air.anchor?
+  air.hookAge<air.catchTime?'出线':air.snap>.33?'绷紧':air.glideRush>.24&&abs(air.phase)<.21?'掠过':air.phase>.16?'扬起':air.tension>.29?'摆荡':'牵引':air.catchWind>.38?'迎风':h.vy>0?'抛出':'下落'
+ const status=air.landing?'降落':air.swing?phase:air.age<.45?'踏阵':air.surge>0?'借风升空':air.flare>0?'拉升':air.updraft>.27?'上升气流':v<3?'悬停':h.p.y<2.15?'贴地掠行':air.dive>.4?'俯冲':air.sail>.42?'乘风':'滑翔'
  nice(airGauge.querySelector('b'),String(Math.round(v*3.6)))
  nice(airGauge.querySelector('em'),status)
- nice(airGauge.querySelector('small'),'高度 '+h.p.y.toFixed(1)+' m　'+(air.landing?'G 取消归航':air.swing?('连荡 × '+air.chain+(air.auto?'　自动':'')):air.recover?'按住空格再牵线':(air.updraft>.18?'按空格借风上升':air.dropped>1?'松开 X 再撑伞':'穿过青色风柱')))
- airGauge.querySelector('i').style.setProperty('--speed',clamp(v/(air.swing?38:28))*100+'%')
+ const silkHint=air.anchor?'松手抛出':keys.has('KeyX')?
+  (silk.buffer>0?'松开俯冲接线':'结束俯冲再抓'):air.nextHook?'按住再抓':'转向楼面'
+ nice(airGauge.querySelector('small'),'高度 '+h.p.y.toFixed(1)+' m　'+(air.landing?'U 取消降落':air.swing?silkHint:(air.updraft>.18?'按空格借风上升':air.dropped>1?'松开 X 再撑伞':'穿过青色风柱')))
+ airGauge.querySelector('i').style.setProperty('--speed',clamp(v/(air.swing?50:28))*100+'%')
  nice($('#spell'),spec.name);nice(UI.actions,spec.hint);nice($('#chant'),spellIndex?'施法':'连射')
  $('#chant').style.setProperty('--castHue',spellTint(spec))
  spellKeys.forEach((b,i)=>{
   const cd=air.cd[i]
   b.setAttribute('aria-pressed',String(i===spellIndex))
   b.classList.toggle('executing',cd>0)
-  nice(b.querySelector('small'),cd>0?cd.toFixed(1):'')
+  nice(b.querySelector('small'),air.buffered===i?'蓄势':cd>0?(Math.ceil(cd*10)/10).toFixed(1):'')
  })
 }
 let lastSpellState=''
@@ -110,7 +116,7 @@ function actionBar(h,full){
  nice($('#chant'),storm?live.finisher:h.casting?'松开':'吟唱')
 }
 UI.bars.innerHTML='<i><b></b></i><i><b></b></i> <kbd>Shift</kbd> 瞬步'
-const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>点按跳跃 · 长按荡线</span><span><kbd>左键</kbd>吟唱</span><span><kbd>右键拖动</kbd>环视</span><span><kbd>Q</kbd>锁定</span><span><kbd>R</kbd>回正</span>'
+const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>点按跳跃 · 长按牵线</span><span><kbd>左键</kbd>吟唱</span><span><kbd>右键拖动</kbd>环视</span><span><kbd>Q</kbd>锁定</span><span><kbd>R</kbd>回正</span>'
 UI.guide.innerHTML=normalHint
 const stars=Array.from(document.querySelectorAll('#blinks b'))
 const tmp=V()
@@ -208,7 +214,7 @@ function pause(){
  WarAudio.scene(false);music.pause()
  $('#panel').hidden=false;$('#resume').hidden=false
  nice($('h2'),'暂停')
- $('article p').innerHTML=air.swing?'按住空格，向楼面打出血线。松开时沿切线飞出，再按可接下一栋楼。<br>低处放手冲得远，上扬时放手飞得高。一直按住会自动换线。<br>A / D 指定挂线方向，W 加速，S 减速，Shift 快速收线，X 断线俯冲。<br>1–4 切换空战法术，左键或 J 施放。G 自动归航。':air.active?'G 降落，W 加速，S 悬停，A / D 压弯，Shift 蹬阵冲刺。<br>按住 X 收伞俯冲，松开后马上按空格撑伞，用速度换高度。<br>穿过青色气流借风上升。飞过高架时，可从桥下掠过或从车顶越过。<br>1–4 换空战法术，左键或 J 施放。第 1 式可按住连射。<br>Q 锁定，拖动右键环视，R 回正。':'按住空格荡血线，松开抛出。G 自动连荡，U 御风飞行。<br>按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>Q 或中键锁定及解锁，Tab 或滚轮换敌，R 回正，Z 切换鼠标跟随。'
+ $('article p').innerHTML=air.swing?'按住空格或 G 挂住一面墙。松开沿切线飞出，再按可抓新位置。<br>右键拖动或方向键改变视线。WASD 摆向，Shift 收线，X 断线俯冲。<br>弧底放手贴街冲刺，上扬时松手越过路口。<br>1–4 切换空战法术，左键或 J 施放。U 撑伞。':air.active?'U 降落，W 加速，S 悬停，A / D 压弯，Shift 蹬阵冲刺。<br>按住 X 收伞俯冲，松开后马上按空格撑伞，用速度换高度。<br>穿过青色气流借风上升。飞过高架时，可从桥下掠过或从车顶越过。<br>1–4 换空战法术，左键或 J 施放。第 1 式可按住连射。<br>Q 锁定，拖动右键环视，R 回正。':'按住空格或 G 抓一根血线，松开抛出，再按重新选点。U 御风飞行。<br>按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>Q 或中键锁定及解锁，Tab 或滚轮换敌，R 回正，Z 切换鼠标跟随。'
  nice($('#stats'),'右键拖动或方向键环视　 ·　 C 切换镜头　 ·　 B 切换角色材质　 ·　 M 声音　 ·　 F 全屏')
 }
 function finish(won){

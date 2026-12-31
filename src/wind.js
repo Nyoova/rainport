@@ -1,8 +1,8 @@
-// A spatial wind bed and four one-shot effects. The caller owns the context.
+// A spatial wind bed and short impact cues. The caller owns the context.
 function createWind(){
   const {sin,cos,PI,max,min,exp}=Math, tau=PI*2
   const unit=x=>min(1,max(0,+x||0))
-  const gaps={lash:.1,taut:.2,cut:.12,zip:.19,ready:.48,lift:.33,slam:.38,crunch:.113}
+  const gaps={lash:.1,pin:.075,taut:.16,pass:.28,cut:.1,zip:.19,ready:.48,lift:.33,slam:.38,crunch:.113}
   const cache=new WeakMap()
   let rig=null,seed=276143
   // Audio variation must not advance the simulation's random stream.
@@ -125,15 +125,19 @@ function createWind(){
       v.filter.frequency.setTargetAtTime(hz,t,.053)
       v.pan.pan.setTargetAtTime(azimuth,t,.039)
     }
-    steer(0,116+36*s+21*pass,(.59*s+.176*c+.17*g)*gusts,.068*side,.099)
-    steer(1,208+169*s+92*pass+350*g,(.31*s+.114*c+.189*g)*(.78+.22*pass),.63*side,.05)
-    steer(2,433+267*c+164*s-121*pass,(.152*s+.097*c)*(.77-.22*pass),-.72*side,.083)
+    // Let the narrow, high hiss appear only on a fast pass. The low
+    // pressure component lingers briefly after the ribs of the parasol
+    // open. This preserves contrast with the quiet apex of the swing.
+    const pressure=g*g,edge=pressure*g
+    steer(0,116+36*s+21*pass+29*pressure,(.59*s+.176*c+.125*pressure)*gusts,.068*side,.1)
+    steer(1,208+169*s+92*pass+375*g,(.31*s+.114*c+.082*g+.135*pressure)*(.78+.22*pass),.63*side,.045)
+    steer(2,433+267*c+164*s-121*pass+390*pressure,(.152*s+.097*c+.11*pressure)*(.77-.22*pass),-.72*side,.067)
     steer(3,(302+c*c*913+s*244)*(1+.081*pass+.022*sin(t*14.7)),
       (.18*c+.136*s)*gusts,.47*sin(phase+.72),.054)
-    steer(4,1450+1040*c+670*s+1740*g+427*pass,
-      (.031*s+.024*c+.055*g)*gusts,-.54*cos(phase+.39),.036)
+    steer(4,1450+1040*c+670*s+2030*pressure+427*pass,
+      (.031*s+.024*c+.014*g+.055*edge)*gusts,-.54*cos(phase+.39),.031)
   }
-  function cue(name,power=1){
+  function cue(name,power=1,bank=0){
     const r=rig
     if(!r || r.quiet || !Object.hasOwn(gaps,name) || r.ctx.state==='closed')return
     const ctx=r.ctx,t=ctx.currentTime
@@ -181,26 +185,39 @@ function createWind(){
       src.playbackRate.value=rate*speed
       play(src,src,delay,.72/(rate*speed),.009,level,x,-.64*x,0)
     }
-    const side=rnd()<.5?-1:1
+    const side=bank?Math.sign(bank):rnd()<.5?-1:1
     switch(name){
       case 'lash':
         rush(0,.115,.002,780,5400,.26,-.25*side,.36*side,2.6)
         rush(.046,.18,.008,4230,1280,.15,.14*side,.8*side,4.8)
-        thump(.086,.126,313,105,.063)
+        break
+      case 'pin':
+        // The line reaches the wall sooner on a dive. Fire on contact.
+        thump(0,.087,313,138,.044)
         break
       case 'taut':
-        thump(0,.26,154,48,.157)
-        rush(0,.13,.004,3160,520,.21,.22,-.21)
-        rush(.015,.44,.024,540,113,.32,-.17,.11)
+        // A strand snapping into tension has a short, rising edge and
+        // a softer low recoil. Leave a gap before the wind at the nadir.
+        rush(0,.084,.002,1670,5340,.32,.18*side,-.13*side,3.4)
+        thump(.003,.127,482,845,.052)
+        thump(.006,.19,157,68,.114)
+        rush(.011,.225,.012,760,171,.27,-.14*side,.1*side)
+        break
+      case 'pass':
+        // A lateral Doppler sweep instead of another percussive hit.
+        rush(0,.287,.023,1650,369,.26,-.39*side,.55*side,1.24)
+        rush(.012,.32,.036,430,133,.28,-.15*side,.31*side,.84)
         break
       case 'cut':
-        rush(0,.084,.002,4900,1050,.143,.07,-.29*side)
-        rush(.016,.32,.018,920,2680,.166,-.26*side,.61*side,2.5)
+        // A tiny downward flick reads even over the fast wind bed.
+        rush(0,.089,.002,5520,790,.227,.07,-.29*side)
+        thump(.001,.069,915,334,.033)
+        rush(.012,.236,.016,920,2680,.156,-.26*side,.61*side,2.5)
         break
       case 'zip':
-        thump(0,.31,213,58,.18)
-        rush(.002,.39,.027,365,3870,.55,-.76*side,.79*side,3.2)
-        rush(.055,.48,.041,2160,179,.46,.85*side,-.73*side)
+        thump(0,.21,213,73,.114)
+        rush(.002,.29,.018,495,4330,.52,-.62*side,.67*side,3.2)
+        rush(.046,.366,.03,2160,250,.36,.72*side,-.57*side)
         break
       case 'ready':
         // Inhale and close sharply, like air snapping through tightened cloth.
