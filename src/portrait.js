@@ -97,14 +97,14 @@ const portrait=(()=>{
  function style(){if(!orbit.plain)rig.finish.enabled=!rig.finish.enabled;updateLabel()}
  $('#castPose').onclick=()=>playPose(!orbit.perform)
  $('#stylePose').onclick=style
- $('#display').onclick=toggle;$('#exitView').onclick=toggle
+ $('#exitView').onclick=toggle
  $('#spin').onclick=()=>spin(!orbit.auto)
  $('#clay').onclick=()=>showClay(!orbit.plain)
  $('#props').onclick=equipment;$('#detail').onclick=detail
  for(const button of controls.querySelectorAll('[data-side]'))button.onclick=()=>turnTo(Number(button.dataset.side)*PI/180)
  addEventListener('keydown',e=>{
   if(e.altKey||e.metaKey||e.ctrlKey)return
-  if(e.code==='KeyV'||orbit.active&&e.code==='Escape'){if(!e.repeat)toggle()}
+  if(orbit.active&&(e.code==='KeyV'||e.code==='Escape')){if(!e.repeat)toggle()}
   else if(!orbit.active||['KeyH','KeyF','KeyM'].includes(e.code))return
   else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){spin(false);orbit.yaw+=e.code==='ArrowLeft'?.08:-.08}
   else if(e.code==='ArrowUp'||e.code==='ArrowDown')zoom(e.code==='ArrowUp'?-.09:.09)

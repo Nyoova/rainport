@@ -114,8 +114,8 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
  #stick,#touch button{bottom:12vh;left:7vw;width:21vh;height:21vh;border-radius:50%;border:1px solid #ffe7b89a;background:#0d0f2b54}
  #stick i{position:absolute;inset:30%;border-radius:50%;background:#fbeccb9e}
  #touch button{left:auto;right:5vw;color:#ffebbd;font:600 4vh var(--serif);background:#372757ad}
- #touch #evade,#touch #jump,#touch #swap{width:14vh;height:14vh;font-size:3.2vh}
- #touch #evade{bottom:6vh;right:calc(5vw + 22vh)}#touch #swap{bottom:36vh}
+ #touch #evade,#touch #jump{width:14vh;height:14vh;font-size:3.2vh}
+ #touch #evade{bottom:6vh;right:calc(5vw + 22vh)}
  #touch #jump{bottom:23vh;right:calc(5vw + 23vh)}
  #touch #chant{border-color:var(--castHue,#ffe7b8);box-shadow:inset 0 0 3vh #40255566}
  #touch button:active{background:#7650a5d9;border-color:#ffefc6}
@@ -145,8 +145,7 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
 }
 #target.held{border-color:#fff0b8;box-shadow:0 0 0 2px #531a36,0 0 12px #ffce639c}
 #target.held:after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid #ffdf91;border-left-color:transparent;border-right-color:transparent;filter:drop-shadow(0 2px 2px #1f0d14)}
-@media (pointer:coarse){#mouseView{display:none}}
-@media(max-aspect-ratio:4/3){#rightTop{gap:10px}#rightTop #mouseView{display:none}}
+@media(max-aspect-ratio:4/3){#rightTop{gap:10px}}
 @media(pointer:coarse) and (max-aspect-ratio:7/5){
  #actions{left:46%;--gem:88px}
 }
@@ -155,9 +154,8 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
  #readout{bottom:323px}
  #touch #evade{right:calc(5vw + 25vmin);bottom:9vh}
  #touch #jump{right:calc(5vw + 25vmin);bottom:calc(9vh + 17vmin)}
- #touch #swap{bottom:calc(12vh + 25vmin)}
  #touch #stick,#touch #chant{width:23vmin;height:23vmin}
- #touch button:is(#evade,#jump,#swap){width:15vmin;height:15vmin;font-size:4vmin}
+ #touch button:is(#evade,#jump){width:15vmin;height:15vmin;font-size:4vmin}
 }
 @media(max-height:520px){
  article{padding:10px 0}h2{font-size:31px;margin:8px 0}
@@ -176,7 +174,7 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
 <div id="interface">
 <div id="quest" class="left"><div class="seal"><svg viewBox="0 0 80 80" stroke="currentColor" fill="none"><circle cx="40" cy="40" r="27"/><circle cx="40" cy="40" r="19" stroke-dasharray="1 3"/><path d="M40 1L68 40 40 79 12 40Z M4 40H76 M40 9V70" stroke-width="1.4"/><path d="M40 12L47 39 40 59 33 39Z" fill="#acfbff"/><path d="M16 40L39 35 63 40 40 45Z" fill="#fff0c0"/></svg></div>
 <div class="meta"><div class="place">现代地球 <i>✦</i> 雨港</div><h1 id="goal"></h1><div id="pips"></div></div></div>
-<div id="rightTop" class="right"><button id="fly" aria-keyshortcuts="G" title="按住挂线，松开抛出 · U 御风">血线 <kbd>G</kbd></button><button id="display">角色 <kbd>V</kbd></button><button id="mouseView" aria-keyshortcuts="Z" aria-pressed="true">跟随已开 <kbd>Z</kbd></button><button id="view">演出镜头 <kbd>C</kbd></button><button id="sound">声音 <kbd>M</kbd></button><button id="full">全屏 <kbd>F</kbd></button><button id="pause">暂停 <kbd>Esc</kbd></button></div>
+<div id="rightTop" class="right"><button id="fly" aria-keyshortcuts="G" title="按住挂线，松开抛出 · U 御风">血线 <kbd>G</kbd></button><button id="sound">声音 <kbd>M</kbd></button><button id="full">全屏 <kbd>F</kbd></button><button id="pause">暂停 <kbd>Esc</kbd></button></div>
 <div id="combo" class="right"><b></b> 连击 <small></small></div>
 <div id="airspeed" class="left" hidden><div><b></b> km/h　<em></em><span id="roofGap" hidden></span></div><i></i><small></small></div>
 <div id="meter" class="left"><div class="health"><i>✦</i><b>织法师</b><span id="hpText"></span></div>
@@ -189,9 +187,9 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
 <div id="guide"></div>
 <div id="subtitle"></div></div>
 <div id="warnings"></div><div id="target"></div><div id="tags"></div><div id="numbers"></div>
-<div id="touch"><div id="stick"><i></i></div><button id="flightSwap" hidden>御风</button><button id="plunge">俯冲</button><button id="evade">瞬步</button><button id="jump">跳跃</button><button id="chant">吟唱</button><button id="swap">锁定</button></div>
+<div id="touch"><div id="stick"><i></i></div><button id="flightSwap" hidden>御风</button><button id="plunge">俯冲</button><button id="evade">瞬步</button><button id="jump">跳跃</button><button id="chant">吟唱</button></div>
 <div id="portrait"><button data-side="0">正面</button><button data-side="40">斜侧</button><button data-side="90">侧面</button><button data-side="180">背面</button><i></i><button id="detail">面部</button><button id="props">持伞</button><button id="movePose" title="步法、转身、跳跃、瞬步 X">试演身法</button><button id="castPose" title="循环施法 · 空格">试演施法</button><button id="stylePose" title="切换材质 B">赛璐璐</button><button id="spin" title="自动旋转 R">转台</button><button id="clay" title="切换素模 C">素模</button><i></i><button id="exitView">返回 <kbd>V</kbd></button></div>
-<div id="panel" hidden><article><small>织 法 之 书　 /　雨 港 浮 咏</small><h2></h2><p></p><div id="stats"></div><div class="options"><button id="resume">继续战斗</button><button id="retry">重新挑战</button></div></article></div>
+<div id="panel" hidden><article><small>织 法 之 书　 /　雨 港 浮 咏</small><h2></h2><p></p><div id="stats"></div><div class="options"><button id="resume">继续游戏</button><button id="retry">重新出发</button></div></article></div>
 </main><script>/*
 The MIT License
 
@@ -63960,7 +63958,6 @@ if(openWorld){
  document.title='织法之书 · 雨港浮咏 · 开放世界'
  $('#quest .place').innerHTML='雨港 <i>✦</i> 开放世界'
  $('#pips').hidden=true
- UI.goal.innerHTML='<span></span><em>击破 <b>0</b></em>'
  $('article small').textContent='雨 港 浮 咏　 /　开 放 世 界'
  nice($('#retry'),'重新出发')
 }
@@ -64005,12 +64002,8 @@ const groundIcons=spellKeys.map(b=>b.innerHTML)
 const airGauge=$('#airspeed'),roofGap=$('#roofGap')
 if(openWorld)airGauge.classList.add('skyline')
 function mouseHint(){
- const btn=$('#mouseView'),key=UI.guide.querySelector('[data-orbit]')
- const {wanted,active}=mouseLook
- btn.firstChild.textContent=active?'释放鼠标 ':wanted?'跟随已开 ':'鼠标跟随 '
- btn.setAttribute('aria-pressed',String(wanted))
- btn.title=wanted?'按 Z 释放鼠标，改用右键拖动':'按 Z 开启鼠标跟随'
- if(key)key.textContent=active?'移动鼠标':wanted?'点击后移鼠标':'右键拖动'
+ const key=UI.guide.querySelector('[data-orbit]')
+ if(key)nice(key,mouseLook.active||mouseLook.declined||!canvas.requestPointerLock?'移动鼠标':'点击后移鼠标')
 }
 function flightLabels(on){
  const swing=on&&air.swing,catchable=swing
@@ -64025,7 +64018,7 @@ function flightLabels(on){
  nice($('#evade'),on?swing?'收线':'蹬阵':'瞬步')
  nice(UI.bars.lastChild,on?swing?' 收线':' 蹬阵':' 瞬步')
  UI.guide.innerHTML=on?(catchable?
-  '<span><kbd>空格</kbd>抓线 · 松手抛出</span><span><kbd>WASD</kbd>摆向</span><span><kbd data-orbit>右键拖动</kbd>选点</span><span><kbd>X</kbd>俯冲</span><span><kbd>左键</kbd>施法</span>':
+  '<span><kbd>空格</kbd>抓线 · 松手抛出</span><span><kbd>WASD</kbd>摆向</span><span><kbd data-orbit>移动鼠标</kbd>选点</span><span><kbd>X</kbd>俯冲</span><span><kbd>左键</kbd>施法</span>':
   '<span><kbd>W</kbd>加速</span><span><kbd>A D</kbd>转向</span><span><kbd>S</kbd>悬停</span><span><kbd>X</kbd>俯冲</span><span><kbd>空格</kbd>撑伞</span><span><kbd>左键</kbd>施法</span>'):normalHint
  mouseHint()
 }
@@ -64103,11 +64096,11 @@ function actionBar(h,full){
  nice($('#chant'),storm?live.finisher:h.casting?'松开':'吟唱')
 }
 UI.bars.innerHTML='<i><b></b></i><i><b></b></i> <kbd>Shift</kbd> 瞬步'
-const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>点按跳跃 · 长按牵线</span><span><kbd>左键</kbd>吟唱</span><span><kbd data-orbit>右键拖动</kbd>环视</span><span><kbd>Q</kbd>锁定</span><span><kbd>R</kbd>回正</span>'
+const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>点按跳跃 · 长按牵线</span><span><kbd>左键</kbd>吟唱</span><span><kbd data-orbit>移动鼠标</kbd>环视</span><span><kbd>Shift</kbd>瞬步</span>'
 UI.guide.innerHTML=normalHint
 const stars=Array.from(document.querySelectorAll('#blinks b'))
 const tmp=V()
-let bannerOff=0,prevStage=-1,prevKills=-1
+let bannerOff=0
 function message(t,d=1){
  UI.banner.textContent=t;bannerOff=time+d
 }
@@ -64149,17 +64142,7 @@ function threatArrows(){
 }
 function drawHud(dt){
  const h=player,full=h.charge>=1
- if(openWorld){
-  nice(UI.goal.firstElementChild,wardName(h.p.x,h.p.z))
-  if(prevKills!==kills){
-   prevKills=kills
-   nice(UI.goal.lastElementChild.lastElementChild,kills.toLocaleString())
-  }
- }else if(prevStage!==stage||prevKills!==stageKills){
-  prevStage=stage;prevKills=stageKills
-  UI.goal.innerHTML=['突破封锁线','阻击增援','击败天线术士'][stage]+'<em>'+stageKills+' / '+waves[stage].length+'</em>'
-  $('#pips').innerHTML=waves.map((_,i)=>'<i class="'+(i<=stage?'on':'')+'"></i>').join('')
- }
+ nice(UI.goal,openWorld?wardName(h.p.x,h.p.z):'自由练习')
  UI.hp.style.width=100*h.hp/120+'%'
  nice($('#hpText'),h.hp+' / 120')
  stars.forEach((b,i)=>b.style.width=clamp(h.stacks-i)*100+'%')
@@ -64190,7 +64173,6 @@ function drawHud(dt){
  locate(UI.target,aim)
  UI.target.classList.toggle('held',!!forced)
  UI.target.style.opacity=forced?1:h.casting?.84:.43
- nice($('#swap'),forced?'解锁':'锁定')
  threatArrows()
  for(let i=hits.length-1;i>=0;i--){
   const v=hits[i],q=projected(v.p)
@@ -64207,10 +64189,8 @@ function pause(){
  WarAudio.scene(false);music.pause()
  $('#panel').hidden=false;$('#resume').hidden=false
  nice($('h2'),'暂停')
- $('article p').innerHTML=air.swing?'按住空格或 G 挂住一面墙。松开沿切线飞出，再按可抓新位置。<br>移动鼠标环视，Z 切换右键拖动。WASD 摆向，Shift 收线，X 断线俯冲。<br>弧底放手贴街冲刺，上扬时松手越过路口。<br>1–4 切换空战法术，左键或 J 施放。U 撑伞。':air.active?'U 降落，W 加速，S 悬停，A / D 压弯，Shift 蹬阵冲刺。<br>按住 X 收伞俯冲，松开后马上按空格撑伞，用速度换高度。<br>穿过青色气流借风上升。飞过高架时，可从桥下掠过或从车顶越过。<br>1–4 换空战法术，左键或 J 施放。第 1 式可按住连射。<br>Q 锁定，Z 切换鼠标跟随，R 回正。':'按住空格或 G 抓一根血线，松开抛出，再按重新选点。U 御风飞行。<br>按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>Q 或中键锁定及解锁，Tab 或滚轮换敌，R 回正，Z 切换鼠标跟随。'
- nice($('#stats'),openWorld?
-  wardName(player.p.x,player.p.z)+'　 ·　 击破 '+kills+'　 ·　 破坏 '+broken+'　 ·　 最高连击 '+record:
-  '鼠标或方向键环视　 ·　 C 切换镜头　 ·　 B 切换角色材质　 ·　 M 声音　 ·　 F 全屏')
+ $('article p').innerHTML=air.swing?'按住空格或 G 挂住一面墙。松开沿切线飞出，再按可抓新位置。<br>移动鼠标环视。WASD 摆向，Shift 收线，X 断线俯冲。<br>弧底放手贴街冲刺，上扬时松手越过路口。<br>1–4 切换空战法术，左键或 J 施放。U 撑伞。':air.active?'U 降落，W 加速，S 悬停，A / D 压弯，Shift 蹬阵冲刺。<br>按住 X 收伞俯冲，松开后马上按空格撑伞，用速度换高度。<br>穿过青色气流借风上升。飞过高架时，可从桥下掠过或从车顶越过。<br>1–4 换空战法术，左键或 J 施放。第 1 式可按住连射。<br>移动鼠标环视。':'按住空格或 G 抓一根血线，松开抛出，再按重新选点。U 御风飞行。<br>按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>移动鼠标环视，调整施法方向。'
+ nice($('#stats'),(openWorld?wardName(player.p.x,player.p.z):'雨港')+'　 ·　 破坏 '+broken+'　 ·　 '+Math.floor(elapsed)+' 秒')
 }
 function finish(won){
  if(mode==='end')return
@@ -64224,12 +64204,6 @@ function finish(won){
 
 ;
 const player={p:V(0,0,12),v:V(),dashDir:V(),hand:V(),tip:V(),dest:V(0,0,-1)}
-const options=[['特勤队员',102,1],['狙击手',92,.97],['防暴队长',180,1.23],['巡逻机',88,1],['天线术士',626,2.08]]
-const waves=[
- [[0,0,-6],[0,-3,-3],[0,3,-2],[1,-7,-6],[0,6,-5],[3,4,-9],[3,-4,-10],[1,1,-11]],
- [[2,0,-11],[2,5,-8],[2,-6,-8],[3,-10,-13],[3,9,-13],[0,2,-9],[0,-9,-5],[1,0,-16],[0,8,-5],[1,-4,-15],[1,7,-16]],
- [[4,0,-14],[2,-5,-12],[2,5,-12],[1,-10,-17],[1,10,-17],[3,6,-9],[3,-6,-9],[0,-8,-10],[0,8,-10]]
-]
 let mode='ready',elapsed=0,time=0,countdown=0,combo=0,chain=0,record=0,kills=0,damage=0,broken=0,stage=0,stageKills=0,casts=0,obstacles=[],age=0
 let slow=0,halt=0,shake=0,slam=0,whiteout=0,muted=false,lastMode='ready',look=0,locked=null,forced=null,stageClear=false
 const movement=V(),keys=new Set(),joystick=V(),hits=[]
@@ -64259,32 +64233,10 @@ function reset(){
  keys.clear();joystick.set(0,0,0);fx.clear();wind.stop();WarAudio.cancel()
  layout();obstacles=[...district.blocks,...props]
  if(openWorld)openLaunch()
- spawn();mode='ready';initCamera()
+ stageClear=false;mode='ready';initCamera()
 }
-function spawn(){
- stageClear=false;stageKills=0;countdown=0;age=0;forced=null
- if(openWorld){openPatrol.start();return}
- for(const [type,x,z] of waves[stage]){
-  const p=V(x,type===3?3:0,z)
-  if(stage&&flat(p,player.p)<7)p.z+=p.z<player.p.z?-8:8
-  blockPush(p,.45*options[type][2])
-  spawnFoe(type,p)
- }
- locked=foes.find(e=>!e.dead)
- if(stage){message(stage===1?'防暴部队抵达':'天线术士降临',1.7);player.hp=min(120,player.hp+32)}
-}
-function spawnFoe(type,p){
- const [name,hp,size]=options[type],kind=['inf','gun','guard','drone','boss'][type]
- const e={p,name,hp,max:hp,size,kind,phase:random()*6,yaw:PI,walk:0,cd:1.5+random()*3,flinch:0,stagger:0,flash:0,tumble:0,stun:0,
-   warn:0,aim:V(),deadT:0,dead:false,force:V(),shade:floorMark(softMap),mark:floorMark(warningMap),inner:floorMark(warningMap),tag:document.createElement('div')}
- e.tag.className='tag'+(type===4?' strong':'')
- e.tag.innerHTML='<span></span><div class="line"><b></b></div>'
- $('#tags').append(e.tag)
- foes.push(e)
- return e
-}
-// The brass diamond is a soft suggestion. Only the player can ask for
-// orbit movement. A spell in flight never owns either the next lock or input.
+// Free traversal keeps the spell targets and destructible city, with no
+// initial encounter, reinforcements or completion timer on an empty street.
 function aimHeight(e){return up(e.p,e.kind==='drone'?0:1.28*e.size)}
 function inCordon(p){return abs(p.x)<=18.6&&p.z>=-32&&p.z<=20}
 // Stop a cast on the near side of a facade, never at a point found by
@@ -64305,66 +64257,8 @@ function spellStop(from,p){
  resolveStreet(p,null,.12)
  return p
 }
-function canAim(e,wide=false){
- if(!e||e.dead||e.carried)return false
- const {d,ang}=heroThreat(e)
- if(abs(ang)>(wide?1.32:.76)||d>(openWorld&&air.active?52:35))return false
- if(openWorld&&(!air.active&&abs(e.p.y-(player.floorY||0))>9||player.p.distanceTo(e.p)>(air.active?52:36)))return false
- const at=aimHeight(e),point=at.clone().project(camera)
- if(point.z<0||point.z>1||abs(point.x)>(wide?1:.91)||abs(point.y)>1)return false
- return !cameraOccluded(camera.position,at)&&!streetBlocked(up(player.p,1.2),at)
-}
-function preferredTarget(wide){
- let best=null,rank=Infinity
- for(const e of foes){
-  if(!canAim(e,wide))continue
-  const {d,ang}=heroThreat(e)
-  const vertical=openWorld?abs(e.p.y-player.p.y)*.038:0
-  const score=abs(ang)*3.8+min(32,d)*.048+vertical+(d<1.15?.8:0)-(e.kind==='boss'?.61:0)
-    -(e.warn>0?.16:0)-(locked===e?(player.casting?.61:.27):0)
-  if(score<rank){best=e;rank=score}
- }
- return best
-}
-function breakLock(){
- forced=null;lens.swap=lens.obscured=lens.lookSpeed=0
-}
-function setFocus(e){
- if(!e){breakLock();return}
- locked=forced=e
- lens.manual=lens.steer=lens.obscured=lens.recenter=0;lens.swap=.57
- lens.inputPitch=0;lens.lookSpeed=0
- SFX.play('select')
-}
-function toggleTarget(){
- begin()
- if(mode!=='play')return
- if(forced){breakLock();return}
- const e=preferredTarget(true)
- if(e)setFocus(e)
- else centerView()
-}
-function changeTarget(sign=1){
- begin()
- if(mode!=='play')return
- const a=foes.filter(e=>canAim(e,true)).sort((a,b)=>turn(look,heading(player.p,b.p))-turn(look,heading(player.p,a.p)))
- if(!a.length){centerView();return}
- const idx=a.indexOf(forced||locked)
- setFocus(idx<0?preferredTarget(true):a[(idx+sign+a.length)%a.length])
-}
-function target(dt=0){
- if(forced){
-  if(forced.dead||forced.carried||(openWorld?forced.p.distanceTo(player.p)>(air.active?58:39):flat(forced.p,player.p)>39))breakLock()
-  else{
-   lens.obscured=cameraOccluded(camera.position,aimHeight(forced))?lens.obscured+dt:0
-   if(lens.obscured>.58)breakLock()
-  }
- }
- if(stageClear){breakLock();locked=null}
- else locked=forced||preferredTarget(false)
- if(locked)return air.active?aimHeight(locked):castSurface(locked.p)
- // When the composition contains no suitable enemy the ground point
- // follows the view. Never cast at a foe behind the player's back.
+function breakLock(){forced=locked=null}
+function target(){
  return castSurface(player.p).addScaledVector(front(look),clamp(14-lens.pitchOffset*19,4.5,24))
 }
 function castSurface(p){
@@ -64547,140 +64441,6 @@ function hit(e,n,heavy){
   if(e.kind==='boss'){WarAudio.streak(combo,0,'boss');slow=.62;fx.burst('fire',at,3.3)}
  }
 }
-function strike(e){
- const boss=e.kind==='boss',q=e.aim
- const p=up(e.p,e.kind==='drone'?.15:1.34*e.size)
- if(streetBlocked(p,q))return
- if(boss){
-  fx.bolt(up(q,34),q,'enemy',.21)
-  fx.burst('enemy',q,3.1);boom(.48,q,'fire');crack(q,3.1);wreck(q,3.5,47)
- }else{
-  fx.trail(p,q,'enemy',.15);fx.burst('enemy',q,1.15)
-  WarAudio.element('fire',0,true)
- }
- // Jumping clears low strikes. The boss lightning fills the column.
- const sameLevel=openWorld?abs(player.p.y-q.y)<(air.active?1.8:.98):air.active?abs(player.p.y-q.y)<1.8:!player.jump||player.p.y<.88
- if(flat(player.p,q)<=e.area&&player.safe<=0&&(boss||sameLevel)&&!streetBlocked(q,up(player.p,1))){
-  const amount=boss?25:e.kind==='guard'?16:9
-  player.hp=max(0,player.hp-amount);player.hurt=1;player.safe=.61;rattle(.4);WarAudio.hurt(0,amount)
-  if(!player.hp){
-   if(openWorld)openPatrol.rescuePending=true
-   else finish(false)
-  }
- }
-}
-// The drone's hull needs more clearance around corners than its shots.
-function droneBlocked(from,to){
- for(const o of streetSolids)if(cameraHit(from,to,o,.94)<1)return true
- return false
-}
-// All patrol drones share a reverse search through tower and pier footprints.
-// Rebuild only when a blocked pursuit crosses into a new two-metre cell.
-// A padded border keeps the four-neighbour search from wrapping at an edge.
-const droneDetour=(()=>{
- const b=district.bounds,s=2,w=Math.ceil((b.maxX-b.minX)/s)+2,h=Math.ceil((b.maxZ-b.minZ)/s)+2
- const map=new Int32Array(w*h),next=map.slice(),queue=map.slice(),steps=[1,-1,w,-w]
- const x=i=>b.minX+(i%w-.5)*s,z=i=>b.minZ+(Math.floor(i/w)-.5)*s
- const id=p=>clamp(1+Math.floor((p.x-b.minX)/s),1,w-2)+w*clamp(1+Math.floor((p.z-b.minZ)/s),1,h-2)
- for(let i=0;i<w*h;i++)if(i<w||i>=w*(h-1)||i%w===0||i%w===w-1)map[i]=-1
- for(const o of streetSolids){
-  const r=o.w*.5+1.05,d=o.d*.5+1.05
-  const left=max(1,Math.ceil((o.x-r-b.minX)/s+.5)),right=min(w-2,Math.floor((o.x+r-b.minX)/s+.5))
-  if(right<left)continue
-  for(let j=1;j<h-1;j++)if(abs(z(j*w)-o.z)<d)map.fill(-1,j*w+left,j*w+right+1)
- }
- function cell(p){
-  const at=id(p)
-  if(!map[at])return at
-  let best=0,dist=Infinity
-  for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){
-   const i=at+v*w+u
-   if(map[i]!==0)continue
-   const q=(x(i)-p.x)**2+(z(i)-p.z)**2
-   if(q<dist){dist=q;best=i}
-  }
-  return best
- }
- let goal=0
- const point=V()
- return p=>{
-  const end=cell(player.p)
-  let at=cell(p)
-  if(!end||!at)return heading(p,player.p)
-  if(goal!==end){
-   goal=end;next.set(map);next[goal]=queue[0]=goal
-   for(let i=0,n=1;i<n;i++){
-    const cur=queue[i]
-    // In free roam only nearby patrols pursue. Do not flood the
-    // kilometre-wide city just to find the way around one corner.
-    if(openWorld&&(abs(cur%w-goal%w)>42||abs(cur-goal)>42*w))continue
-    for(const d of steps)if(!next[cur+d]){next[cur+d]=cur;queue[n++]=cur+d}
-   }
-  }
-  // Look through the next few cells without cutting across a corner.
-  for(let k=0;k<4&&at!==goal&&next[at]>0;k++){
-   const j=next[at]
-   if(droneBlocked(p,point.set(x(j),p.y,z(j))))break
-   at=j
-  }
-  return heading(p,point.set(x(at),p.y,z(at)))
- }
-})()
-function enemyStep(e,dt){
- e.flash=max(0,e.flash-dt);e.stun=max(0,e.stun-dt)
- e.flinch*=exp(-dt*7)
- if(e.dead){e.deadT+=dt;e.p.addScaledVector(e.force,dt);return}
- if(e.carried)return
- if(openWorld){openPatrol.move(e,dt);return}
- const boss=e.kind==='boss',guard=e.kind==='guard',drone=e.kind==='drone',gun=e.kind==='gun'
- const d=flat(e.p,player.p),outside=!inCordon(player.p)||!inCordon(e.p)
- const chase=drone&&(air.active||outside)
- if(drone)e.p.y=lerp(e.p.y,2.86+sin(time*1.9+e.phase)*.33+(air.active?max(0,player.p.y-2.3):0),blend(3.5,dt))
- const hidden=outside&&(!drone&&d>40||streetBlocked(aimHeight(e),up(player.p,1)))
- // Leave the span before changing decks, even if the rider is directly
- // overhead and both positions occupy the same cell of the street grid.
- const exitDeck=chase&&insideDeck(e.p,2.5)&&(player.p.y>11?e.p.y<11.6:player.p.y<5&&e.p.y>5.8)
- const route=exitDeck||outside&&chase&&(hidden||d>12&&droneBlocked(e.p,player.p))
- const a=exitDeck?(e.p.z<48?0:PI):route?droneDetour(e.p):heading(e.p,player.p)
- e.yaw+=turn(e.yaw,a)*blend(7,dt)
- if(mode!=='play')return
- e.phase+=dt*6
- if(e.force.lengthSq()>.01){e.p.addScaledVector(e.force,dt);e.force.multiplyScalar(exp(-dt*5))}
- if(chase&&(e.stun>0||e.warn>0))resolveStreet(e.p,e.force,.57)
- if(!chase&&!inCordon(e.p))blockPush(e.p,.36*e.size)
- if(e.stun>0||storm&&flat(e.p,storm.p)<storm.radius*.83&&boss&&storm.elapsed<1.2){e.walk=0;return}
- if(e.warn>0){
-  e.warn-=dt;e.walk=0
-  if(e.warn<=0)strike(e)
-  return
- }
- // Ground troops guard their junction. They do not march into a blind wall
- // or spend all their cooldowns on targets across the district.
- if(hidden&&!drone){e.walk=0;return}
- const reach=boss?14:guard?2.3:gun?19:drone?12:8
- const go=route||d>reach?1:d<reach*.6?-.44:0
- const speed=guard?4.3:chase?lerp(5.5,17,ease((d-11)/21)):drone?3.5:boss?2.1:2.45
- e.walk=abs(go);e.p.addScaledVector(front(a),dt*speed*go)
- if(!guard&&!route)e.p.addScaledVector(side(a),dt*sin(time*.95+e.max+e.phase*.05+e.p.z*.2)*1.2)
- for(const other of foes)if(other!==e&&!other.dead&&!other.carried){
-  const dist=flat(e.p,other.p)
-  if(dist<2.3)e.p.addScaledVector(front(heading(other.p,e.p)),dt*(2.3-dist)*2.5)
- }
- if(chase)resolveStreet(e.p,e.force,.57)
- else blockPush(e.p,.36*e.size)
- e.cd-=dt
- if(!hidden&&e.cd<=0&&d<(guard?3.6:boss?40:32)&&foes.filter(x=>x.warn>0).length<3){
-  e.aim.copy(ground(player.p))
-  if(air.active&&!guard&&!boss){
-   e.aim.addScaledVector(player.v,drone?.47:.32)
-   e.aim.y=max(.06,player.p.y+player.vy*.23)
-  }
-  if(streetBlocked(aimHeight(e),e.aim))return
-  e.area=boss?4.9:guard?3.6:drone?2.18:1.9
-  e.warn=e.windup=boss?1.28:guard?.86:1.02
-  e.cd=boss?1.3:range(2,4.45);WarAudio.warning(!guard,0)
- }
-}
 function step(dt){
  const h=player
  time+=dt
@@ -64745,220 +64505,20 @@ function updateBattle(dt){
   storm.elapsed+=dt;storm.time-=dt
   advanceSpell(storm,dt)
  }
- for(let i=foes.length-1;i>=0;i--){
-  const e=foes[i]
-  enemyStep(e,dt)
-  if(e.deadT>.52){clearEnemy(e);foes.splice(i,1)}
- }
  chain=max(0,chain-dt);if(chain<=0)combo=0
- if(openWorld){openPatrol.update(dt);return}
- if(!stageClear&&!foes.length&&!storm){
-  stageClear=true;countdown=stage===2?1.3:2
-  if(stage!==2)message('封锁线突破',1.25)
- }
- if(stageClear&&(countdown-=dt)<=0){
-  if(stage===2){
-   if(!air.active)finish(true)
-   else if(countdown>-1) {message('封锁解除　·　可继续飞行，降落后结算',3);countdown=-2}
-  }
-  else {stage++;spawn()}
- }
 }
 
 ;
-// Continuous encounters. The budget limits simultaneous actors, never
-// the number encountered. No cleared waves or objective at the origin.
-const openPatrol=(()=>{
- let refresh=0,groundIndex=0,wingIndex=0
- const walking=[0,1,0,2,0,1,2,0,1,0,2,4,1,0,2]
- function retire(i){
-  const e=foes[i]
-  if(forced===e)breakLock()
-  if(locked===e)locked=null
-  // Homing attacks may still have a reference. Retiring isn't a kill.
-  e.dead=true;e.warn=0
-  clearEnemy(e);foes.splice(i,1)
- }
- function road(lines,n){
-  let best=lines[0]
-  for(const line of lines)if(abs(line[0]-n)<abs(best[0]-n))best=line
-  return best
- }
- function place(drone,first,forward){
-  const h=player,b=district.bounds,fast=h.v.length()>12
-  const flank=V(-forward.z,0,forward.x)
-  for(let j=0;j<16;j++){
-   // Pre-position patrols beyond the next swing. Side streets and rear
-   // approaches replenish the pack when the player stops to fight.
-   const ahead=j<6&&(fast||first||random()<.48)
-   const dist=first?range(21,46):ahead?range(43,73):range(22,51)
-   const p=h.p.clone().addScaledVector(ahead?forward:front(random()*TAU),dist)
-   if(ahead)p.addScaledVector(flank,range(-11,11))
-   if(drone){
-    p.y=max(3.6,h.p.y+clamp(h.vy*.38,-11,9)+range(-5,4))
-    if(roofAt(p.x,p.z,1.6)>p.y-1.4)continue
-   }else{
-    const [x,w]=road(district.avenues,p.x),[z,d]=road(district.crossings,p.z)
-    if(abs(p.x-x)<abs(p.z-z))p.x=x+range(-w,w)*.72
-    else p.z=z+range(-d,d)*.72
-    p.y=0
-    if(roofAt(p.x,p.z,1.8)||props.some(o=>o.hp>0&&flat(o,p)<3.4))continue
-   }
-   if(p.x<b.minX+2||p.x>b.maxX-2||p.z<b.minZ+2||p.z>b.maxZ-2||insideDeck(p,2.3))continue
-   const radius=flat(p,h.p)
-   if(radius<(first?16:20)||radius>85||foes.some(e=>!e.dead&&e.p.distanceToSquared(p)<27))continue
-   // Don't materialize in front of the camera at fighting distance.
-   if(!first&&radius<39&&abs(turn(look,heading(h.p,p)))<1.25&&!streetBlocked(up(h.p,1),up(p,1)))continue
-   if(drone&&j<9&&streetBlocked(up(h.p,1),p))continue
-   const type=drone?3:walking[groundIndex++%walking.length]
-   const e=spawnFoe(type,p)
-   e.yaw=heading(p,h.p)
-   e.think=0;e.route=false;e.hidden=false
-   e.wing=drone?wingIndex++%6:0
-   e.cd=first?range(2.1,4.5):range(1,2.9)
-   return true
-  }
-  return false
- }
- function stock(first){
-  const h=player,speed=h.v.length(),flight=air.active||h.p.y>7
-  const forward=speed>5?h.v.clone().normalize():front(look)
-  let airCount=0,streetCount=0,frontCount=0
-  for(let i=foes.length-1;i>=0;i--){
-   const e=foes[i]
-   if(e.dead)continue
-   const d=flat(e.p,h.p),behind=(e.p.x-h.p.x)*forward.x+(e.p.z-h.p.z)*forward.z
-   const drone=e.kind==='drone'
-   const passed=behind< -45&&speed>9||drone&&speed>20&&behind< -15&&abs(turn(look,heading(h.p,e.p)))>1.57
-   if(!first&&!e.carried&&e.warn<=0&&e!==forced&&e!==locked&&
-      (d>113||passed||!drone&&h.p.y>35&&d>77)){
-    retire(i);continue
-   }
-   if(drone){airCount++;if(behind>5)frontCount++}
-   else streetCount++
-  }
-  // A fast pass can outrun the rear patrol. Keep two slots in front of
-  // her so the next junction always offers targets along the flight path.
-  let budget=first?16:4
-  const skyLimit=(flight?6:3)+(speed>14&&frontCount<2?2:0)
-  const streetLimit=h.p.y>32?5:flight?8:10
-  while(budget>0&&airCount<skyLimit&&place(true,first,forward)){budget--;airCount++}
-  while(budget>0&&streetCount<streetLimit&&place(false,first,forward)){budget--;streetCount++}
- }
- function start(){
-  refresh=.32;groundIndex=wingIndex=0
-  openPatrol.rescuePending=false
-  stock(true)
- }
- function update(dt){
-  if(openPatrol.rescuePending){
-   for(let i=foes.length-1;i>=0;i--)retire(i)
-   combo=chain=0
-   openRescue();start()
-   return
-  }
-  if((refresh-=dt)<=0){
-   refresh=player.v.length()>14?.22:.44
-   stock(false)
-  }
- }
- // Feet stay on the road. Drones spend actual time climbing and can
- // only descend past a roof after clearing its edge.
- function settle(e,dt){
-  const p=e.p
-  if(e.kind!=='drone'){
-   p.y=0;blockPush(p,.39*e.size);return
-  }
-  const floor=roofAt(p.x,p.z,1.03)
-  const target=max(3.3,player.p.y+(e.wing%3-1)*2.4+1.35)+.4*sin(time*1.8+e.wing)
-  const alt=p.y>=floor?max(target,floor+1.26):target
-  p.y+=clamp((alt-p.y)*blend(3.6,dt),-21*dt,17*dt)
-  resolveStreet(p,e.force,.72)
- }
- function move(e,dt){
-  if(mode!=='play')return
-  const h=player,p=e.p,drone=e.kind==='drone',guard=e.kind==='guard',boss=e.kind==='boss',gun=e.kind==='gun'
-  const d=flat(p,h.p),yaw=heading(p,h.p),dy=h.p.y-p.y
-  e.phase+=dt*6;e.walk=0
-  e.yaw+=turn(e.yaw,yaw)*blend(8,dt)
-  if(e.force.lengthSq()>.01){p.addScaledVector(e.force,dt);e.force.multiplyScalar(exp(-dt*5))}
-  if(e.stun>0||e.warn>0||boss&&storm&&flat(p,storm.p)<storm.radius*.83&&storm.elapsed<1.2){
-   settle(e,dt)
-   if(e.stun<=0&&e.warn>0&&(e.warn-=dt)<=0){e.warn=0;strike(e)}
-   return
-  }
-  if(!drone&&(d>61||dy>32)){settle(e,dt);return}
-  if((e.think-=dt)<=0){
-   e.think=range(.11,.22)
-   e.hidden=streetBlocked(aimHeight(e),up(h.p,1))
-   e.route=d>5&&d<66&&(drone||dy<6)&&cityRay(aimHeight(e),up(h.p,1),.97,false)<1
-   if(e.route)e.detour=droneDetour(p)
-  }
-  const exit=drone&&insideDeck(p,2.5)&&(h.p.y>11?p.y<11.6:h.p.y<5&&p.y>5.8)
-  const reach=guard?2.4:gun?20:boss?14:drone?12:8
-  const route=e.route||exit
-  const dir=exit?(p.z<48?0:PI):e.route?e.detour:yaw
-  const go=route||d>reach?1:d<reach*.65?-.5:0
-  const speed=guard?4.6:drone?lerp(6,25,ease((d-12)/29)):boss?2.2:2.8
-  // A pair of skirmishers can fly alongside a moving caster. They have
-  // a finite speed, so an energetic swing can still break pursuit.
-  if(drone&&!route&&e.wing%3!==2&&h.v.lengthSq()>121){
-   const lead=h.v.clone().normalize()
-   const to=h.p.clone().sub(p).setY(0).addScaledVector(lead,12+e.wing*2)
-   to.addScaledVector(V(-lead.z,0,lead.x),e.wing%2?6:-6)
-   p.addScaledVector(to.multiplyScalar(1.6).add(h.v).clampLength(0,30),dt)
-  }else{
-   e.walk=abs(go)
-   p.addScaledVector(front(dir),dt*speed*go)
-   if(!guard&&!route)p.addScaledVector(side(yaw),dt*sin(time+e.phase*.18+p.z*.18)*(drone?3.8:1.14))
-  }
-  for(const peer of foes)if(peer!==e&&!peer.dead&&!peer.carried&&abs(p.y-peer.p.y)<2){
-   const gap=flat(p,peer.p)
-   if(gap<3.5)p.addScaledVector(front(heading(peer.p,p)),dt*(3.5-gap)*3)
-  }
-  settle(e,dt)
-  e.cd-=dt
-  if(e.cd>0||e.hidden||d>(guard?3.6:boss?37:drone?32:gun?34:20)||abs(dy)>(guard?2:drone?16:23))return
-  if(foes.filter(peer=>peer.warn>0).length>=3)return
-  e.aim.copy(h.p)
-  if(!air.active||boss||guard)e.aim.y=(h.floorY||0)+.14
-  else{
-   e.aim.addScaledVector(h.v,drone?.55:.38)
-   e.aim.y=max(.08,h.p.y+h.vy*.3)
-  }
-  if(streetBlocked(aimHeight(e),e.aim)){e.cd=.19;return}
-  e.area=boss?4.9:guard?3.6:drone?2.22:1.95
-  e.warn=e.windup=boss?1.25:guard?.86:drone?.77:1
-  e.cd=boss?1.8:range(2.35,4.6)
-  WarAudio.warning(!guard,0)
- }
- return {start,move,update,rescuePending:false}
-})()
-
-;
-// Third-person combat rig. There is one uninterrupted camera and an
-// independent movement heading. The effect never writes to the input yaw.
-let cinema=true
+// Movement follows this heading. Only mouse or touch input can steer it.
 const lens={at:V(),eye:V(),drag:null,dragged:false,lastX:0,lastY:0,delta:0}
 const airCut={arm:V(),from:V(),axis:V(0,1,0),mode:-1,left:0}
 function initCamera(){
  airCut.mode=-1;airCut.left=0
- Object.assign(lens,{flightPitch:undefined,airOrbit:false,airBank:0,airLength:5.7,arcFollow:0,pull:0,focus:0,boom:0,height:0,slide:0,follow:0,pitchOffset:0,inputPitch:0,
-   recenter:0,centerYaw:0,obscured:0,dismissed:null,combat:0,range:13,lookSpeed:0,manual:0,steer:0,swap:0,safeDistance:1,impact:0,drag:null,dragged:false,delta:0,drive:0})
+ Object.assign(lens,{airBank:0,airLength:5.7,arcFollow:0,pull:0,height:0,slide:0,pitchOffset:0,inputPitch:0,
+   combat:0,range:13,aimed:false,manual:0,steer:0,safeDistance:1,impact:0,drag:null,dragged:false,delta:0,drive:0})
  lens.at.copy(player.p)
  lens.shoulderScale=1;lens.shoulderOffset=0;lens.clearanceLift=0;lens.clearWait=0
  camera.fov=52;camera.updateProjectionMatrix()
-}
-function toggleView(){
- cinema=!cinema
- $('#view').firstChild.textContent=cinema?'演出镜头 ':'战斗镜头 '
-}
-function centerView(){
- breakLock()
- lens.airOrbit=false
- if(air.swing)air.freeAim=false
- lens.recenter=.65;lens.centerYaw=player.yaw;lens.inputPitch=0
- lens.manual=lens.steer=0
 }
 function manualStart(e){
  if(mode==='end'||mode==='pause'||lens.drag!==null)return
@@ -64967,30 +64527,30 @@ function manualStart(e){
 }
 function steerCamera(yaw,pitch){
  if(abs(yaw)+abs(pitch)<.00001)return
- breakLock()
- if(air.swing)air.freeAim=true
- lens.manual=1.4;lens.recenter=0
+ lens.aimed=true;lens.manual=1.4
  lens.steer+=yaw
  lens.inputPitch=clamp(lens.inputPitch+pitch,air.swing?-.98:-.54,.67)
- if(storm)lens.dismissed=storm
 }
 function manualMove(e){
  if(mode==='pause'||mode==='end'||portrait.active)return
- const captured=document.pointerLockElement===canvas&&e.pointerId===undefined
- if(captured&&(!mouseLook.wanted||mouseLook.pending?.cancelled))return
- if(!captured&&lens.drag!==(e.pointerId??'mouse'))return
- const dx=captured?e.movementX:e.clientX-lens.lastX,dy=captured?e.movementY:e.clientY-lens.lastY
- lens.lastX=e.clientX;lens.lastY=e.clientY;lens.delta+=hypot(dx,dy)
- if(captured){
-  if(lens.drag!==null&&lens.delta>5)lens.dragged=true
-  // A small mouse tremor shouldn't break a deliberate target lock.
-  if(forced&&lens.drag===null)return
+ if(e.pointerId===undefined){
+  if(e.sourceCapabilities?.firesTouchEvents||mouseLook.pending?.cancelled||document.hidden)return
+  if(!mouseLook.active){
+   if(e.target!==canvas||!document.hasFocus()){mouseLook.inside=false;return}
+   // Ignore the warp back from another tab or an OS cursor recenter.
+   if(!mouseLook.inside){mouseLook.inside=true;return}
+  }
+  const dx=e.movementX,dy=e.movementY
+  if(lens.drag==='mouse'&&(lens.delta+=hypot(dx,dy))>5)lens.dragged=true
   steerCamera(-dx*.00355,dy*.0029)
- }else{
-  if(lens.delta<(e.pointerType==='touch'?7:4))return
-  lens.dragged=true
-  steerCamera(-dx*3.93/W,dy*1.92/H)
+  return
  }
+ if(lens.drag!==e.pointerId)return
+ const dx=e.clientX-lens.lastX,dy=e.clientY-lens.lastY
+ lens.lastX=e.clientX;lens.lastY=e.clientY;lens.delta+=hypot(dx,dy)
+ if(lens.delta<(e.pointerType==='touch'?7:4))return
+ lens.dragged=true
+ steerCamera(-dx*3.93/W,dy*1.92/H)
 }
 function manualEnd(e){
  if(lens.drag!==(e.pointerId??'mouse'))return
@@ -65001,50 +64561,13 @@ function heroThreat(e){
  const d=flat(player.p,e.p),ang=turn(look,heading(player.p,e.p))
  return {d,ang}
 }
-function adjustHeading(dt,h){
- const key=Number(keys.has('ArrowLeft'))-Number(keys.has('ArrowRight'))
- const vkey=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'))
- if(key||vkey)steerCamera(key*dt*2.46,vkey*dt*1.23)
- const manual=lens.manual>0||lens.drag!==null&&lens.dragged
- if(air.active&&(manual||air.freeAim))lens.airOrbit=true
- const explicit=lens.swap>0||lens.recenter>0
- lens.manual=max(0,lens.manual-dt);lens.swap=max(0,lens.swap-dt)
+function adjustHeading(dt){
+ lens.manual=max(0,lens.manual-dt)
  lens.pitchOffset=lerp(lens.pitchOffset,lens.inputPitch,blend(28,dt))
- const lateral=clamp(side(look).dot(h.v)/5.4,-1,1)
- let pressure=0
- for(const e of foes){
-  if(!e.dead&&!e.carried&&(e.warn>0||flat(h.p,e.p)<4.3))pressure=max(pressure,e.warn>0?.84:.6)
- }
- // Free movement never yaws the view. An active spell assists during
- // charge only. The release has its own composition, not a tracking lock.
- const aim=forced?.p||(h.casting&&locked?h.dest:null)
- const d=aim?flat(h.p,aim):0
- const face=aim?turn(look,heading(h.p,aim)):0
- const zone=explicit?0:forced?.035:.12
- let diff=0
- if(lens.recenter>0)diff=turn(look,lens.centerYaw)
- else if(air.active&&!forced&&!manual&&!air.freeAim&&!lens.airOrbit){
-  diff=turn(look,air.course+air.rate*.072)
-  if(air.swing){
-   // A turn in progress may lead the camera. Passing the apex backwards
-   // or bouncing off a wall must not trigger a half-turn of the view.
-   const follow=ease((air.speed-3)/11)*(1-ease((abs(diff)-1.23)/1.08))
-   diff=Math.sign(diff)*max(0,abs(diff)-.074)*follow*.65
-  }
- }
- else if(aim&&d>1.2&&(forced||abs(face)<.9)){
-   const rate=forced?ease((d-1.2)/2.2):ease((d-1.55)/3.6)
-   diff=rate*Math.sign(face)*max(0,abs(face)-zone)
- }
- lens.recenter=max(0,lens.recenter-dt)
- const maxSpeed=explicit?5.2:air.swing&&!forced?2.85:air.active?4.5:forced?3.35:1.4
- const goal=clamp((explicit?9:air.active?10.4:forced?6.4:3.35)*diff,-maxSpeed,maxSpeed)
  const steering=lens.steer*blend(52,dt)
  lens.steer-=steering
- lens.lookSpeed=manual||!diff?0:lerp(lens.lookSpeed,goal,blend(explicit?23:14,dt))
- look+=steering+clamp(lens.lookSpeed*dt,-abs(diff),abs(diff))
+ look+=steering
  lens.drive=look
- return {pressure,manual,lateral}
 }
 const cameraWalls=streetSolids.map(o=>({...o,w:o.w+.5,d:o.d+.5}))
 // Segment / expanded oriented box. Clip all three slabs, including a
@@ -65158,7 +64681,7 @@ function framing(dt){
   }
   cut.mode=mode
   lens.at.copy(p);lens.height=mode||!openWorld?p.y:p.y-(player.floorY||0);lens.clearanceLift=lens.clearWait=0
-  if(!mode){lens.airOrbit=false;lens.airBank=0;lens.airLength=5.7}
+  if(!mode){lens.airBank=0;lens.airLength=5.7}
  }
  frameRig(dt)
  if(cut.left>0){
@@ -65177,66 +64700,48 @@ function framing(dt){
  cut.arm.subVectors(camera.position,p).applyAxisAngle(cut.axis,-look)
 }
 function frameRig(dt){
- const h=player,p=h.p,a=storm
- const {pressure,manual,lateral}=adjustHeading(dt,h)
- if(air.active)return flightCamera(h,dt,manual)
- const walk=clamp(h.v.length()/5.4)
- if(!a)lens.dismissed=null
- if(a&&(movement.lengthSq()>.025||h.dash>0||manual||forced&&a.elapsed>.25))lens.dismissed=a
- const attention=forced||h.casting||h.release>.25||a&&lens.dismissed!==a
+ const h=player,p=h.p
+ adjustHeading(dt)
+ if(air.active)return flightCamera(h,dt)
+ const walk=clamp(h.v.length()/5.4),lateral=clamp(side(look).dot(h.v)/5.4,-1,1)
+ const attention=h.casting||h.release>.25
  lens.combat=lerp(lens.combat,attention?1:0,blend(attention?7.5:4.8,dt))
- lens.range=lerp(lens.range,attention?flat(forced?.p||h.dest,p):13,blend(6,dt))
+ lens.range=lerp(lens.range,attention?flat(h.dest,p):13,blend(6,dt))
  const distance=lens.range
- const progress=a?a.elapsed:0
- // Cast: settle, let the palm lead, briefly follow the strike, then reveal
- // the wind column from below. A dodge or a warning releases the shot.
- const take=cinema&&!manual&&(!a||a!==lens.dismissed)&&mode!=='end'
- const avoid=max(walk,movement.length()*.9,pressure*.75,h.dash>0?1:0)
- lens.follow=lerp(lens.follow,avoid,blend(avoid>lens.follow?10:3.8,dt))
- const room=ease((distance-3.7)/6.8)
- const high=a?.id==='ice'?.28:a?.id==='blood'?.71:a?.id==='meteor'?.89:1
- const reveal=take&&a?high*ease((progress-.11)/.66)*ease((a.time-.035)/1.09)*(1-ease((progress-3.35)/2.21))*(.26+.74*a.scale)*room:0
- const canClose=take&&h.casting?(.64+.36*ease(h.charge/.72))*(.2+.8*room):0
- lens.boom=lerp(lens.boom,reveal*(1-lens.follow*.98),blend(manual||avoid>.6?12:8,dt))
- lens.focus=lerp(lens.focus,canClose*(1-.78*lens.follow),blend(h.casting?4.15:6.4,dt))
  // A jump opens the frame once. Follow the broad arc, keeping boot
  // contact and takeoff compression out of the camera path.
  lens.arcFollow=lerp(lens.arcFollow,h.jump||h.coil>0?1:0,blend(h.jump?11:6,dt))
  const levelY=openWorld?h.floorY||0:0
  lens.height=lerp(lens.height,p.y-levelY,blend(6.8+2.4*lens.arcFollow,dt))
- const active=lens.boom,hold=lens.focus
  const near=lens.combat*(1-ease((distance-2.6)/6.2))
- const retreat=mode==='ready'?0:walk*.47+near*1.22+pressure*.45
+ const retreat=mode==='ready'?0:walk*.47+near*1.22
  lens.pull=lerp(lens.pull,retreat,blend(4.25,dt))
  lens.slide=lerp(lens.slide,lateral*.27,blend(5.2,dt))
  lens.impact=lerp(lens.impact,slam,blend(13,dt))
  const width=clamp((aspect-1.1)/.66)
- const z=5.64+.72*(1-width)+lens.pull-hold*2.45-active*.89+lens.impact*.39+.63*lens.arcFollow
- const spread=rig.spread*(1-active)*(1-hold)
- const sway=(.54+lens.combat*(1.05+.48*spread)-.32*hold+.5*active)*(.72+.28*width)+lens.slide
+ const z=5.64+.72*(1-width)+lens.pull+lens.impact*.39+.63*lens.arcFollow
+ const spread=rig.spread
+ const sway=(.54+lens.combat*(1.05+.48*spread))*(.72+.28*width)+lens.slide
  // Avoid a swinging camera on stop. Lateral motion leads slightly and
  // vertical bob from feet and animation never enters the boom pivot.
  const f=front(look),right=side(look)
  lens.at.lerp(p,blend(h.dash>0?18:25,dt))
  const pivot=V(lens.at.x,levelY+1.48+lens.height*.59,lens.at.z)
- const level=lerp(3.07+.65*spread+.79*lens.pull+lens.height*.53,2.28+lens.height*.91,hold)
- const height=levelY+lerp(level,1.06+max(0,lens.height-.24)*.27,active)
+ const height=levelY+3.07+.65*spread+.79*lens.pull+lens.height*.53
  const tilt=lens.pitchOffset
  const arm=(z*cos(tilt)-(height-pivot.y)*sin(tilt))
  const pos=pivot.clone().addScaledVector(f,-arm).addScaledVector(right,sway)
  pos.y=max(.42,pivot.y+z*sin(tilt)+(height-pivot.y)*cos(tilt))
  guardCamera(pivot,pos,right,sway,dt)
- const impact=lens.impact,burst=a&&take?sin(PI*clamp(a.elapsed/.42))*a.scale:0
- const fov=52+1.54*lens.arcFollow-3.6*hold+10.8*active+walk*1.26+2.9*h.dash/.32+impact*2.7+burst*2.8
+ const fov=52+1.54*lens.arcFollow+walk*1.26+2.9*h.dash/.32+lens.impact*2.7
  camera.fov=lerp(camera.fov,fov,blend(7.6,dt));camera.updateProjectionMatrix()
  const forwardArm=max(1.1,arm*lens.safeDistance)
  const bias=Math.atan2(lens.shoulderOffset,forwardArm+max(3.4,distance)*.78)
- const down=lerp(.175+.064*spread+.062*lens.pull-.026*lens.height,.116,hold)
- const pitch=lerp(down-.083*hold,-.249-.035*sin(progress*1.36),active)+tilt+Math.atan2(lens.clearanceLift,forwardArm+3)
+ const pitch=.175+.064*spread+.062*lens.pull-.026*lens.height+tilt+Math.atan2(lens.clearanceLift,forwardArm+3)
  const amount=shake*.051
  camera.position.copy(lens.eye)
  camera.position.x+=amount*sin(time*103);camera.position.y+=amount*sin(time*131)
- camera.rotation.set(-pitch+amount*.095*cos(time*86)-burst*.047,look+bias,active*.009*sin(progress*2)+shake*.003*sin(time*125),'YXZ')
+ camera.rotation.set(-pitch+amount*.095*cos(time*86),look+bias,shake*.003*sin(time*125),'YXZ')
  camera.updateMatrixWorld();sky.position.copy(camera.position)
 }
 
@@ -65798,14 +65303,14 @@ const portrait=(()=>{
  function style(){if(!orbit.plain)rig.finish.enabled=!rig.finish.enabled;updateLabel()}
  $('#castPose').onclick=()=>playPose(!orbit.perform)
  $('#stylePose').onclick=style
- $('#display').onclick=toggle;$('#exitView').onclick=toggle
+ $('#exitView').onclick=toggle
  $('#spin').onclick=()=>spin(!orbit.auto)
  $('#clay').onclick=()=>showClay(!orbit.plain)
  $('#props').onclick=equipment;$('#detail').onclick=detail
  for(const button of controls.querySelectorAll('[data-side]'))button.onclick=()=>turnTo(Number(button.dataset.side)*PI/180)
  addEventListener('keydown',e=>{
   if(e.altKey||e.metaKey||e.ctrlKey)return
-  if(e.code==='KeyV'||orbit.active&&e.code==='Escape'){if(!e.repeat)toggle()}
+  if(orbit.active&&(e.code==='KeyV'||e.code==='Escape')){if(!e.repeat)toggle()}
   else if(!orbit.active||['KeyH','KeyF','KeyM'].includes(e.code))return
   else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){spin(false);orbit.yaw+=e.code==='ArrowLeft'?.08:-.08}
   else if(e.code==='ArrowUp'||e.code==='ArrowDown')zoom(e.code==='ArrowUp'?-.09:.09)
@@ -66319,22 +65824,17 @@ const air={
  wind:V(),columns:[[0,-4,3.65],[-6,-37,4.7],[5,-67,4.6],[7,20,4.2],[-5,62,4.6]].map(([x,z,r])=>({x,z,r})),
  cd:[0,0,0,0],buffered:-1,groundSlot:0,airSlot:0
 }
-// Lead the fall by pitch, carry its energy through the bottom by FOV,
-// then let the street slip away on the upswing. Neither changes aim yaw.
-function flightCamera(h,dt,manual){
+// Keep a stable viewing axis through dives and re-grapples. Retain
+// speed FOV, tether kick, obstruction checks and a small roll cue.
+function flightCamera(h,dt){
  const a=air,p=h.p,forward=front(look),right=side(look)
  const speed=h.v.length(),rush=ease((speed-5)/23)
  const fall=ease((-h.vy-2)/25),rise=ease((h.vy-2)/19)
  const low=1-ease((p.y-1.5)/5.4),skim=low*rush
  const arc=a.swing?clamp(a.glideRush||0):0
  const takeoff=a.swing?ease(a.liftAfter||0):0
- const orbit=manual||a.freeAim||lens.airOrbit
- const focus=forced||(a.swing||orbit?null:locked)
- const attention=manual?0:focus?(forced?1:.56):0
- lens.combat=lerp(lens.combat,attention,blend(5.5,dt))
- const range=focus?flat(focus.p,p):20
- lens.range=lerp(lens.range,range,blend(6.4,dt))
- lens.airBank=lerp(lens.airBank,a.bank*(orbit?.29:1),blend(11,dt))
+ lens.combat=lerp(lens.combat,0,blend(5.5,dt))
+ lens.airBank=lerp(lens.airBank,a.bank*.29,blend(11,dt))
  lens.slide=lerp(lens.slide,-lens.airBank*.77,blend(10,dt))
  lens.at.lerp(p,blend(20+16*rush,dt))
  lens.height=lerp(lens.height,p.y,blend(13+5*fall,dt))
@@ -66342,16 +65842,9 @@ function flightCamera(h,dt,manual){
  // the pivot beyond the player during a quick look backwards.
  const centre=up(p,1.10),delta=lens.at.clone().sub(p)
  const along=clamp(delta.dot(forward),-.52,.08)
- const across=clamp(delta.dot(right),-.17,.17)*(orbit?.28:1)
+ const across=clamp(delta.dot(right),-.17,.17)*.28
  const lift=clamp((lens.height-p.y)*.43,-.42,.56)
- const down=Math.atan2(max(0,p.y-(focus?.p.y||0)),max(5,lens.range))
- const reaching=a.swing&&a.anchor?1-ease((a.hookAge-.12)/.5):0
- const vista=openWorld?ease((p.y-14)/52):0
- const swing=.167+.246*fall+.10*a.dive-.143*rise-.112*reaching-.077*skim-.048*arc+vista*(.18+.115*fall)
- const glide=clamp(.17+.027*(openWorld?min(15,p.y):p.y)-.078*rush-.091*clamp(h.vy/10,-1,1)+.095*a.dive,.07,.78)
- const angle=lerp(orbit?.12:a.swing?swing:glide,clamp(down+.056,.08,.94),lens.combat)
- lens.flightPitch=lerp(lens.flightPitch??.22,angle,blend(orbit?13:8.6,dt))
- const armTilt=clamp(lens.flightPitch+lens.pitchOffset,a.swing?-.98:-.43,1.24)
+ const armTilt=clamp(.12+lens.pitchOffset,-.98,1.24)
  const sway=((a.swing?.18:.48)+lens.slide+1.16*lens.combat)*(.65+.35*clamp(aspect-1))
  const arm=a.swing?5.9-.78*rush-.28*skim+.22*a.tension-.25*a.snap+.20*rise+.46*takeoff:
   5.62-.92*rush+.45*low+1.08*lens.combat
@@ -66385,9 +65878,9 @@ function flightCamera(h,dt,manual){
  const bias=lerp(Math.atan2(sway,reach+7),turn(look,heading(pos,p)),close)
  const speedFov=ease((hypot(speed,.9*min(0,h.vy))-7)/33)
  const fov=a.swing?min(77,55+14.8*speedFov+2.1*fall+2.45*skim+3.6*arc+2.0*a.burst-1.15*rise+7.6*takeoff):
-  54+12*rush+3.8*a.burst+3.4*skim+(cinema?3*a.dive:0)
+  54+12*rush+3.8*a.burst+3.4*skim+3*a.dive
  camera.fov=lerp(camera.fov,fov,blend(fov>camera.fov?8:5.4,dt))
- camera.rotation.set(-pitch,look+bias,-lens.airBank*(cinema?.107:.032),'YXZ')
+ camera.rotation.set(-pitch,look+bias,-lens.airBank*.032,'YXZ')
  camera.updateProjectionMatrix();camera.updateMatrixWorld();sky.position.copy(camera.position)
 }
 const skyCasts=[]
@@ -66419,7 +65912,6 @@ function flyToggle(){
  Object.assign(air,{active:true,landing:false,age:0,yaw,course:yaw,rate:0,speed:max(10,h.v.length()),burst:.62,
   sail:.52,dive:0,updraft:0,bank:0,flare:0,dropped:0,skid:0,kick:0,flash:0,surge:0,ride:0,inside:false,bridge:0})
  switchBook(true)
- if(!forced){lens.manual=0;lens.inputPitch=0}
  wind.cue('lift',.7);rainWake.plume(h.p,1.4,.9,72)
 }
 function kickAir(){
@@ -66649,11 +66141,10 @@ function startSwing(free=false){
  silk.pending=false
  const a=air,h=player,takeoff=!a.active
  const jump=h.jump,fromFloor=h.p.y-(h.floorY||0)
- const prior=h.vy,tilt=lens.inputPitch,manual=lens.manual
+ const prior=h.vy
  if(takeoff)flyToggle()
  if(!a.active)return
  breakLock();skyArt.clear()
- lens.manual=manual;lens.inputPitch=tilt
  keyMotion()
  const direction=h.v.length()>2?h.v.clone().normalize():movement.length()>.1?movement.clone().normalize():front(look)
  const yaw=Math.atan2(-direction.x,-direction.z)
@@ -66661,7 +66152,7 @@ function startSwing(free=false){
   anchor:null,nextHook:null,tether:0,tension:0,launch:0,glideRush:0,fallStart:h.p.y,fallSpeed:0,hookAge:0,rope:0,phase:-1,snap:0,catchWind:0,released:10,exitRise:0,exitSide:0,recross:0,
   groundPull:false,skyPull:false,liftBeat:0,liftAfter:0,heave:null,
   chain:0,lastPin:null,lastNormal:null,taut:false,sail:0,burst:0,dive:0,bridge:0,hookDir:V(0,1,0),flare:0,kick:0,
-  wasLow:false,probe:0,freeAim:manual>0||abs(turn(look,yaw))>.72,skim:0,shakeAge:2,wall:0})
+  wasLow:false,probe:0,skim:0,shakeAge:2,wall:0})
  h.coast=0;h.vy=prior;h.floorY=0
  // Push off just enough to clear the pavement. Reserve the main impulse
  // for a successful pin, including a jump started on a high roof.
@@ -66689,7 +66180,7 @@ function silkOff(){
  const a=air
  a.groundPull=a.skyPull=false;a.liftBeat=a.liftAfter=0;a.heave=null
  a.swing=false;a.glideRush=0;a.tension=a.launch=a.tether=a.snap=a.phase=0;a.anchor=a.nextHook=null
- a.hookNormal=a.nextNormal=a.corner=null;a.catchWind=0;a.freeAim=false
+ a.hookNormal=a.nextNormal=a.corner=null;a.catchWind=0
  resetGrip();threadArt.clear()
 }
 // Continuously sample four real facade planes, not a lattice of pins.
@@ -66697,7 +66188,8 @@ function silkOff(){
 // influences the cast immediately, even before the body has turned.
 function findWindow(h,a){
  const p=up(h.p,1.28),speed=h.v.length(),view=front(look),right=side(look)
- const aim=a.freeAim||lens.manual>0
+ // Aim stays aligned to the mouse even when the player stops rotating.
+ const aim=lens.aimed
  const move=movement.clone(),across=move.dot(right)
  const heading=aim?view.clone():view.clone().multiplyScalar(.62).addScaledVector(h.v,.38/max(1,speed))
  if(move.lengthSq()>.01)heading.addScaledVector(move,aim?.32:.94)
@@ -67535,7 +67027,7 @@ function openLaunch(rescue=false){
  Object.assign(air,{active:true,age:0,kick:0,skid:0,surge:0,flash:0,ride:0,inside:false,wind:V(),updraft:0,amount:1})
  switchBook(true)
  startSwing(true)
- Object.assign(air,{skyPull:true,catchWind:1,released:.37,exitRise:10,freeAim:false})
+ Object.assign(air,{skyPull:true,catchWind:1,released:.37,exitRise:10})
  lens.flightPitch=.37
 }
 function openRescue(){
@@ -67568,12 +67060,12 @@ function keyMotion(){
  if(movement.lengthSq()>1)movement.normalize()
 }
 let castId=null,stickId=null
-// Follow is armed on desktop. Only a real press on the game surface (or
-// an explicit Z) may ask for capture, never focus, resume or an animation.
-const mouseLook={wanted:!!canvas.requestPointerLock,active:false,pending:null}
+// There is only one desktop look mode. Pointer lock extends its range.
+// If capture is unavailable we still use relative motion over the canvas.
+const mouseLook={active:false,pending:null,declined:false,inside:false}
 function clearInput(){
  releaseMouse()
- lens.drag=null;lens.steer=0;lens.lookSpeed=0;lens.manual=lens.recenter=0
+ lens.drag=null;lens.steer=0;lens.manual=0
  resetGrip();air.buffered=-1
  keys.clear();movement.set(0,0,0);joystick.set(0,0,0);castId=stickId=null
  $('#stick i').style.transform=''
@@ -67609,30 +67101,31 @@ $('#flightSwap').onpointerdown=e=>{
  swingInput(true,'swap'+e.pointerId)
 }
 $('#flightSwap').onlostpointercapture=e=>swingInput(false,'swap'+e.pointerId)
-$('#view').onclick=toggleView;$('#sound').onclick=soundToggle;$('#full').onclick=fullscreen;$('#pause').onclick=pause;$('#resume').onclick=pause;$('#retry').onclick=restart
+$('#sound').onclick=soundToggle;$('#full').onclick=fullscreen;$('#pause').onclick=pause
+function resumeWithMouse(e){
+ if(this.id==='retry')restart()
+ else pause()
+ if(e.isTrusted&&e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents&&matchMedia('(any-pointer:fine)').matches)captureMouse()
+}
+$('#resume').onclick=$('#retry').onclick=resumeWithMouse
 addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return
  const k=e.code
- if(['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault()
+ if(k==='Space'||k==='Tab')e.preventDefault()
  if(e.repeat)return
  if(k==='Escape'||k==='KeyP'){pause();return}
  if(k==='KeyF'){fullscreen();return}
  if(k==='KeyH'){game.classList.toggle('clean');return}
- if(k==='KeyC'){toggleView();return}
  if(k==='KeyM'){soundToggle();return}
  if(k==='KeyR'&&(mode==='end'||mode==='pause')){restart();return}
  if(mode==='pause'||mode==='end')return
- if(/^(Key[WASDX]|Arrow)/.test(k)){if(!k.startsWith('Arrow')&&(k!=='KeyX'||openWorld))begin();keys.add(k);keyMotion()}
+ if(/^Key[WASDX]$/.test(k)){if(k!=='KeyX'||openWorld)begin();keys.add(k);keyMotion()}
  if(/^(Digit|Numpad)[1-4]$/.test(k)){selectSpell(Number(k.slice(-1))-1);return}
  if(k==='KeyG')swingInput(true,'KeyG')
  if(k==='KeyU'){if(air.swing)openGlider();else flyToggle()}
  if(k==='KeyB'){rig.finish.enabled=!rig.finish.enabled;message(rig.finish.enabled?'角色 · 像素绘':'角色 · 原材质')}
  if(k==='Space')swingInput(true)
  if(k==='ShiftLeft'||k==='ShiftRight')dash()
- if(k==='Tab')changeTarget(1)
- if(k==='KeyQ')toggleTarget()
- if(k==='KeyR')centerView()
- if(k==='KeyZ')toggleMouse()
  if(k==='KeyJ'||k==='KeyE')holdCast(k)
 })
 addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='KeyG')swingInput(false,e.code);else keys.delete(e.code);if(e.code==='KeyJ'||e.code==='KeyE')endCast(e.code)})
@@ -67647,23 +67140,21 @@ function endCast(id,cancel=false){
  else releaseSpell()
 }
 function releaseMouse(){
- // Keep the preference across pauses. An outstanding browser permission
- // prompt can finish after the game has already returned to play.
  if(mouseLook.pending)mouseLook.pending.cancelled=true
- mouseLook.active=false
+ mouseLook.active=mouseLook.inside=false
  if(document.pointerLockElement===canvas)document.exitPointerLock()
  mouseHint()
 }
 function captureMouse(){
- if(!mouseLook.wanted||mouseLook.pending||document.pointerLockElement||document.hidden)return
+ if(mouseLook.pending||document.pointerLockElement||document.hidden||mode==='pause'||mode==='end'||portrait.active)return
  const request=mouseLook.pending={cancelled:false}
  function declined(){
   if(mouseLook.pending!==request)return
   mouseLook.pending=null
   if(request.cancelled)return
-  mouseLook.wanted=false
+  mouseLook.declined=true
   mouseHint()
-  message('请用右键拖动环视 · Z 重试鼠标跟随',2)
+  message('移动鼠标环视，点击画面可重试捕获',2)
  }
  request.failed=declined
  try{
@@ -67671,38 +67162,36 @@ function captureMouse(){
   canvas.requestPointerLock()?.catch(declined)
  }catch{declined()}
 }
-function toggleMouse(){
- if(portrait.active||mode==='pause'||mode==='end')return
- mouseLook.wanted=!mouseLook.wanted
- if(mouseLook.wanted){mouseHint();captureMouse()}
- else{releaseMouse();lens.drag=null;endCast('mouse',true)}
-}
-$('#mouseView').onclick=toggleMouse
 mouseHint()
 document.addEventListener('pointerlockerror',()=>mouseLook.pending?.failed())
 document.addEventListener('pointerlockchange',()=>{
  if(document.pointerLockElement===canvas){
   const cancelled=mouseLook.pending?.cancelled
   mouseLook.pending=null
-  if(cancelled||!mouseLook.wanted||document.hidden||portrait.active||mode==='pause'||mode==='end'){releaseMouse();return}
-  mouseLook.active=true
+  if(cancelled||document.hidden||portrait.active||mode==='pause'||mode==='end'){releaseMouse();return}
+  mouseLook.active=true;mouseLook.declined=false
  }else if(mouseLook.active){
-  // Browser escape gesture. Never grab again until explicitly enabled.
-  mouseLook.active=mouseLook.wanted=false
-  lens.drag=null;endCast('mouse',true)
+  // Esc belongs to the browser. Cancel held inputs, never recapture from
+  // this callback. A fresh click grants the next capture.
+  mouseLook.active=mouseLook.inside=false
+  endCast('mouse',true)
+  if(mode==='play')pause()
+  else clearInput()
  }
  mouseHint()
 })
-// Mouse events report each button independently, even if a second
-// button joins a gesture. Pointer events own independent touch contacts.
 canvas.addEventListener('mousedown',e=>{
- if(portrait.active||mode==='pause'||mode==='end'||e.sourceCapabilities?.firesTouchEvents)return
+ if(portrait.active||mode==='pause'||mode==='end'||e.sourceCapabilities?.firesTouchEvents||e.button===1)return
  e.preventDefault()
+ if(!mouseLook.active){
+  const focusOnly=!mouseLook.declined&&!!canvas.requestPointerLock
+  if(e.isTrusted)captureMouse()
+  if(focusOnly)return
+ }
  if(e.button===2)manualStart(e)
- if(e.button===1)toggleTarget()
  if(e.button===0)holdCast('mouse')
- if(e.isTrusted&&e.button<=2)captureMouse()
 })
+canvas.addEventListener('mouseleave',()=>{mouseLook.inside=false})
 addEventListener('mousemove',manualMove)
 addEventListener('mouseup',e=>{
  if(e.button===2)manualEnd(e)
@@ -67716,7 +67205,6 @@ canvas.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')manualMove(
 $('#chant').onpointerdown=e=>{
  e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);holdCast(e.pointerId)
 }
-$('#swap').onclick=toggleTarget
 $('#evade').onpointerdown=()=>dash()
 for(const [id,key] of [['#jump','Space'],['#plunge','KeyX']]){
  const b=$(id)
@@ -67744,8 +67232,7 @@ function upInput(e){
 }
 addEventListener('pointerup',upInput);addEventListener('pointercancel',upInput);addEventListener('lostpointercapture',upInput)
 addEventListener('contextmenu',e=>e.preventDefault())
-let scrollWait=0
-canvas.onwheel=e=>{e.preventDefault();if(!portrait.active&&performance.now()>scrollWait){changeTarget(Math.sign(e.deltaY)||1);scrollWait=performance.now()+200}}
+canvas.onwheel=e=>e.preventDefault()
 function leave(){if(portrait.active)portrait.toggle();if(mode==='play')pause();else clearInput()}
 addEventListener('blur',leave);addEventListener('pagehide',leave)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()})
@@ -67863,10 +67350,6 @@ if(location.hash==='#flight'){
  if(air.swing)openGlider();else flyToggle()
 }else if(openWorld)message(matchMedia('(pointer:coarse)').matches?'俯冲　·　按住牵线　·　松手抛出':'X 俯冲　·　按住空格挂线　·　松手抛出',3.6)
 else if(location.hash==='#swing')message('按住空格挂线　·　松开抛出',3)
-if(location.hash==='#portrait')portrait.turntable()
-if(location.hash==='#cast')portrait.cast()
-if(location.hash==='#idle')portrait.idle()
-if(location.hash==='#motion')portrait.motion()
 requestAnimationFrame(frame)
 
 })()</script></body></html>

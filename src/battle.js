@@ -1,10 +1,4 @@
 const player={p:V(0,0,12),v:V(),dashDir:V(),hand:V(),tip:V(),dest:V(0,0,-1)}
-const options=[['特勤队员',102,1],['狙击手',92,.97],['防暴队长',180,1.23],['巡逻机',88,1],['天线术士',626,2.08]]
-const waves=[
- [[0,0,-6],[0,-3,-3],[0,3,-2],[1,-7,-6],[0,6,-5],[3,4,-9],[3,-4,-10],[1,1,-11]],
- [[2,0,-11],[2,5,-8],[2,-6,-8],[3,-10,-13],[3,9,-13],[0,2,-9],[0,-9,-5],[1,0,-16],[0,8,-5],[1,-4,-15],[1,7,-16]],
- [[4,0,-14],[2,-5,-12],[2,5,-12],[1,-10,-17],[1,10,-17],[3,6,-9],[3,-6,-9],[0,-8,-10],[0,8,-10]]
-]
 let mode='ready',elapsed=0,time=0,countdown=0,combo=0,chain=0,record=0,kills=0,damage=0,broken=0,stage=0,stageKills=0,casts=0,obstacles=[],age=0
 let slow=0,halt=0,shake=0,slam=0,whiteout=0,muted=false,lastMode='ready',look=0,locked=null,forced=null,stageClear=false
 const movement=V(),keys=new Set(),joystick=V(),hits=[]
@@ -34,32 +28,10 @@ function reset(){
  keys.clear();joystick.set(0,0,0);fx.clear();wind.stop();WarAudio.cancel()
  layout();obstacles=[...district.blocks,...props]
  if(openWorld)openLaunch()
- spawn();mode='ready';initCamera()
+ stageClear=false;mode='ready';initCamera()
 }
-function spawn(){
- stageClear=false;stageKills=0;countdown=0;age=0;forced=null
- if(openWorld){openPatrol.start();return}
- for(const [type,x,z] of waves[stage]){
-  const p=V(x,type===3?3:0,z)
-  if(stage&&flat(p,player.p)<7)p.z+=p.z<player.p.z?-8:8
-  blockPush(p,.45*options[type][2])
-  spawnFoe(type,p)
- }
- locked=foes.find(e=>!e.dead)
- if(stage){message(stage===1?'防暴部队抵达':'天线术士降临',1.7);player.hp=min(120,player.hp+32)}
-}
-function spawnFoe(type,p){
- const [name,hp,size]=options[type],kind=['inf','gun','guard','drone','boss'][type]
- const e={p,name,hp,max:hp,size,kind,phase:random()*6,yaw:PI,walk:0,cd:1.5+random()*3,flinch:0,stagger:0,flash:0,tumble:0,stun:0,
-   warn:0,aim:V(),deadT:0,dead:false,force:V(),shade:floorMark(softMap),mark:floorMark(warningMap),inner:floorMark(warningMap),tag:document.createElement('div')}
- e.tag.className='tag'+(type===4?' strong':'')
- e.tag.innerHTML='<span></span><div class="line"><b></b></div>'
- $('#tags').append(e.tag)
- foes.push(e)
- return e
-}
-// The brass diamond is a soft suggestion. Only the player can ask for
-// orbit movement. A spell in flight never owns either the next lock or input.
+// Free traversal keeps the spell targets and destructible city, with no
+// initial encounter, reinforcements or completion timer on an empty street.
 function aimHeight(e){return up(e.p,e.kind==='drone'?0:1.28*e.size)}
 function inCordon(p){return abs(p.x)<=18.6&&p.z>=-32&&p.z<=20}
 // Stop a cast on the near side of a facade, never at a point found by
@@ -80,66 +52,8 @@ function spellStop(from,p){
  resolveStreet(p,null,.12)
  return p
 }
-function canAim(e,wide=false){
- if(!e||e.dead||e.carried)return false
- const {d,ang}=heroThreat(e)
- if(abs(ang)>(wide?1.32:.76)||d>(openWorld&&air.active?52:35))return false
- if(openWorld&&(!air.active&&abs(e.p.y-(player.floorY||0))>9||player.p.distanceTo(e.p)>(air.active?52:36)))return false
- const at=aimHeight(e),point=at.clone().project(camera)
- if(point.z<0||point.z>1||abs(point.x)>(wide?1:.91)||abs(point.y)>1)return false
- return !cameraOccluded(camera.position,at)&&!streetBlocked(up(player.p,1.2),at)
-}
-function preferredTarget(wide){
- let best=null,rank=Infinity
- for(const e of foes){
-  if(!canAim(e,wide))continue
-  const {d,ang}=heroThreat(e)
-  const vertical=openWorld?abs(e.p.y-player.p.y)*.038:0
-  const score=abs(ang)*3.8+min(32,d)*.048+vertical+(d<1.15?.8:0)-(e.kind==='boss'?.61:0)
-    -(e.warn>0?.16:0)-(locked===e?(player.casting?.61:.27):0)
-  if(score<rank){best=e;rank=score}
- }
- return best
-}
-function breakLock(){
- forced=null;lens.swap=lens.obscured=lens.lookSpeed=0
-}
-function setFocus(e){
- if(!e){breakLock();return}
- locked=forced=e
- lens.manual=lens.steer=lens.obscured=lens.recenter=0;lens.swap=.57
- lens.inputPitch=0;lens.lookSpeed=0
- SFX.play('select')
-}
-function toggleTarget(){
- begin()
- if(mode!=='play')return
- if(forced){breakLock();return}
- const e=preferredTarget(true)
- if(e)setFocus(e)
- else centerView()
-}
-function changeTarget(sign=1){
- begin()
- if(mode!=='play')return
- const a=foes.filter(e=>canAim(e,true)).sort((a,b)=>turn(look,heading(player.p,b.p))-turn(look,heading(player.p,a.p)))
- if(!a.length){centerView();return}
- const idx=a.indexOf(forced||locked)
- setFocus(idx<0?preferredTarget(true):a[(idx+sign+a.length)%a.length])
-}
-function target(dt=0){
- if(forced){
-  if(forced.dead||forced.carried||(openWorld?forced.p.distanceTo(player.p)>(air.active?58:39):flat(forced.p,player.p)>39))breakLock()
-  else{
-   lens.obscured=cameraOccluded(camera.position,aimHeight(forced))?lens.obscured+dt:0
-   if(lens.obscured>.58)breakLock()
-  }
- }
- if(stageClear){breakLock();locked=null}
- else locked=forced||preferredTarget(false)
- if(locked)return air.active?aimHeight(locked):castSurface(locked.p)
- // When the composition contains no suitable enemy the ground point
- // follows the view. Never cast at a foe behind the player's back.
+function breakLock(){forced=locked=null}
+function target(){
  return castSurface(player.p).addScaledVector(front(look),clamp(14-lens.pitchOffset*19,4.5,24))
 }
 function castSurface(p){
@@ -322,140 +236,6 @@ function hit(e,n,heavy){
   if(e.kind==='boss'){WarAudio.streak(combo,0,'boss');slow=.62;fx.burst('fire',at,3.3)}
  }
 }
-function strike(e){
- const boss=e.kind==='boss',q=e.aim
- const p=up(e.p,e.kind==='drone'?.15:1.34*e.size)
- if(streetBlocked(p,q))return
- if(boss){
-  fx.bolt(up(q,34),q,'enemy',.21)
-  fx.burst('enemy',q,3.1);boom(.48,q,'fire');crack(q,3.1);wreck(q,3.5,47)
- }else{
-  fx.trail(p,q,'enemy',.15);fx.burst('enemy',q,1.15)
-  WarAudio.element('fire',0,true)
- }
- // Jumping clears low strikes. The boss lightning fills the column.
- const sameLevel=openWorld?abs(player.p.y-q.y)<(air.active?1.8:.98):air.active?abs(player.p.y-q.y)<1.8:!player.jump||player.p.y<.88
- if(flat(player.p,q)<=e.area&&player.safe<=0&&(boss||sameLevel)&&!streetBlocked(q,up(player.p,1))){
-  const amount=boss?25:e.kind==='guard'?16:9
-  player.hp=max(0,player.hp-amount);player.hurt=1;player.safe=.61;rattle(.4);WarAudio.hurt(0,amount)
-  if(!player.hp){
-   if(openWorld)openPatrol.rescuePending=true
-   else finish(false)
-  }
- }
-}
-// The drone's hull needs more clearance around corners than its shots.
-function droneBlocked(from,to){
- for(const o of streetSolids)if(cameraHit(from,to,o,.94)<1)return true
- return false
-}
-// All patrol drones share a reverse search through tower and pier footprints.
-// Rebuild only when a blocked pursuit crosses into a new two-metre cell.
-// A padded border keeps the four-neighbour search from wrapping at an edge.
-const droneDetour=(()=>{
- const b=district.bounds,s=2,w=Math.ceil((b.maxX-b.minX)/s)+2,h=Math.ceil((b.maxZ-b.minZ)/s)+2
- const map=new Int32Array(w*h),next=map.slice(),queue=map.slice(),steps=[1,-1,w,-w]
- const x=i=>b.minX+(i%w-.5)*s,z=i=>b.minZ+(Math.floor(i/w)-.5)*s
- const id=p=>clamp(1+Math.floor((p.x-b.minX)/s),1,w-2)+w*clamp(1+Math.floor((p.z-b.minZ)/s),1,h-2)
- for(let i=0;i<w*h;i++)if(i<w||i>=w*(h-1)||i%w===0||i%w===w-1)map[i]=-1
- for(const o of streetSolids){
-  const r=o.w*.5+1.05,d=o.d*.5+1.05
-  const left=max(1,Math.ceil((o.x-r-b.minX)/s+.5)),right=min(w-2,Math.floor((o.x+r-b.minX)/s+.5))
-  if(right<left)continue
-  for(let j=1;j<h-1;j++)if(abs(z(j*w)-o.z)<d)map.fill(-1,j*w+left,j*w+right+1)
- }
- function cell(p){
-  const at=id(p)
-  if(!map[at])return at
-  let best=0,dist=Infinity
-  for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){
-   const i=at+v*w+u
-   if(map[i]!==0)continue
-   const q=(x(i)-p.x)**2+(z(i)-p.z)**2
-   if(q<dist){dist=q;best=i}
-  }
-  return best
- }
- let goal=0
- const point=V()
- return p=>{
-  const end=cell(player.p)
-  let at=cell(p)
-  if(!end||!at)return heading(p,player.p)
-  if(goal!==end){
-   goal=end;next.set(map);next[goal]=queue[0]=goal
-   for(let i=0,n=1;i<n;i++){
-    const cur=queue[i]
-    // In free roam only nearby patrols pursue. Do not flood the
-    // kilometre-wide city just to find the way around one corner.
-    if(openWorld&&(abs(cur%w-goal%w)>42||abs(cur-goal)>42*w))continue
-    for(const d of steps)if(!next[cur+d]){next[cur+d]=cur;queue[n++]=cur+d}
-   }
-  }
-  // Look through the next few cells without cutting across a corner.
-  for(let k=0;k<4&&at!==goal&&next[at]>0;k++){
-   const j=next[at]
-   if(droneBlocked(p,point.set(x(j),p.y,z(j))))break
-   at=j
-  }
-  return heading(p,point.set(x(at),p.y,z(at)))
- }
-})()
-function enemyStep(e,dt){
- e.flash=max(0,e.flash-dt);e.stun=max(0,e.stun-dt)
- e.flinch*=exp(-dt*7)
- if(e.dead){e.deadT+=dt;e.p.addScaledVector(e.force,dt);return}
- if(e.carried)return
- if(openWorld){openPatrol.move(e,dt);return}
- const boss=e.kind==='boss',guard=e.kind==='guard',drone=e.kind==='drone',gun=e.kind==='gun'
- const d=flat(e.p,player.p),outside=!inCordon(player.p)||!inCordon(e.p)
- const chase=drone&&(air.active||outside)
- if(drone)e.p.y=lerp(e.p.y,2.86+sin(time*1.9+e.phase)*.33+(air.active?max(0,player.p.y-2.3):0),blend(3.5,dt))
- const hidden=outside&&(!drone&&d>40||streetBlocked(aimHeight(e),up(player.p,1)))
- // Leave the span before changing decks, even if the rider is directly
- // overhead and both positions occupy the same cell of the street grid.
- const exitDeck=chase&&insideDeck(e.p,2.5)&&(player.p.y>11?e.p.y<11.6:player.p.y<5&&e.p.y>5.8)
- const route=exitDeck||outside&&chase&&(hidden||d>12&&droneBlocked(e.p,player.p))
- const a=exitDeck?(e.p.z<48?0:PI):route?droneDetour(e.p):heading(e.p,player.p)
- e.yaw+=turn(e.yaw,a)*blend(7,dt)
- if(mode!=='play')return
- e.phase+=dt*6
- if(e.force.lengthSq()>.01){e.p.addScaledVector(e.force,dt);e.force.multiplyScalar(exp(-dt*5))}
- if(chase&&(e.stun>0||e.warn>0))resolveStreet(e.p,e.force,.57)
- if(!chase&&!inCordon(e.p))blockPush(e.p,.36*e.size)
- if(e.stun>0||storm&&flat(e.p,storm.p)<storm.radius*.83&&boss&&storm.elapsed<1.2){e.walk=0;return}
- if(e.warn>0){
-  e.warn-=dt;e.walk=0
-  if(e.warn<=0)strike(e)
-  return
- }
- // Ground troops guard their junction. They do not march into a blind wall
- // or spend all their cooldowns on targets across the district.
- if(hidden&&!drone){e.walk=0;return}
- const reach=boss?14:guard?2.3:gun?19:drone?12:8
- const go=route||d>reach?1:d<reach*.6?-.44:0
- const speed=guard?4.3:chase?lerp(5.5,17,ease((d-11)/21)):drone?3.5:boss?2.1:2.45
- e.walk=abs(go);e.p.addScaledVector(front(a),dt*speed*go)
- if(!guard&&!route)e.p.addScaledVector(side(a),dt*sin(time*.95+e.max+e.phase*.05+e.p.z*.2)*1.2)
- for(const other of foes)if(other!==e&&!other.dead&&!other.carried){
-  const dist=flat(e.p,other.p)
-  if(dist<2.3)e.p.addScaledVector(front(heading(other.p,e.p)),dt*(2.3-dist)*2.5)
- }
- if(chase)resolveStreet(e.p,e.force,.57)
- else blockPush(e.p,.36*e.size)
- e.cd-=dt
- if(!hidden&&e.cd<=0&&d<(guard?3.6:boss?40:32)&&foes.filter(x=>x.warn>0).length<3){
-  e.aim.copy(ground(player.p))
-  if(air.active&&!guard&&!boss){
-   e.aim.addScaledVector(player.v,drone?.47:.32)
-   e.aim.y=max(.06,player.p.y+player.vy*.23)
-  }
-  if(streetBlocked(aimHeight(e),e.aim))return
-  e.area=boss?4.9:guard?3.6:drone?2.18:1.9
-  e.warn=e.windup=boss?1.28:guard?.86:1.02
-  e.cd=boss?1.3:range(2,4.45);WarAudio.warning(!guard,0)
- }
-}
 function step(dt){
  const h=player
  time+=dt
@@ -520,22 +300,5 @@ function updateBattle(dt){
   storm.elapsed+=dt;storm.time-=dt
   advanceSpell(storm,dt)
  }
- for(let i=foes.length-1;i>=0;i--){
-  const e=foes[i]
-  enemyStep(e,dt)
-  if(e.deadT>.52){clearEnemy(e);foes.splice(i,1)}
- }
  chain=max(0,chain-dt);if(chain<=0)combo=0
- if(openWorld){openPatrol.update(dt);return}
- if(!stageClear&&!foes.length&&!storm){
-  stageClear=true;countdown=stage===2?1.3:2
-  if(stage!==2)message('封锁线突破',1.25)
- }
- if(stageClear&&(countdown-=dt)<=0){
-  if(stage===2){
-   if(!air.active)finish(true)
-   else if(countdown>-1) {message('封锁解除　·　可继续飞行，降落后结算',3);countdown=-2}
-  }
-  else {stage++;spawn()}
- }
 }

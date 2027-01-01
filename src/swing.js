@@ -40,11 +40,10 @@ function startSwing(free=false){
  silk.pending=false
  const a=air,h=player,takeoff=!a.active
  const jump=h.jump,fromFloor=h.p.y-(h.floorY||0)
- const prior=h.vy,tilt=lens.inputPitch,manual=lens.manual
+ const prior=h.vy
  if(takeoff)flyToggle()
  if(!a.active)return
  breakLock();skyArt.clear()
- lens.manual=manual;lens.inputPitch=tilt
  keyMotion()
  const direction=h.v.length()>2?h.v.clone().normalize():movement.length()>.1?movement.clone().normalize():front(look)
  const yaw=Math.atan2(-direction.x,-direction.z)
@@ -52,7 +51,7 @@ function startSwing(free=false){
   anchor:null,nextHook:null,tether:0,tension:0,launch:0,glideRush:0,fallStart:h.p.y,fallSpeed:0,hookAge:0,rope:0,phase:-1,snap:0,catchWind:0,released:10,exitRise:0,exitSide:0,recross:0,
   groundPull:false,skyPull:false,liftBeat:0,liftAfter:0,heave:null,
   chain:0,lastPin:null,lastNormal:null,taut:false,sail:0,burst:0,dive:0,bridge:0,hookDir:V(0,1,0),flare:0,kick:0,
-  wasLow:false,probe:0,freeAim:manual>0||abs(turn(look,yaw))>.72,skim:0,shakeAge:2,wall:0})
+  wasLow:false,probe:0,skim:0,shakeAge:2,wall:0})
  h.coast=0;h.vy=prior;h.floorY=0
  // Push off just enough to clear the pavement. Reserve the main impulse
  // for a successful pin, including a jump started on a high roof.
@@ -80,7 +79,7 @@ function silkOff(){
  const a=air
  a.groundPull=a.skyPull=false;a.liftBeat=a.liftAfter=0;a.heave=null
  a.swing=false;a.glideRush=0;a.tension=a.launch=a.tether=a.snap=a.phase=0;a.anchor=a.nextHook=null
- a.hookNormal=a.nextNormal=a.corner=null;a.catchWind=0;a.freeAim=false
+ a.hookNormal=a.nextNormal=a.corner=null;a.catchWind=0
  resetGrip();threadArt.clear()
 }
 // Continuously sample four real facade planes, not a lattice of pins.
@@ -88,7 +87,8 @@ function silkOff(){
 // influences the cast immediately, even before the body has turned.
 function findWindow(h,a){
  const p=up(h.p,1.28),speed=h.v.length(),view=front(look),right=side(look)
- const aim=a.freeAim||lens.manual>0
+ // Aim stays aligned to the mouse even when the player stops rotating.
+ const aim=lens.aimed
  const move=movement.clone(),across=move.dot(right)
  const heading=aim?view.clone():view.clone().multiplyScalar(.62).addScaledVector(h.v,.38/max(1,speed))
  if(move.lengthSq()>.01)heading.addScaledVector(move,aim?.32:.94)

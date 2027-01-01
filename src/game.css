@@ -110,8 +110,8 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
  #stick,#touch button{bottom:12vh;left:7vw;width:21vh;height:21vh;border-radius:50%;border:1px solid #ffe7b89a;background:#0d0f2b54}
  #stick i{position:absolute;inset:30%;border-radius:50%;background:#fbeccb9e}
  #touch button{left:auto;right:5vw;color:#ffebbd;font:600 4vh var(--serif);background:#372757ad}
- #touch #evade,#touch #jump,#touch #swap{width:14vh;height:14vh;font-size:3.2vh}
- #touch #evade{bottom:6vh;right:calc(5vw + 22vh)}#touch #swap{bottom:36vh}
+ #touch #evade,#touch #jump{width:14vh;height:14vh;font-size:3.2vh}
+ #touch #evade{bottom:6vh;right:calc(5vw + 22vh)}
  #touch #jump{bottom:23vh;right:calc(5vw + 23vh)}
  #touch #chant{border-color:var(--castHue,#ffe7b8);box-shadow:inset 0 0 3vh #40255566}
  #touch button:active{background:#7650a5d9;border-color:#ffefc6}
@@ -141,8 +141,7 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
 }
 #target.held{border-color:#fff0b8;box-shadow:0 0 0 2px #531a36,0 0 12px #ffce639c}
 #target.held:after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid #ffdf91;border-left-color:transparent;border-right-color:transparent;filter:drop-shadow(0 2px 2px #1f0d14)}
-@media (pointer:coarse){#mouseView{display:none}}
-@media(max-aspect-ratio:4/3){#rightTop{gap:10px}#rightTop #mouseView{display:none}}
+@media(max-aspect-ratio:4/3){#rightTop{gap:10px}}
 @media(pointer:coarse) and (max-aspect-ratio:7/5){
  #actions{left:46%;--gem:88px}
 }
@@ -151,9 +150,8 @@ article p{font-size:16px;line-height:2;margin:15px auto;color:#fcf2e2}
  #readout{bottom:323px}
  #touch #evade{right:calc(5vw + 25vmin);bottom:9vh}
  #touch #jump{right:calc(5vw + 25vmin);bottom:calc(9vh + 17vmin)}
- #touch #swap{bottom:calc(12vh + 25vmin)}
  #touch #stick,#touch #chant{width:23vmin;height:23vmin}
- #touch button:is(#evade,#jump,#swap){width:15vmin;height:15vmin;font-size:4vmin}
+ #touch button:is(#evade,#jump){width:15vmin;height:15vmin;font-size:4vmin}
 }
 @media(max-height:520px){
  article{padding:10px 0}h2{font-size:31px;margin:8px 0}

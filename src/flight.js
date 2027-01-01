@@ -5,22 +5,17 @@ const air={
  wind:V(),columns:[[0,-4,3.65],[-6,-37,4.7],[5,-67,4.6],[7,20,4.2],[-5,62,4.6]].map(([x,z,r])=>({x,z,r})),
  cd:[0,0,0,0],buffered:-1,groundSlot:0,airSlot:0
 }
-// Lead the fall by pitch, carry its energy through the bottom by FOV,
-// then let the street slip away on the upswing. Neither changes aim yaw.
-function flightCamera(h,dt,manual){
+// Keep a stable viewing axis through dives and re-grapples. Retain
+// speed FOV, tether kick, obstruction checks and a small roll cue.
+function flightCamera(h,dt){
  const a=air,p=h.p,forward=front(look),right=side(look)
  const speed=h.v.length(),rush=ease((speed-5)/23)
  const fall=ease((-h.vy-2)/25),rise=ease((h.vy-2)/19)
  const low=1-ease((p.y-1.5)/5.4),skim=low*rush
  const arc=a.swing?clamp(a.glideRush||0):0
  const takeoff=a.swing?ease(a.liftAfter||0):0
- const orbit=manual||a.freeAim||lens.airOrbit
- const focus=forced||(a.swing||orbit?null:locked)
- const attention=manual?0:focus?(forced?1:.56):0
- lens.combat=lerp(lens.combat,attention,blend(5.5,dt))
- const range=focus?flat(focus.p,p):20
- lens.range=lerp(lens.range,range,blend(6.4,dt))
- lens.airBank=lerp(lens.airBank,a.bank*(orbit?.29:1),blend(11,dt))
+ lens.combat=lerp(lens.combat,0,blend(5.5,dt))
+ lens.airBank=lerp(lens.airBank,a.bank*.29,blend(11,dt))
  lens.slide=lerp(lens.slide,-lens.airBank*.77,blend(10,dt))
  lens.at.lerp(p,blend(20+16*rush,dt))
  lens.height=lerp(lens.height,p.y,blend(13+5*fall,dt))
@@ -28,16 +23,9 @@ function flightCamera(h,dt,manual){
  // the pivot beyond the player during a quick look backwards.
  const centre=up(p,1.10),delta=lens.at.clone().sub(p)
  const along=clamp(delta.dot(forward),-.52,.08)
- const across=clamp(delta.dot(right),-.17,.17)*(orbit?.28:1)
+ const across=clamp(delta.dot(right),-.17,.17)*.28
  const lift=clamp((lens.height-p.y)*.43,-.42,.56)
- const down=Math.atan2(max(0,p.y-(focus?.p.y||0)),max(5,lens.range))
- const reaching=a.swing&&a.anchor?1-ease((a.hookAge-.12)/.5):0
- const vista=openWorld?ease((p.y-14)/52):0
- const swing=.167+.246*fall+.10*a.dive-.143*rise-.112*reaching-.077*skim-.048*arc+vista*(.18+.115*fall)
- const glide=clamp(.17+.027*(openWorld?min(15,p.y):p.y)-.078*rush-.091*clamp(h.vy/10,-1,1)+.095*a.dive,.07,.78)
- const angle=lerp(orbit?.12:a.swing?swing:glide,clamp(down+.056,.08,.94),lens.combat)
- lens.flightPitch=lerp(lens.flightPitch??.22,angle,blend(orbit?13:8.6,dt))
- const armTilt=clamp(lens.flightPitch+lens.pitchOffset,a.swing?-.98:-.43,1.24)
+ const armTilt=clamp(.12+lens.pitchOffset,-.98,1.24)
  const sway=((a.swing?.18:.48)+lens.slide+1.16*lens.combat)*(.65+.35*clamp(aspect-1))
  const arm=a.swing?5.9-.78*rush-.28*skim+.22*a.tension-.25*a.snap+.20*rise+.46*takeoff:
   5.62-.92*rush+.45*low+1.08*lens.combat
@@ -71,9 +59,9 @@ function flightCamera(h,dt,manual){
  const bias=lerp(Math.atan2(sway,reach+7),turn(look,heading(pos,p)),close)
  const speedFov=ease((hypot(speed,.9*min(0,h.vy))-7)/33)
  const fov=a.swing?min(77,55+14.8*speedFov+2.1*fall+2.45*skim+3.6*arc+2.0*a.burst-1.15*rise+7.6*takeoff):
-  54+12*rush+3.8*a.burst+3.4*skim+(cinema?3*a.dive:0)
+  54+12*rush+3.8*a.burst+3.4*skim+3*a.dive
  camera.fov=lerp(camera.fov,fov,blend(fov>camera.fov?8:5.4,dt))
- camera.rotation.set(-pitch,look+bias,-lens.airBank*(cinema?.107:.032),'YXZ')
+ camera.rotation.set(-pitch,look+bias,-lens.airBank*.032,'YXZ')
  camera.updateProjectionMatrix();camera.updateMatrixWorld();sky.position.copy(camera.position)
 }
 const skyCasts=[]
@@ -105,7 +93,6 @@ function flyToggle(){
  Object.assign(air,{active:true,landing:false,age:0,yaw,course:yaw,rate:0,speed:max(10,h.v.length()),burst:.62,
   sail:.52,dive:0,updraft:0,bank:0,flare:0,dropped:0,skid:0,kick:0,flash:0,surge:0,ride:0,inside:false,bridge:0})
  switchBook(true)
- if(!forced){lens.manual=0;lens.inputPitch=0}
  wind.cue('lift',.7);rainWake.plume(h.p,1.4,.9,72)
 }
 function kickAir(){

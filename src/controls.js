@@ -6,12 +6,12 @@ function keyMotion(){
  if(movement.lengthSq()>1)movement.normalize()
 }
 let castId=null,stickId=null
-// Follow is armed on desktop. Only a real press on the game surface (or
-// an explicit Z) may ask for capture, never focus, resume or an animation.
-const mouseLook={wanted:!!canvas.requestPointerLock,active:false,pending:null}
+// There is only one desktop look mode. Pointer lock extends its range.
+// If capture is unavailable we still use relative motion over the canvas.
+const mouseLook={active:false,pending:null,declined:false,inside:false}
 function clearInput(){
  releaseMouse()
- lens.drag=null;lens.steer=0;lens.lookSpeed=0;lens.manual=lens.recenter=0
+ lens.drag=null;lens.steer=0;lens.manual=0
  resetGrip();air.buffered=-1
  keys.clear();movement.set(0,0,0);joystick.set(0,0,0);castId=stickId=null
  $('#stick i').style.transform=''
@@ -47,30 +47,31 @@ $('#flightSwap').onpointerdown=e=>{
  swingInput(true,'swap'+e.pointerId)
 }
 $('#flightSwap').onlostpointercapture=e=>swingInput(false,'swap'+e.pointerId)
-$('#view').onclick=toggleView;$('#sound').onclick=soundToggle;$('#full').onclick=fullscreen;$('#pause').onclick=pause;$('#resume').onclick=pause;$('#retry').onclick=restart
+$('#sound').onclick=soundToggle;$('#full').onclick=fullscreen;$('#pause').onclick=pause
+function resumeWithMouse(e){
+ if(this.id==='retry')restart()
+ else pause()
+ if(e.isTrusted&&e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents&&matchMedia('(any-pointer:fine)').matches)captureMouse()
+}
+$('#resume').onclick=$('#retry').onclick=resumeWithMouse
 addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return
  const k=e.code
- if(['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault()
+ if(k==='Space'||k==='Tab')e.preventDefault()
  if(e.repeat)return
  if(k==='Escape'||k==='KeyP'){pause();return}
  if(k==='KeyF'){fullscreen();return}
  if(k==='KeyH'){game.classList.toggle('clean');return}
- if(k==='KeyC'){toggleView();return}
  if(k==='KeyM'){soundToggle();return}
  if(k==='KeyR'&&(mode==='end'||mode==='pause')){restart();return}
  if(mode==='pause'||mode==='end')return
- if(/^(Key[WASDX]|Arrow)/.test(k)){if(!k.startsWith('Arrow')&&(k!=='KeyX'||openWorld))begin();keys.add(k);keyMotion()}
+ if(/^Key[WASDX]$/.test(k)){if(k!=='KeyX'||openWorld)begin();keys.add(k);keyMotion()}
  if(/^(Digit|Numpad)[1-4]$/.test(k)){selectSpell(Number(k.slice(-1))-1);return}
  if(k==='KeyG')swingInput(true,'KeyG')
  if(k==='KeyU'){if(air.swing)openGlider();else flyToggle()}
  if(k==='KeyB'){rig.finish.enabled=!rig.finish.enabled;message(rig.finish.enabled?'角色 · 像素绘':'角色 · 原材质')}
  if(k==='Space')swingInput(true)
  if(k==='ShiftLeft'||k==='ShiftRight')dash()
- if(k==='Tab')changeTarget(1)
- if(k==='KeyQ')toggleTarget()
- if(k==='KeyR')centerView()
- if(k==='KeyZ')toggleMouse()
  if(k==='KeyJ'||k==='KeyE')holdCast(k)
 })
 addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='KeyG')swingInput(false,e.code);else keys.delete(e.code);if(e.code==='KeyJ'||e.code==='KeyE')endCast(e.code)})
@@ -85,23 +86,21 @@ function endCast(id,cancel=false){
  else releaseSpell()
 }
 function releaseMouse(){
- // Keep the preference across pauses. An outstanding browser permission
- // prompt can finish after the game has already returned to play.
  if(mouseLook.pending)mouseLook.pending.cancelled=true
- mouseLook.active=false
+ mouseLook.active=mouseLook.inside=false
  if(document.pointerLockElement===canvas)document.exitPointerLock()
  mouseHint()
 }
 function captureMouse(){
- if(!mouseLook.wanted||mouseLook.pending||document.pointerLockElement||document.hidden)return
+ if(mouseLook.pending||document.pointerLockElement||document.hidden||mode==='pause'||mode==='end'||portrait.active)return
  const request=mouseLook.pending={cancelled:false}
  function declined(){
   if(mouseLook.pending!==request)return
   mouseLook.pending=null
   if(request.cancelled)return
-  mouseLook.wanted=false
+  mouseLook.declined=true
   mouseHint()
-  message('请用右键拖动环视 · Z 重试鼠标跟随',2)
+  message('移动鼠标环视，点击画面可重试捕获',2)
  }
  request.failed=declined
  try{
@@ -109,38 +108,36 @@ function captureMouse(){
   canvas.requestPointerLock()?.catch(declined)
  }catch{declined()}
 }
-function toggleMouse(){
- if(portrait.active||mode==='pause'||mode==='end')return
- mouseLook.wanted=!mouseLook.wanted
- if(mouseLook.wanted){mouseHint();captureMouse()}
- else{releaseMouse();lens.drag=null;endCast('mouse',true)}
-}
-$('#mouseView').onclick=toggleMouse
 mouseHint()
 document.addEventListener('pointerlockerror',()=>mouseLook.pending?.failed())
 document.addEventListener('pointerlockchange',()=>{
  if(document.pointerLockElement===canvas){
   const cancelled=mouseLook.pending?.cancelled
   mouseLook.pending=null
-  if(cancelled||!mouseLook.wanted||document.hidden||portrait.active||mode==='pause'||mode==='end'){releaseMouse();return}
-  mouseLook.active=true
+  if(cancelled||document.hidden||portrait.active||mode==='pause'||mode==='end'){releaseMouse();return}
+  mouseLook.active=true;mouseLook.declined=false
  }else if(mouseLook.active){
-  // Browser escape gesture. Never grab again until explicitly enabled.
-  mouseLook.active=mouseLook.wanted=false
-  lens.drag=null;endCast('mouse',true)
+  // Esc belongs to the browser. Cancel held inputs, never recapture from
+  // this callback. A fresh click grants the next capture.
+  mouseLook.active=mouseLook.inside=false
+  endCast('mouse',true)
+  if(mode==='play')pause()
+  else clearInput()
  }
  mouseHint()
 })
-// Mouse events report each button independently, even if a second
-// button joins a gesture. Pointer events own independent touch contacts.
 canvas.addEventListener('mousedown',e=>{
- if(portrait.active||mode==='pause'||mode==='end'||e.sourceCapabilities?.firesTouchEvents)return
+ if(portrait.active||mode==='pause'||mode==='end'||e.sourceCapabilities?.firesTouchEvents||e.button===1)return
  e.preventDefault()
+ if(!mouseLook.active){
+  const focusOnly=!mouseLook.declined&&!!canvas.requestPointerLock
+  if(e.isTrusted)captureMouse()
+  if(focusOnly)return
+ }
  if(e.button===2)manualStart(e)
- if(e.button===1)toggleTarget()
  if(e.button===0)holdCast('mouse')
- if(e.isTrusted&&e.button<=2)captureMouse()
 })
+canvas.addEventListener('mouseleave',()=>{mouseLook.inside=false})
 addEventListener('mousemove',manualMove)
 addEventListener('mouseup',e=>{
  if(e.button===2)manualEnd(e)
@@ -154,7 +151,6 @@ canvas.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')manualMove(
 $('#chant').onpointerdown=e=>{
  e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);holdCast(e.pointerId)
 }
-$('#swap').onclick=toggleTarget
 $('#evade').onpointerdown=()=>dash()
 for(const [id,key] of [['#jump','Space'],['#plunge','KeyX']]){
  const b=$(id)
@@ -182,8 +178,7 @@ function upInput(e){
 }
 addEventListener('pointerup',upInput);addEventListener('pointercancel',upInput);addEventListener('lostpointercapture',upInput)
 addEventListener('contextmenu',e=>e.preventDefault())
-let scrollWait=0
-canvas.onwheel=e=>{e.preventDefault();if(!portrait.active&&performance.now()>scrollWait){changeTarget(Math.sign(e.deltaY)||1);scrollWait=performance.now()+200}}
+canvas.onwheel=e=>e.preventDefault()
 function leave(){if(portrait.active)portrait.toggle();if(mode==='play')pause();else clearInput()}
 addEventListener('blur',leave);addEventListener('pagehide',leave)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()})
@@ -301,8 +296,4 @@ if(location.hash==='#flight'){
  if(air.swing)openGlider();else flyToggle()
 }else if(openWorld)message(matchMedia('(pointer:coarse)').matches?'俯冲　·　按住牵线　·　松手抛出':'X 俯冲　·　按住空格挂线　·　松手抛出',3.6)
 else if(location.hash==='#swing')message('按住空格挂线　·　松开抛出',3)
-if(location.hash==='#portrait')portrait.turntable()
-if(location.hash==='#cast')portrait.cast()
-if(location.hash==='#idle')portrait.idle()
-if(location.hash==='#motion')portrait.motion()
 requestAnimationFrame(frame)
