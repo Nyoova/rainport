@@ -303,8 +303,8 @@ function createRites(scene) {
     const outside=up.clone().cross(dir).normalize()
     focus.addScaledVector(outside,(.18+.134*charge)*open*(1-snap))
     const reach=(.32+.37*charge+.36*snap)*open
-    if(s.ground)paper.cast(s,mark,t,alpha,charge,snap,open,focus,range,r,floor)
-    else{
+    if(s.ground)return paper.cast(s,mark,t,alpha,charge,snap,open,focus,range,r,floor)
+    {
       mark(floor,up,r,theta,0,gold,alpha)
       mark(floor,up,r*.76,-theta*1.28,1,light,alpha)
       circle(floor,r*.94,.018,.023,body,alpha*.8)
@@ -320,7 +320,7 @@ function createRites(scene) {
     put(gems,hand,.11*alpha,.19*alpha,.11*alpha,core,up,t*4)
     // Twin calligraphic strokes unspool from ankle height. Their endpoints
     // meet the hand and the staff, even while the skeletal pose is changing.
-    if(!s.ground)for(let i=0;i<2;i++){
+    for(let i=0;i<2;i++){
       const end=i?hand:tip, a=t*1.92+i*PI+snap*1.66
       silk(32,u=>{
         const b=a+u*4.28, h=u*(1.38+.73*charge)+.08+.16*sin(b)
@@ -367,6 +367,7 @@ function createRites(scene) {
     append(arcs,{nodes,branches,kind,ground,width,t:-delay,life:.238},19)
   }
   function drawBolt(e,u){
+    if(e.ground)return paper.bolt(e,u)
     const [,body,light,core]=ink(e.kind,e.ground), a=(1-u)*(.7+.3*cos(14*u))
     function stroke(path,w){
       for(let i=1;i<path.length;i++){
@@ -428,8 +429,7 @@ function createRites(scene) {
     const h=hole?.46:.12,p=o.clone().addScaledVector(up,r*h)
     const q=ease(u*1.66), intensity=1-sat(u*1.69)
     if(e.ground){
-      paper.flare(e,u,mark,noise,(loc,w,col,b)=>put(gems,loc,w,w*1.4,w,col,up,b))
-      glow(p,r*1.22,light,intensity*.58)
+      return paper.flare(e,u,mark,noise)
     }else{
       if(!hole){
         glow(p,r*(.88+q),body,intensity*.91)
@@ -565,7 +565,7 @@ function createRites(scene) {
   const ground={
     burst:(kind,o,r,normal)=>burst(kind,o,r,normal,true),
     bolt:(a,b,kind,width,delay)=>bolt(a,b,kind,width,delay,true),
-    brush:paper.brush, dryMarks:paper.dryMarks
+    pulp:paper.pulp, pool:paper.pool, brush:paper.brush, dryMarks:paper.dryMarks
   }
   return {update,burst,bolt,orb,trail,clear,ground}
 }

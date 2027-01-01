@@ -15,7 +15,7 @@ function clearEnemy(e){
  dropMesh(e.shade);dropMesh(e.inner);dropMesh(e.mark);e.tag.remove()
 }
 function reset(){
- resetAir()
+ resetAir();inkStep.clear()
  for(const e of foes)clearEnemy(e)
  foes.length=hits.length=0
  $('#numbers').replaceChildren();$('#panel').hidden=true
@@ -210,7 +210,7 @@ function dash(){
  const move=movement.lengthSq()>.002?movement:forced?front(look).negate():front(h.yaw)
  h.dashDir.copy(move).normalize();h.dash=.32;h.coast=0;h.safe=.47;h.stacks--
  h.v.multiplyScalar(.3)
- fx.burst('dash',h.p,1.22);WarAudio.cast({form:'dash'},0)
+ inkStep.start(h);WarAudio.cast({form:'dash'},0)
  if(foes.some(e=>e.warn>0&&e.warn<.33&&flat(e.aim,h.p)<e.area+.6&&(!openWorld||abs(e.aim.y-h.p.y)<2))){
   slow=.43;h.charge=h.casting?1:h.charge;message('完美瞬步',.78)
   WarAudio.proc('quicken',0)
@@ -279,9 +279,7 @@ function groundTravel(h,dt){
  }else if(reversing&&!h.jump&&h.v.lengthSq()>.14)h.v.multiplyScalar(exp(-25*dt))
  else h.v.lerp(desired,blend(h.jump?4.8:h.casting?9:!input?15:14,dt))
  if(h.dash>0){
-  const prev=h.p.clone()
   h.p.addScaledVector(h.dashDir,dt*(12+14*h.dash/.32));h.dash=max(0,h.dash-dt)
-  fx.trail(up(prev,1),up(h.p,1),'dash',.36)
  }else h.p.addScaledVector(h.v,dt)
  updateLift(h,dt)
  blockPush(h.p,.34,true)

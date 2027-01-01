@@ -211,7 +211,7 @@ function zipLine(h,a){
  h.v.addScaledVector(V(dir.x,0,dir.z),a.anchor?8:10).clampLength(0,silkLimit)
  h.vy=min(24,h.vy+2+dir.y*8)
  a.burst=1;a.kick=.42
- wind.cue('zip',1);fx.burst('dash',h.p,.68)
+ wind.cue('zip',1);inkStep.start(h,true)
 }
 // Attachment acts only in tension. The spool can take up slack while
 // approaching. Once loaded we project out ONLY the outward component,

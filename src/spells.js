@@ -20,6 +20,7 @@ function spellAudio(s){
  return {form:s.form,element:s.tone,school:'evocation'}
 }
 function advanceSpell(a,dt){
+ if(a.time<=0)thump(a.p,({wind:.67,blood:.49,ice:.59,meteor:1.08})[a.id]*(.49+.51*a.scale))
  if(!a.spec.art){
   stormPhysics(a,dt)
   if(a.time<=0)collapse(a)

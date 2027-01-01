@@ -139,10 +139,10 @@ const weather=(()=>{
  const film=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{
   viewColor:{value:color.texture},depthMap:{value:color.depthTexture},bloom:{value:glow.texture},veil:{value:scatter.texture},
   fibreMap:{value:grain},upRay:{value:V()},eyePos:{value:V()},
-  pixel:{value:new T.Vector2()},cellSize:{value:1},rush:{value:0},pop:{value:0}
+  pixel:{value:new T.Vector2()},cellSize:{value:1},rush:{value:0},pop:{value:0},shock:{value:V()}
  },vertexShader:vs,fragmentShader:`
   ${celCode}
-  uniform sampler2D depthMap,bloom,veil,fibreMap;uniform vec3 upRay,eyePos;uniform float rush,pop;
+  uniform sampler2D depthMap,bloom,veil,fibreMap;uniform vec3 upRay,eyePos,shock;uniform float rush,pop;
   varying vec2 uv0;
   float depthAt(vec2 p){return ${openWorld?'47.25/(675.-texture2D(depthMap,p).x*674.93)':'28./(400.-texture2D(depthMap,p).x*399.93)'};}
   float ao(float d){
@@ -230,6 +230,16 @@ const weather=(()=>{
     vec2 flow=ray*.029*streak;
     col=mix(col,(texture2D(viewColor,uv0-flow).rgb+texture2D(viewColor,uv0-flow*.5).rgb)*.5,.54*streak);
    }
+   // The white pressure ripple follows the projected impact, never the
+   // screen centre. No fringe over the character, nor a full-screen flash.
+   if(shock.z>.01){
+    vec2 outRay=uv0-shock.xy;
+    float r=length(outRay*vec2(pixel.y/pixel.x,1.));
+    float k=shock.z*smoothstep(.04,.28,r)*(1.-smoothstep(.45,.93,r));
+    vec2 v=outRay*.066*k;
+    col=mix(col,.5*(texture2D(viewColor,uv0-v).rgb+texture2D(viewColor,uv0-v*.51).rgb),.61*k);
+    col=max(vec3(0.),col*(1.+.36*k)-.033*k);
+   }
    col=printWash(col*ao(distance),distance);
    col=mix(col,heroine.rgb,heroine.a)+(.115*b+.104*l)*(1.-.86*heroine.a);
    col=max(vec3(.0),col+pop*.023);
@@ -302,6 +312,13 @@ const weather=(()=>{
   }finally{renderer.shadowMap.autoUpdate=true}
   blur(color,high,1,0,1);blur(high,glow,0,1);blur(glow,aura,1.7,0);blur(aura,scatter,0,1.7)
   plane.material=film;film.uniforms.pop.value=slam
+  const shock=film.uniforms.shock.value
+  shock.z=0
+  if(recoil.power>.26&&recoil.age<.19){
+   shock.copy(recoil.point).project(camera)
+   const k=shock.z>=-1&&shock.z<=1?recoil.power*(1-ease((recoil.age-.045)/.145)):0
+   shock.set(.5+.5*shock.x,.5+.5*shock.y,k)
+  }
   film.uniforms.cellSize.value=max(1,Math.round(h/517))
   film.uniforms.rush.value=air.active?clamp((player.v.length()-9)/19+.3*air.burst):0
   renderer.setRenderTarget(null);renderer.render(screen,ortho)

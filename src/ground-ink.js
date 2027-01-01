@@ -9,8 +9,8 @@ function createGroundInk(scene) {
  const palette={
   void:  [0x0e181e,0x233431,0xd6bd84,0xfff8df],
   blood: [0x260e0e,0xa81d11,0xf03716,0xffdfa6],
-  fire:  [0x261813,0xaf3712,0xffae39,0xfff3bd],
-  ice:   [0x10252f,0x106582,0x68e3ef,0xf5fffb]
+  fire:  [0x0a1315,0x73211b,0xd63914,0xfff2d6],
+  ice:   [0x0a1c22,0x234852,0x78b9b8,0xf5fffb]
  }
  // Separate random stream. Painting more bristles must not change the
  // heading of a meteor or the spin of an object caught by the whirlwind.
@@ -57,7 +57,7 @@ function createGroundInk(scene) {
   const p=attr('position',3),axis=attr('nib',4),uv=attr('uv',2),rgb=attr('dye',4)
   const indices=new Uint16Array(capacity*6),tint=new T.Color()
   const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,
-   uniforms:{grain:{value:streak}},vertexShader:`
+   uniforms:{grain:{value:streak},tide:{value:pulp}},vertexShader:`
     attribute vec4 nib, dye;
     varying vec2 v;
     varying vec4 pigment;
@@ -70,14 +70,17 @@ function createGroundInk(scene) {
      a.xy+=side*nib.w;
      gl_Position=projectionMatrix*a;
     }`,fragmentShader:`
-    uniform sampler2D grain;
+    uniform sampler2D grain,tide;
     varying vec2 v;
     varying vec4 pigment;
     void main(){
-     float fiber=texture2D(grain,v).a;
-     float k=abs(v.y*2.-1.);
-     float fade=smoothstep(.01,.13,v.x)*(1.-smoothstep(.69,.98,v.x));
-     float alpha=pigment.a*fiber*fade*(1.-smoothstep(.68,1.,k));
+     vec3 pulp=texture2D(tide,v*vec2(1.77,.44)).rgb;
+     float drag=texture2D(tide,v*vec2(.48,1.77)).g;
+     float k=abs(v.y*2.-1.)+.82*(pulp.r-.5);
+     float fiber=texture2D(grain,v+vec2(.0,.22*(pulp.r-.5))).a;
+     float fade=smoothstep(.01,.13,v.x)*(1.-smoothstep(.63,.98,v.x+.12*(drag-.51)));
+     float cut=smoothstep(.21,.53,mix(pulp.g,drag,.69)+.12*(pulp.b-.5)-.125*(k+v.x)+.102);
+     float alpha=pigment.a*fiber*fade*(.22+.78*cut)*(1.-smoothstep(.36,1.,k));
      if(alpha<.012)discard;
      gl_FragColor=vec4(pigment.rgb*(.81+.19*fiber),alpha);
      #include <colorspace_fragment>
@@ -154,71 +157,35 @@ function createGroundInk(scene) {
   m.colorSpace=T.SRGBColorSpace
   return m
  }
- const ink='#101d20', paper='#ffefd0',gilt='#ffcf71',scarlet='#cf280e'
- const border=sheet(1024,g=>{
-  wash(g,455,-.36,5.7,52,ink,-21)
-  wash(g,425,2.61,4,21,ink,31)
-  wash(g,482,2,4.4,19,scarlet,-11)
-  wash(g,432,5.7,5.9,9,paper,-24)
-  for(let j=0;j<8;j++){
-   g.save();g.rotate(j*PI/4)
-   g.strokeStyle=gilt;g.lineWidth=7
-   g.beginPath();g.arc(0,0,391,-.1,.45);g.stroke()
-   for(let i=0;i<3;i++){
-    const gap=(([7,3,5,1,0,4,2,6][j]>>i)&1)?0:11
-    const y=-371+i*25
-    for(const sign of [-1,1]){
-     g.fillStyle=ink
-     g.fillRect((gap-3)*sign,y-4,sign*(94-gap),22)
-     g.fillStyle=j%2?paper:gilt;g.fillRect(gap*sign,y,sign*(89-gap),13)
-    }
-   }
-   g.rotate(PI/8)
-   g.fillStyle=scarlet;g.beginPath()
-   g.moveTo(0,-406);g.lineTo(15,-345);g.lineTo(0,-302);g.lineTo(-15,-345);g.fill()
-   g.restore()
-  }
-  wash(g,283,1,6.2,15,gilt)
-  wash(g,282,4,2.7,13,ink,-15)
- })
+ const ink='#101d20', paper='#ffefd0',scarlet='#cf280e'
  const splash=sheet(768,g=>{
-  wash(g,355,.37,5.64,131,ink,-21)
-  wash(g,315,4,3.7,80,ink,40)
-  wash(g,288,.5,5.15,18,paper,39)
-  wash(g,366,3.9,4.18,24,paper,-21)
+  wash(g,318,.37,3.47,172,ink,67)
+  wash(g,377,3.8,2.81,104,ink,-66)
+  wash(g,282,.5,1.82,13,paper,44)
+  wash(g,395,3.9,1.71,28,paper,-21)
+  for(let j=0;j<85;j++){
+   g.rotate(2.4)
+   const d=153+239*rnd(),h=7+31*rnd()
+   g.fillStyle=j%9?ink:scarlet;g.globalAlpha=.45+.46*rnd()
+   g.beginPath();g.moveTo(38,-h);g.quadraticCurveTo(d*.77,-h*2,d+85,0);g.lineTo(d*.61,2);g.lineTo(52,h);g.fill()
+   g.beginPath();g.ellipse(d,0,h*1.36,h*.63,.2,0,tau);g.fill()
+  }
   for(let i=0;i<195;i++){
    const d=184+rnd()*304, a=rnd()*tau
    g.fillStyle=i%11?ink:scarlet;g.globalAlpha=.38+.6*rnd()
    g.beginPath();g.ellipse(cos(a)*d,sin(a)*d,1+13*rnd()**3,1+9*rnd()**2,a+.44,0,tau);g.fill()
   }
  })
- const wheel=sheet(512,g=>{
-  for(let j=0;j<2;j++){
-   const c=j?paper:ink
-   g.fillStyle=c
-   g.beginPath();g.moveTo(0,-426)
-   g.arc(0,0,426,-PI/2,PI/2)
-   g.arc(0,213,213,PI/2,-PI/2)
-   g.arc(0,-213,213,PI/2,-PI/2,true)
-   g.fill()
-   g.fillStyle=j?ink:scarlet
-   g.beginPath();g.arc(0,211,52,0,tau);g.fill()
-   g.rotate(PI)
-  }
-  wash(g,419,0,5.7,85,ink,-22)
-  wash(g,461,3,4.5,38,gilt,-6)
- })
  const stamps={}
  for(const [kind,symbol] of Object.entries({void:'風',blood:'血',fire:'隕',ice:'冰'})){
   stamps[kind]=sheet(384,g=>{
-   wash(g,407,-.22,5.71,112,ink,-9)
-   wash(g,412,3.54,4.09,32,gilt,13)
-   g.rotate(-.08)
-   g.fillStyle=scarlet;g.fillRect(-283,-282,566,564)
-   g.strokeStyle=paper;g.lineWidth=14;g.strokeRect(-260,-259,520,518)
+   wash(g,342,-.22,5.12,146,ink,-51)
+   wash(g,399,2.76,3.35,37,scarlet,-42)
+   g.rotate(-.17)
    g.fillStyle=paper;g.textAlign='center';g.textBaseline='middle'
-   g.font='bold 455px KaiTi, STKaiti, "Songti SC", serif'
-   g.fillText(symbol,0,21,455)
+   g.font='bold 526px KaiTi, STKaiti, "Songti SC", serif'
+   g.strokeStyle=ink;g.lineWidth=26;g.strokeText(symbol,0,21,521)
+   g.fillText(symbol,0,21,521)
    g.globalCompositeOperation='destination-out'
    for(let i=0;i<960;i++)g.fillRect(625*rnd()-315,625*rnd()-315,rnd()*9,2+rnd()*10)
   })
@@ -279,7 +246,87 @@ function createGroundInk(scene) {
   prints.visible=prints.count>0
   if(prints.visible)prints.instanceMatrix.needsUpdate=prints.instanceColor.needsUpdate=dry.needsUpdate=true
  }
- const pen=brush(4300,8)
+ // A mottled wash is made once. The first two channels carry different
+ // scales of wet pigment. The third deposits flecks at the drying edge.
+ const pulp=(()=>{
+  const n=256,data=new Uint8Array(n*n*4)
+  for(let i=0;i<n*n;i++)data[i*4+2]=rnd()*256
+  for(let k=4;k<=128;k*=2){
+   const grid=Array.from({length:k*k},()=>rnd()),w=k/n
+   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const x=i*w|0,y=j*w|0,a=i*w-x,b=j*w-y
+    const l=a*a*(3-2*a),m=b*b*(3-2*b)
+    const row=v=>grid[v*k+x]*(1-l)+grid[v*k+(x+1)%k]*l
+    const noise=row(y)*(1-m)+row((y+1)%k)*m
+    const p=(j*n+i)*4
+    data[p]+=noise*([78,62,44,32,23,16][Math.log2(k)-2])
+    data[p+1]+=noise*([0,0,72,75,62,46][Math.log2(k)-2])
+    data[p+3]=255
+   }
+  }
+  const tex=new T.DataTexture(data,n,n)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter
+  tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true
+  return tex
+ })()
+ function pool(capacity,order){
+  const g=new T.PlaneGeometry(1,1)
+  const attr=name=>{
+   const a=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
+   g.setAttribute(name,a.setUsage(T.DynamicDrawUsage));return a
+  }
+  const stamp=attr('brushTip'),dye=attr('dye')
+  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{pulp:{value:pulp}},
+   vertexShader:`
+    attribute vec4 brushTip,dye;
+    varying vec4 tone;
+    varying vec2 pen,st;
+    void main(){
+     vec4 a=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
+     vec2 q=position.xy*brushTip.xy;
+     float c=cos(brushTip.z),s=sin(brushTip.z);
+     a.xy+=mat2(c,s,-s,c)*q;
+     st=uv*2.-1.;pen=st*.27+fract(brushTip.w*vec2(.31,.57));
+     tone=dye;
+     gl_Position=projectionMatrix*a;
+    }`,
+   fragmentShader:`
+    uniform sampler2D pulp;
+    varying vec4 tone;
+    varying vec2 pen,st;
+    void main(){
+     vec3 p=texture2D(pulp,pen).rgb;
+     float edge=length(st)+.92*(p.r-.49)+.31*(p.g-.49)+.085*(p.b-.5);
+     float wet=1.-smoothstep(.39,.79,edge);
+     float rim=1.-smoothstep(.01,.063,abs(edge-.68));
+     float splash=smoothstep(.68,.79,p.g+.12*(p.b-.5));
+     float a=tone.a*(.42+.58*smoothstep(.12,.6,p.r))*
+       min(1.,wet+.43*rim+.75*splash)*(1.-smoothstep(.77,1.,length(st)));
+     if(a<.008)discard;
+     gl_FragColor=vec4(tone.rgb*(1.-.46*rim+.31*(p.b-.5)),a);
+     #include <colorspace_fragment>
+    }`})
+  const m=new T.InstancedMesh(g,mat,capacity),color=new T.Color(),matrix=new T.Matrix4()
+  m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.count=0
+  m.renderOrder=order;m.visible=m.frustumCulled=false;scene.add(m)
+  function dab(p,w,h,angle,tint,opacity,key){
+   if(m.count>=capacity||opacity<.009||w<.001||h<.001)return
+   const i=m.count++
+   m.setMatrixAt(i,matrix.makeTranslation(p.x,p.y,p.z))
+   stamp.setXYZW(i,w,h,angle,key)
+   color.setHex(tint);dye.setXYZW(i,color.r,color.g,color.b,opacity)
+  }
+  function begin(){m.visible=false;m.count=0}
+  function end(){
+   if(!m.count)return
+   for(const a of [m.instanceMatrix,stamp,dye]){
+    a.clearUpdateRanges();a.addUpdateRange(0,m.count*a.itemSize);a.needsUpdate=true
+   }
+   m.visible=true
+  }
+  return {begin,dab,end}
+ }
+ const pen=brush(7200,8),mist=pool(640,7)
  const up=V(0,1,0)
  function cast(s,mark,t,alpha,charge,snap,open,focus,range,r,floor){
   const [edge,body,light,core]=palette[s.element]
@@ -289,8 +336,13 @@ function createGroundInk(scene) {
   const radius=(.29+.31*charge+.12*snap)*open
   const angle=.32*t+.92*snap
   const press=(center,axis,w,spin,texture,opacity)=>mark(center,axis,w,spin,texture,0xffffff,alpha*opacity)
-  press(floor,up,r*1.02,angle,border,.92)
-  press(floor,up,r*.54,-angle*1.6,wheel,.78)
+  press(floor,up,r*1.1,angle,splash,.86)
+  for(let i=0;i<23;i++){
+   const b=i*2.4+1.92*t,f=(t*.8+i*.331)%1
+   const p=point(s.hero,b,r*(.94-.61*f),.07+(1+.82*charge)*f*f)
+   const w=(i%5?.075:.34)*r
+   mist.dab(p,w,w*1.46,b,i%5?edge:body,alpha*(1-f),b*.1+i)
+  }
   press(aim,up,range*1.09,-angle*.74,splash,.66)
   press(focus,normal,radius,-.12,stamps[s.element],1-snap*.96)
   for(let i=0;i<2;i++){
@@ -299,58 +351,149 @@ function createGroundInk(scene) {
     const a=b+u*4.66,h=u*(1.3+.65*charge)+.05+.18*sin(a)
     return point(s.hero,a,r*(.79+.18*sin(u*PI))+offset,h+offset).lerp(target,clamp((u-.49)/.51)**2)
    }
-   pen.stroke(34,u=>trace(u),(.049+.053*charge)*open,i?body:edge,.86*alpha)
+   pen.stroke(34,u=>trace(u),(.066+.079*charge)*open,i?body:edge,.86*alpha)
    pen.stroke(34,u=>trace(u,.052),.009+.012*charge,i?core:light,alpha,true)
    pen.stroke(36,u=>point(aim,b+u*3.12,range*(.93+.06*u),.028+u*u*.23),range*.015,i?light:body,.91*alpha)
   }
  }
- function flare(e,u,mark,grain,speck){
-  const {o,r,kind,seed}=e,[edge,body,light,core]=palette[kind]
-  const fire=kind==='fire',ice=kind==='ice',wind=kind==='void'
-  const large=r>3.6, spread=ease(u*3.3),a=1-u
-  // The impact must have volume on the very first hit-stop frame.
-  if(fire&&large){
-   const k=(1-u)**1.6,expansion=.32+ease(u*3.6)
-   for(let j=0;j<14;j++){
-    const b=j*2.4+seed,h=(.55+.96*grain(j+seed))*r
-    const curl=(t,offset=0)=>{
-     const y=k*h*(.5+.5*spread)*(t+.34*sin(PI*t))
-     return point(o,b+(.4+.51*sin(j))*t*t,r*expansion*(.24+.67*t*t)+offset,y+.1)
-    }
-    const w=(.16+.13*grain(j*19))*r*k
-    pen.stroke(14,t=>curl(t),w,edge,k)
-    pen.stroke(14,t=>curl(t,w*.46),w*.75,j%4?body:light,k)
-    pen.stroke(14,t=>curl(t,w*.74),w*.34,j%2?light:core,k)
-   }
-  }
-  if(r>.76){
-   mark(o.clone().addScaledVector(up,.035),up,r*(.34+.97*spread),seed+.78*spread,splash,0xffffff,.88*ease(a))
-   // Low brush wipes expand sideways first. The higher tips follow the
-   // shock so the front ring stays visible as the spires fall.
-   for(let j=0;j<3;j++){
-    const angle=seed+tau*j/3-.56*spread
-    pen.stroke(22,v=>point(o,angle+v*2.66,r*(.85+.2*v)*spread,.018+r*(.035+.085*v)*a),
-      .092*r*a*(.22+.78*spread),j===0?core:j===1?body:light,.96*a,j===0)
-   }
-  }
-  const n=large?17:r>1?10:4
-  for(let i=0;i<n;i++){
-   const b=i*2.4+seed,z=grain(i+seed+17),v=grain(seed-i*5)
-   const f=clamp((u-.073*v)/(.71+.26*z)),k=ease(f*5+.18*(1-u))*(1-f)
-   if(!k)continue
-   const length=r*(.69+.62*z),h=r*(.47+.87*v)*(wind?.78:1)
-   const curl=wind?1.82:fire?.28:.09
-   const tip=(s,offset=0)=>{
-    const q=s*(.84+.16*v)
-    const d=length*(wind?.84-.76*q:.23+.63*q*q)*spread
-    return point(o,b+curl*(q+f*.8),d+offset,.04+h*(q+.24*f)*k)
-   }
-   const w=r*(.055+.12*z)*k
-   pen.stroke(10,v=>tip(v),w,ice&&i%2?body:edge,.94*k,i%2===1)
-   pen.stroke(10,v=>tip(v,w*.39),w*.53,i%3?light:body,.99*k)
-   if(r>1.8)pen.stroke(10,v=>tip(v,w*.65),w*.18,core,k)
-   if(r>.78&&i%3===0)speck(tip(1),w*.22,light,b)
+ // Faceted pieces of the falling stone and sheared-off ice catch a
+ // sliver of white. They spin in world space above the softer blots.
+ const chip=new T.OctahedronGeometry(1),vertices=chip.attributes.position
+ for(let i=0;i<vertices.count;i++){
+  const x=vertices.getX(i),y=vertices.getY(i),z=vertices.getZ(i)
+  vertices.setXYZ(i,x+.33*y,y+.26*z,z-.21*x)
+ }
+ chip.computeVertexNormals()
+ const chips=new T.InstancedMesh(chip,new T.ShaderMaterial({
+  vertexShader:`
+   varying vec3 dye;
+   void main(){
+    vec3 n=normalize(mat3(instanceMatrix)*normal);
+    float l=dot(n,vec3(.52,.77,-.36));
+    dye=mix(instanceColor*(.37+.63*max(l,0.)),vec3(.96,.94,.83),smoothstep(.64,.94,l));
+    gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+   }`,
+  fragmentShader:`
+   varying vec3 dye;
+   void main(){
+    gl_FragColor=vec4(dye,1.);
+    #include <colorspace_fragment>
+   }`
+ }),210)
+ chips.frustumCulled=chips.visible=false;chips.count=0
+ chips.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(chips)
+ function scatter(o,r,seed,u,grain,ice){
+  for(let i=0;i<90&&chips.count<210;i++){
+   const z=grain(i*13+seed),j=grain(i+seed),b=2.4*i+seed
+   const t=clamp((u+.046*j)/(.5+.48*z))
+   if(t>=1)continue
+   const w=r*(.008+.046*j*j)*(1-t**3),d=r*(.19+j*.49+(.64+z)*t*(ice?1.32:.79))
+   pose.position.copy(point(o,b,d,r*(.16+1.21*z)*4*t*(1-t)+w))
+   pose.rotation.set(6*z+t*(2+j*5),b+4*t,b+7*t*j)
+   pose.scale.set(w,w*(ice?2.56:1.15),w*.73);pose.updateMatrix()
+   chips.setMatrixAt(chips.count,pose.matrix)
+   chips.setColorAt(chips.count++,color.setHex(ice?(i%3?0xcbdad4:0x305057):i%7?0x131718:0xa22a13))
   }
  }
- return {palette,brush,cast,flare,dryMarks,begin:pen.begin,end:pen.end}
+ function bolt(e,u){
+  const [edge,,light,core]=palette[e.kind],a=1-u
+  for(const path of [e.nodes,...e.branches]){
+   const n=path.length-1
+   if(n<1)continue
+   const w=e.width*a*(path===e.nodes?1:.43)
+   const curve=(v,y=0)=>{
+    const t=v*n,i=min(n-1,Math.floor(t))
+    return path[i].clone().lerp(path[i+1],t-i).addScaledVector(up,y)
+   }
+   pen.stroke(n*2,t=>curve(t),w*3.1,edge,.79*a)
+   pen.stroke(n*2,t=>curve(t,w*.61),w*1.23,core,a)
+   pen.stroke(n*2,t=>curve(t,w*1.42),w*.43,light,.88*a)
+  }
+ }
+ // Heavy hits spread a broad low splash first, then shed high, thin
+ // sprays. The grass-script hooks follow each element's direction.
+ function flare(e,u,mark,grain){
+  const {o,r,kind,seed}=e,[edge,body,light,core]=palette[kind]
+  const fire=kind==='fire',ice=kind==='ice',wind=kind==='void'
+  const large=r>3.6, spread=.36+.64*ease(u*3.5),a=1-u
+  if(large&&(fire||ice))scatter(o,r,seed,u,grain,ice)
+  if(wind&&large){
+   for(let j=0;j<11;j++){
+    const v=grain(seed+j),b=j*2.4+seed+u*3
+    const sweep=(t,h)=>point(o,b+3.44*t,r*(.24+.94*spread)*(.67+.64*t),.13+r*(h+.75*v*(1-t)**2)*a)
+    pen.stroke(32,t=>sweep(t,0),r*(.08+.16*v)*a,edge,a)
+    pen.stroke(32,t=>sweep(t,.026),r*(.021+.04*v)*a,core,a)
+    const p=sweep(.55,0)
+    mist.dab(p,r*.81,r*.36,b,edge,.85*a,j)
+   }
+  }
+  if(fire&&large){
+   // Two pressure fronts travel down the street. A few streaks carry
+   // pigment much further than the dense, low inner cloud.
+   const push=ease(6*u),v=.67+.67*push,life=a*a
+   for(let j=0;j<33;j++){
+    const b=seed+j*2.4,z=grain(seed+j*3.37),d=grain(seed+j*.73)
+    const k=r*(.63+.78*z)*(.43+.54*v)
+    const p=point(o,b,r*(.19+.8*z)*v,r*(.04+.48*d)*v*life)
+    mist.dab(p,k,k*(.42+d*.71),b,j%6?edge:body,life*.8,j)
+    for(let i=0;i<5;i++){
+     const t=grain(j*11+i),w=r*(.016+t*t*.12)*a
+     const pos=point(o,b+t*.26,r*(.39+.7*z+t*.21)*v,
+      r*(.1+.62*d+.24*t)*(.48+push)*life)
+     mist.dab(pos,w*(1+z),w,b,j%7?edge:light,a,j*5+i)
+    }
+    const trail=(q,n)=>{
+     const len=r*(.79+.96*z)*(.45+.55*push)
+     return point(o,b+.24*sin(q*4+j),len*(.07+q*q)+n,
+      .12+r*(.24+d)*(.63+.8*push)*life*q*(1+.63*sin(q*4.6)))
+    }
+    pen.stroke(17,q=>trail(q,0),r*(.05+.26*z)*a,edge,a)
+    if(j%3)pen.stroke(17,q=>trail(q,.37),r*.078*a,j%5?body:core,a)
+   }
+  }
+  if(r>.68){
+   mark(o.clone().addScaledVector(up,.036),up,r*(.18+1.19*spread),seed,splash,0xffffff,.92*ease(a))
+   for(let j=0;j<3;j++){
+    const angle=seed+2*j
+    pen.stroke(22,v=>point(o,angle+v*2.31,r*(.83+.3*v)*spread,.018+r*(.055+.13*v)*a),
+      (.052+.15*(1-spread))*r*a,j===0?core:j===1?edge:body,.96*a,j===0)
+   }
+  }
+  const n=large?(wind?10:23):r>1?11:5
+  for(let i=0;i<n;i++){
+   const b=i*2.4+seed,z=grain(i+seed+17),v=grain(seed-i*5)
+   const f=clamp(u/(.61+.39*z)),k=1-f
+   if(!k)continue
+   const length=r*(.66+.88*z),h=r*(.22+1.43*v)*(wind?.61:ice?.98:1)
+   const curl=wind?1.52:fire?.66:ice?.012:.29
+   const tip=(q,offset=0)=>{
+    const d=length*(wind?.84-.74*q:.12+q*(fire?.95:ice?1.29:.54))*spread
+    return point(o,b+curl*(q+f*.8)+.06*sin(q*9+i),d+offset,.04+h*(q+.28*f)*k*(.51+.53*ease(5*f))*(1+.16*sin(q*6)))
+   }
+   const w=r*(.034+.136*z)*k
+   pen.stroke(12,v=>tip(v),w,ice&&i%3?core:i%4?edge:body,k,i%2===1)
+   if(!fire||i%3===0)pen.stroke(12,v=>tip(v,w*.47),w*.49,i%3?light:body,.99*k)
+   if(r>1.8&&(!fire||i%4===0))pen.stroke(12,v=>tip(v,w*.68),w*.17,core,k)
+   // Suspended dry drops and pooled ink behind the brush tip.
+   const size=r*(.36+.57*z)*(.65+.68*f)
+   mist.dab(tip(.36),size,size*(.85+v),b,ice?core:i%4?edge:light,.92*k*k,seed+i)
+   for(let m=0;m<(large?7:3);m++){
+    const l=grain(seed+i*7+m),s=r*(.017+.095*l*l)*k
+    const p=point(o,b+m*.073,length*(.33+.86*l)*spread,
+     .035+h*(.38+.71*l)*(.37+2.44*f)*k)
+    mist.dab(p,s*(1+z),s,b,m%3?edge:m?core:light,k,seed-i-m)
+   }
+   if(!wind&&i%2===0&&u<.26&&r>.82){
+    const shock=1-u/.26
+    pen.stroke(7,q=>point(o,b,r*(.08+q*1.36)*(.6+.53*spread),.07+h*q*.67),
+     r*(i%4?.031:.076)*shock,core,shock)
+   }
+  }
+ }
+ return {palette,brush,pool,pulp,cast,bolt,flare,dryMarks,
+  begin(){pen.begin();mist.begin();chips.visible=false;chips.count=0},
+  end(){
+   mist.end();pen.end()
+   if(chips.count)chips.visible=chips.instanceMatrix.needsUpdate=chips.instanceColor.needsUpdate=true
+  }}
 }

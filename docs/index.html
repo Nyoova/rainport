@@ -61153,8 +61153,8 @@ function createGroundInk(scene) {
  const palette={
   void:  [0x0e181e,0x233431,0xd6bd84,0xfff8df],
   blood: [0x260e0e,0xa81d11,0xf03716,0xffdfa6],
-  fire:  [0x261813,0xaf3712,0xffae39,0xfff3bd],
-  ice:   [0x10252f,0x106582,0x68e3ef,0xf5fffb]
+  fire:  [0x0a1315,0x73211b,0xd63914,0xfff2d6],
+  ice:   [0x0a1c22,0x234852,0x78b9b8,0xf5fffb]
  }
  // Separate random stream. Painting more bristles must not change the
  // heading of a meteor or the spin of an object caught by the whirlwind.
@@ -61201,7 +61201,7 @@ function createGroundInk(scene) {
   const p=attr('position',3),axis=attr('nib',4),uv=attr('uv',2),rgb=attr('dye',4)
   const indices=new Uint16Array(capacity*6),tint=new T.Color()
   const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,
-   uniforms:{grain:{value:streak}},vertexShader:`
+   uniforms:{grain:{value:streak},tide:{value:pulp}},vertexShader:`
     attribute vec4 nib, dye;
     varying vec2 v;
     varying vec4 pigment;
@@ -61214,14 +61214,17 @@ function createGroundInk(scene) {
      a.xy+=side*nib.w;
      gl_Position=projectionMatrix*a;
     }`,fragmentShader:`
-    uniform sampler2D grain;
+    uniform sampler2D grain,tide;
     varying vec2 v;
     varying vec4 pigment;
     void main(){
-     float fiber=texture2D(grain,v).a;
-     float k=abs(v.y*2.-1.);
-     float fade=smoothstep(.01,.13,v.x)*(1.-smoothstep(.69,.98,v.x));
-     float alpha=pigment.a*fiber*fade*(1.-smoothstep(.68,1.,k));
+     vec3 pulp=texture2D(tide,v*vec2(1.77,.44)).rgb;
+     float drag=texture2D(tide,v*vec2(.48,1.77)).g;
+     float k=abs(v.y*2.-1.)+.82*(pulp.r-.5);
+     float fiber=texture2D(grain,v+vec2(.0,.22*(pulp.r-.5))).a;
+     float fade=smoothstep(.01,.13,v.x)*(1.-smoothstep(.63,.98,v.x+.12*(drag-.51)));
+     float cut=smoothstep(.21,.53,mix(pulp.g,drag,.69)+.12*(pulp.b-.5)-.125*(k+v.x)+.102);
+     float alpha=pigment.a*fiber*fade*(.22+.78*cut)*(1.-smoothstep(.36,1.,k));
      if(alpha<.012)discard;
      gl_FragColor=vec4(pigment.rgb*(.81+.19*fiber),alpha);
      #include <colorspace_fragment>
@@ -61298,71 +61301,35 @@ function createGroundInk(scene) {
   m.colorSpace=T.SRGBColorSpace
   return m
  }
- const ink='#101d20', paper='#ffefd0',gilt='#ffcf71',scarlet='#cf280e'
- const border=sheet(1024,g=>{
-  wash(g,455,-.36,5.7,52,ink,-21)
-  wash(g,425,2.61,4,21,ink,31)
-  wash(g,482,2,4.4,19,scarlet,-11)
-  wash(g,432,5.7,5.9,9,paper,-24)
-  for(let j=0;j<8;j++){
-   g.save();g.rotate(j*PI/4)
-   g.strokeStyle=gilt;g.lineWidth=7
-   g.beginPath();g.arc(0,0,391,-.1,.45);g.stroke()
-   for(let i=0;i<3;i++){
-    const gap=(([7,3,5,1,0,4,2,6][j]>>i)&1)?0:11
-    const y=-371+i*25
-    for(const sign of [-1,1]){
-     g.fillStyle=ink
-     g.fillRect((gap-3)*sign,y-4,sign*(94-gap),22)
-     g.fillStyle=j%2?paper:gilt;g.fillRect(gap*sign,y,sign*(89-gap),13)
-    }
-   }
-   g.rotate(PI/8)
-   g.fillStyle=scarlet;g.beginPath()
-   g.moveTo(0,-406);g.lineTo(15,-345);g.lineTo(0,-302);g.lineTo(-15,-345);g.fill()
-   g.restore()
-  }
-  wash(g,283,1,6.2,15,gilt)
-  wash(g,282,4,2.7,13,ink,-15)
- })
+ const ink='#101d20', paper='#ffefd0',scarlet='#cf280e'
  const splash=sheet(768,g=>{
-  wash(g,355,.37,5.64,131,ink,-21)
-  wash(g,315,4,3.7,80,ink,40)
-  wash(g,288,.5,5.15,18,paper,39)
-  wash(g,366,3.9,4.18,24,paper,-21)
+  wash(g,318,.37,3.47,172,ink,67)
+  wash(g,377,3.8,2.81,104,ink,-66)
+  wash(g,282,.5,1.82,13,paper,44)
+  wash(g,395,3.9,1.71,28,paper,-21)
+  for(let j=0;j<85;j++){
+   g.rotate(2.4)
+   const d=153+239*rnd(),h=7+31*rnd()
+   g.fillStyle=j%9?ink:scarlet;g.globalAlpha=.45+.46*rnd()
+   g.beginPath();g.moveTo(38,-h);g.quadraticCurveTo(d*.77,-h*2,d+85,0);g.lineTo(d*.61,2);g.lineTo(52,h);g.fill()
+   g.beginPath();g.ellipse(d,0,h*1.36,h*.63,.2,0,tau);g.fill()
+  }
   for(let i=0;i<195;i++){
    const d=184+rnd()*304, a=rnd()*tau
    g.fillStyle=i%11?ink:scarlet;g.globalAlpha=.38+.6*rnd()
    g.beginPath();g.ellipse(cos(a)*d,sin(a)*d,1+13*rnd()**3,1+9*rnd()**2,a+.44,0,tau);g.fill()
   }
  })
- const wheel=sheet(512,g=>{
-  for(let j=0;j<2;j++){
-   const c=j?paper:ink
-   g.fillStyle=c
-   g.beginPath();g.moveTo(0,-426)
-   g.arc(0,0,426,-PI/2,PI/2)
-   g.arc(0,213,213,PI/2,-PI/2)
-   g.arc(0,-213,213,PI/2,-PI/2,true)
-   g.fill()
-   g.fillStyle=j?ink:scarlet
-   g.beginPath();g.arc(0,211,52,0,tau);g.fill()
-   g.rotate(PI)
-  }
-  wash(g,419,0,5.7,85,ink,-22)
-  wash(g,461,3,4.5,38,gilt,-6)
- })
  const stamps={}
  for(const [kind,symbol] of Object.entries({void:'風',blood:'血',fire:'隕',ice:'冰'})){
   stamps[kind]=sheet(384,g=>{
-   wash(g,407,-.22,5.71,112,ink,-9)
-   wash(g,412,3.54,4.09,32,gilt,13)
-   g.rotate(-.08)
-   g.fillStyle=scarlet;g.fillRect(-283,-282,566,564)
-   g.strokeStyle=paper;g.lineWidth=14;g.strokeRect(-260,-259,520,518)
+   wash(g,342,-.22,5.12,146,ink,-51)
+   wash(g,399,2.76,3.35,37,scarlet,-42)
+   g.rotate(-.17)
    g.fillStyle=paper;g.textAlign='center';g.textBaseline='middle'
-   g.font='bold 455px KaiTi, STKaiti, "Songti SC", serif'
-   g.fillText(symbol,0,21,455)
+   g.font='bold 526px KaiTi, STKaiti, "Songti SC", serif'
+   g.strokeStyle=ink;g.lineWidth=26;g.strokeText(symbol,0,21,521)
+   g.fillText(symbol,0,21,521)
    g.globalCompositeOperation='destination-out'
    for(let i=0;i<960;i++)g.fillRect(625*rnd()-315,625*rnd()-315,rnd()*9,2+rnd()*10)
   })
@@ -61423,7 +61390,87 @@ function createGroundInk(scene) {
   prints.visible=prints.count>0
   if(prints.visible)prints.instanceMatrix.needsUpdate=prints.instanceColor.needsUpdate=dry.needsUpdate=true
  }
- const pen=brush(4300,8)
+ // A mottled wash is made once. The first two channels carry different
+ // scales of wet pigment. The third deposits flecks at the drying edge.
+ const pulp=(()=>{
+  const n=256,data=new Uint8Array(n*n*4)
+  for(let i=0;i<n*n;i++)data[i*4+2]=rnd()*256
+  for(let k=4;k<=128;k*=2){
+   const grid=Array.from({length:k*k},()=>rnd()),w=k/n
+   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const x=i*w|0,y=j*w|0,a=i*w-x,b=j*w-y
+    const l=a*a*(3-2*a),m=b*b*(3-2*b)
+    const row=v=>grid[v*k+x]*(1-l)+grid[v*k+(x+1)%k]*l
+    const noise=row(y)*(1-m)+row((y+1)%k)*m
+    const p=(j*n+i)*4
+    data[p]+=noise*([78,62,44,32,23,16][Math.log2(k)-2])
+    data[p+1]+=noise*([0,0,72,75,62,46][Math.log2(k)-2])
+    data[p+3]=255
+   }
+  }
+  const tex=new T.DataTexture(data,n,n)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter
+  tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true
+  return tex
+ })()
+ function pool(capacity,order){
+  const g=new T.PlaneGeometry(1,1)
+  const attr=name=>{
+   const a=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
+   g.setAttribute(name,a.setUsage(T.DynamicDrawUsage));return a
+  }
+  const stamp=attr('brushTip'),dye=attr('dye')
+  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{pulp:{value:pulp}},
+   vertexShader:`
+    attribute vec4 brushTip,dye;
+    varying vec4 tone;
+    varying vec2 pen,st;
+    void main(){
+     vec4 a=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
+     vec2 q=position.xy*brushTip.xy;
+     float c=cos(brushTip.z),s=sin(brushTip.z);
+     a.xy+=mat2(c,s,-s,c)*q;
+     st=uv*2.-1.;pen=st*.27+fract(brushTip.w*vec2(.31,.57));
+     tone=dye;
+     gl_Position=projectionMatrix*a;
+    }`,
+   fragmentShader:`
+    uniform sampler2D pulp;
+    varying vec4 tone;
+    varying vec2 pen,st;
+    void main(){
+     vec3 p=texture2D(pulp,pen).rgb;
+     float edge=length(st)+.92*(p.r-.49)+.31*(p.g-.49)+.085*(p.b-.5);
+     float wet=1.-smoothstep(.39,.79,edge);
+     float rim=1.-smoothstep(.01,.063,abs(edge-.68));
+     float splash=smoothstep(.68,.79,p.g+.12*(p.b-.5));
+     float a=tone.a*(.42+.58*smoothstep(.12,.6,p.r))*
+       min(1.,wet+.43*rim+.75*splash)*(1.-smoothstep(.77,1.,length(st)));
+     if(a<.008)discard;
+     gl_FragColor=vec4(tone.rgb*(1.-.46*rim+.31*(p.b-.5)),a);
+     #include <colorspace_fragment>
+    }`})
+  const m=new T.InstancedMesh(g,mat,capacity),color=new T.Color(),matrix=new T.Matrix4()
+  m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.count=0
+  m.renderOrder=order;m.visible=m.frustumCulled=false;scene.add(m)
+  function dab(p,w,h,angle,tint,opacity,key){
+   if(m.count>=capacity||opacity<.009||w<.001||h<.001)return
+   const i=m.count++
+   m.setMatrixAt(i,matrix.makeTranslation(p.x,p.y,p.z))
+   stamp.setXYZW(i,w,h,angle,key)
+   color.setHex(tint);dye.setXYZW(i,color.r,color.g,color.b,opacity)
+  }
+  function begin(){m.visible=false;m.count=0}
+  function end(){
+   if(!m.count)return
+   for(const a of [m.instanceMatrix,stamp,dye]){
+    a.clearUpdateRanges();a.addUpdateRange(0,m.count*a.itemSize);a.needsUpdate=true
+   }
+   m.visible=true
+  }
+  return {begin,dab,end}
+ }
+ const pen=brush(7200,8),mist=pool(640,7)
  const up=V(0,1,0)
  function cast(s,mark,t,alpha,charge,snap,open,focus,range,r,floor){
   const [edge,body,light,core]=palette[s.element]
@@ -61433,8 +61480,13 @@ function createGroundInk(scene) {
   const radius=(.29+.31*charge+.12*snap)*open
   const angle=.32*t+.92*snap
   const press=(center,axis,w,spin,texture,opacity)=>mark(center,axis,w,spin,texture,0xffffff,alpha*opacity)
-  press(floor,up,r*1.02,angle,border,.92)
-  press(floor,up,r*.54,-angle*1.6,wheel,.78)
+  press(floor,up,r*1.1,angle,splash,.86)
+  for(let i=0;i<23;i++){
+   const b=i*2.4+1.92*t,f=(t*.8+i*.331)%1
+   const p=point(s.hero,b,r*(.94-.61*f),.07+(1+.82*charge)*f*f)
+   const w=(i%5?.075:.34)*r
+   mist.dab(p,w,w*1.46,b,i%5?edge:body,alpha*(1-f),b*.1+i)
+  }
   press(aim,up,range*1.09,-angle*.74,splash,.66)
   press(focus,normal,radius,-.12,stamps[s.element],1-snap*.96)
   for(let i=0;i<2;i++){
@@ -61443,60 +61495,151 @@ function createGroundInk(scene) {
     const a=b+u*4.66,h=u*(1.3+.65*charge)+.05+.18*sin(a)
     return point(s.hero,a,r*(.79+.18*sin(u*PI))+offset,h+offset).lerp(target,clamp((u-.49)/.51)**2)
    }
-   pen.stroke(34,u=>trace(u),(.049+.053*charge)*open,i?body:edge,.86*alpha)
+   pen.stroke(34,u=>trace(u),(.066+.079*charge)*open,i?body:edge,.86*alpha)
    pen.stroke(34,u=>trace(u,.052),.009+.012*charge,i?core:light,alpha,true)
    pen.stroke(36,u=>point(aim,b+u*3.12,range*(.93+.06*u),.028+u*u*.23),range*.015,i?light:body,.91*alpha)
   }
  }
- function flare(e,u,mark,grain,speck){
-  const {o,r,kind,seed}=e,[edge,body,light,core]=palette[kind]
-  const fire=kind==='fire',ice=kind==='ice',wind=kind==='void'
-  const large=r>3.6, spread=ease(u*3.3),a=1-u
-  // The impact must have volume on the very first hit-stop frame.
-  if(fire&&large){
-   const k=(1-u)**1.6,expansion=.32+ease(u*3.6)
-   for(let j=0;j<14;j++){
-    const b=j*2.4+seed,h=(.55+.96*grain(j+seed))*r
-    const curl=(t,offset=0)=>{
-     const y=k*h*(.5+.5*spread)*(t+.34*sin(PI*t))
-     return point(o,b+(.4+.51*sin(j))*t*t,r*expansion*(.24+.67*t*t)+offset,y+.1)
-    }
-    const w=(.16+.13*grain(j*19))*r*k
-    pen.stroke(14,t=>curl(t),w,edge,k)
-    pen.stroke(14,t=>curl(t,w*.46),w*.75,j%4?body:light,k)
-    pen.stroke(14,t=>curl(t,w*.74),w*.34,j%2?light:core,k)
-   }
-  }
-  if(r>.76){
-   mark(o.clone().addScaledVector(up,.035),up,r*(.34+.97*spread),seed+.78*spread,splash,0xffffff,.88*ease(a))
-   // Low brush wipes expand sideways first. The higher tips follow the
-   // shock so the front ring stays visible as the spires fall.
-   for(let j=0;j<3;j++){
-    const angle=seed+tau*j/3-.56*spread
-    pen.stroke(22,v=>point(o,angle+v*2.66,r*(.85+.2*v)*spread,.018+r*(.035+.085*v)*a),
-      .092*r*a*(.22+.78*spread),j===0?core:j===1?body:light,.96*a,j===0)
-   }
-  }
-  const n=large?17:r>1?10:4
-  for(let i=0;i<n;i++){
-   const b=i*2.4+seed,z=grain(i+seed+17),v=grain(seed-i*5)
-   const f=clamp((u-.073*v)/(.71+.26*z)),k=ease(f*5+.18*(1-u))*(1-f)
-   if(!k)continue
-   const length=r*(.69+.62*z),h=r*(.47+.87*v)*(wind?.78:1)
-   const curl=wind?1.82:fire?.28:.09
-   const tip=(s,offset=0)=>{
-    const q=s*(.84+.16*v)
-    const d=length*(wind?.84-.76*q:.23+.63*q*q)*spread
-    return point(o,b+curl*(q+f*.8),d+offset,.04+h*(q+.24*f)*k)
-   }
-   const w=r*(.055+.12*z)*k
-   pen.stroke(10,v=>tip(v),w,ice&&i%2?body:edge,.94*k,i%2===1)
-   pen.stroke(10,v=>tip(v,w*.39),w*.53,i%3?light:body,.99*k)
-   if(r>1.8)pen.stroke(10,v=>tip(v,w*.65),w*.18,core,k)
-   if(r>.78&&i%3===0)speck(tip(1),w*.22,light,b)
+ // Faceted pieces of the falling stone and sheared-off ice catch a
+ // sliver of white. They spin in world space above the softer blots.
+ const chip=new T.OctahedronGeometry(1),vertices=chip.attributes.position
+ for(let i=0;i<vertices.count;i++){
+  const x=vertices.getX(i),y=vertices.getY(i),z=vertices.getZ(i)
+  vertices.setXYZ(i,x+.33*y,y+.26*z,z-.21*x)
+ }
+ chip.computeVertexNormals()
+ const chips=new T.InstancedMesh(chip,new T.ShaderMaterial({
+  vertexShader:`
+   varying vec3 dye;
+   void main(){
+    vec3 n=normalize(mat3(instanceMatrix)*normal);
+    float l=dot(n,vec3(.52,.77,-.36));
+    dye=mix(instanceColor*(.37+.63*max(l,0.)),vec3(.96,.94,.83),smoothstep(.64,.94,l));
+    gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+   }`,
+  fragmentShader:`
+   varying vec3 dye;
+   void main(){
+    gl_FragColor=vec4(dye,1.);
+    #include <colorspace_fragment>
+   }`
+ }),210)
+ chips.frustumCulled=chips.visible=false;chips.count=0
+ chips.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(chips)
+ function scatter(o,r,seed,u,grain,ice){
+  for(let i=0;i<90&&chips.count<210;i++){
+   const z=grain(i*13+seed),j=grain(i+seed),b=2.4*i+seed
+   const t=clamp((u+.046*j)/(.5+.48*z))
+   if(t>=1)continue
+   const w=r*(.008+.046*j*j)*(1-t**3),d=r*(.19+j*.49+(.64+z)*t*(ice?1.32:.79))
+   pose.position.copy(point(o,b,d,r*(.16+1.21*z)*4*t*(1-t)+w))
+   pose.rotation.set(6*z+t*(2+j*5),b+4*t,b+7*t*j)
+   pose.scale.set(w,w*(ice?2.56:1.15),w*.73);pose.updateMatrix()
+   chips.setMatrixAt(chips.count,pose.matrix)
+   chips.setColorAt(chips.count++,color.setHex(ice?(i%3?0xcbdad4:0x305057):i%7?0x131718:0xa22a13))
   }
  }
- return {palette,brush,cast,flare,dryMarks,begin:pen.begin,end:pen.end}
+ function bolt(e,u){
+  const [edge,,light,core]=palette[e.kind],a=1-u
+  for(const path of [e.nodes,...e.branches]){
+   const n=path.length-1
+   if(n<1)continue
+   const w=e.width*a*(path===e.nodes?1:.43)
+   const curve=(v,y=0)=>{
+    const t=v*n,i=min(n-1,Math.floor(t))
+    return path[i].clone().lerp(path[i+1],t-i).addScaledVector(up,y)
+   }
+   pen.stroke(n*2,t=>curve(t),w*3.1,edge,.79*a)
+   pen.stroke(n*2,t=>curve(t,w*.61),w*1.23,core,a)
+   pen.stroke(n*2,t=>curve(t,w*1.42),w*.43,light,.88*a)
+  }
+ }
+ // Heavy hits spread a broad low splash first, then shed high, thin
+ // sprays. The grass-script hooks follow each element's direction.
+ function flare(e,u,mark,grain){
+  const {o,r,kind,seed}=e,[edge,body,light,core]=palette[kind]
+  const fire=kind==='fire',ice=kind==='ice',wind=kind==='void'
+  const large=r>3.6, spread=.36+.64*ease(u*3.5),a=1-u
+  if(large&&(fire||ice))scatter(o,r,seed,u,grain,ice)
+  if(wind&&large){
+   for(let j=0;j<11;j++){
+    const v=grain(seed+j),b=j*2.4+seed+u*3
+    const sweep=(t,h)=>point(o,b+3.44*t,r*(.24+.94*spread)*(.67+.64*t),.13+r*(h+.75*v*(1-t)**2)*a)
+    pen.stroke(32,t=>sweep(t,0),r*(.08+.16*v)*a,edge,a)
+    pen.stroke(32,t=>sweep(t,.026),r*(.021+.04*v)*a,core,a)
+    const p=sweep(.55,0)
+    mist.dab(p,r*.81,r*.36,b,edge,.85*a,j)
+   }
+  }
+  if(fire&&large){
+   // Two pressure fronts travel down the street. A few streaks carry
+   // pigment much further than the dense, low inner cloud.
+   const push=ease(6*u),v=.67+.67*push,life=a*a
+   for(let j=0;j<33;j++){
+    const b=seed+j*2.4,z=grain(seed+j*3.37),d=grain(seed+j*.73)
+    const k=r*(.63+.78*z)*(.43+.54*v)
+    const p=point(o,b,r*(.19+.8*z)*v,r*(.04+.48*d)*v*life)
+    mist.dab(p,k,k*(.42+d*.71),b,j%6?edge:body,life*.8,j)
+    for(let i=0;i<5;i++){
+     const t=grain(j*11+i),w=r*(.016+t*t*.12)*a
+     const pos=point(o,b+t*.26,r*(.39+.7*z+t*.21)*v,
+      r*(.1+.62*d+.24*t)*(.48+push)*life)
+     mist.dab(pos,w*(1+z),w,b,j%7?edge:light,a,j*5+i)
+    }
+    const trail=(q,n)=>{
+     const len=r*(.79+.96*z)*(.45+.55*push)
+     return point(o,b+.24*sin(q*4+j),len*(.07+q*q)+n,
+      .12+r*(.24+d)*(.63+.8*push)*life*q*(1+.63*sin(q*4.6)))
+    }
+    pen.stroke(17,q=>trail(q,0),r*(.05+.26*z)*a,edge,a)
+    if(j%3)pen.stroke(17,q=>trail(q,.37),r*.078*a,j%5?body:core,a)
+   }
+  }
+  if(r>.68){
+   mark(o.clone().addScaledVector(up,.036),up,r*(.18+1.19*spread),seed,splash,0xffffff,.92*ease(a))
+   for(let j=0;j<3;j++){
+    const angle=seed+2*j
+    pen.stroke(22,v=>point(o,angle+v*2.31,r*(.83+.3*v)*spread,.018+r*(.055+.13*v)*a),
+      (.052+.15*(1-spread))*r*a,j===0?core:j===1?edge:body,.96*a,j===0)
+   }
+  }
+  const n=large?(wind?10:23):r>1?11:5
+  for(let i=0;i<n;i++){
+   const b=i*2.4+seed,z=grain(i+seed+17),v=grain(seed-i*5)
+   const f=clamp(u/(.61+.39*z)),k=1-f
+   if(!k)continue
+   const length=r*(.66+.88*z),h=r*(.22+1.43*v)*(wind?.61:ice?.98:1)
+   const curl=wind?1.52:fire?.66:ice?.012:.29
+   const tip=(q,offset=0)=>{
+    const d=length*(wind?.84-.74*q:.12+q*(fire?.95:ice?1.29:.54))*spread
+    return point(o,b+curl*(q+f*.8)+.06*sin(q*9+i),d+offset,.04+h*(q+.28*f)*k*(.51+.53*ease(5*f))*(1+.16*sin(q*6)))
+   }
+   const w=r*(.034+.136*z)*k
+   pen.stroke(12,v=>tip(v),w,ice&&i%3?core:i%4?edge:body,k,i%2===1)
+   if(!fire||i%3===0)pen.stroke(12,v=>tip(v,w*.47),w*.49,i%3?light:body,.99*k)
+   if(r>1.8&&(!fire||i%4===0))pen.stroke(12,v=>tip(v,w*.68),w*.17,core,k)
+   // Suspended dry drops and pooled ink behind the brush tip.
+   const size=r*(.36+.57*z)*(.65+.68*f)
+   mist.dab(tip(.36),size,size*(.85+v),b,ice?core:i%4?edge:light,.92*k*k,seed+i)
+   for(let m=0;m<(large?7:3);m++){
+    const l=grain(seed+i*7+m),s=r*(.017+.095*l*l)*k
+    const p=point(o,b+m*.073,length*(.33+.86*l)*spread,
+     .035+h*(.38+.71*l)*(.37+2.44*f)*k)
+    mist.dab(p,s*(1+z),s,b,m%3?edge:m?core:light,k,seed-i-m)
+   }
+   if(!wind&&i%2===0&&u<.26&&r>.82){
+    const shock=1-u/.26
+    pen.stroke(7,q=>point(o,b,r*(.08+q*1.36)*(.6+.53*spread),.07+h*q*.67),
+     r*(i%4?.031:.076)*shock,core,shock)
+   }
+  }
+ }
+ return {palette,brush,pool,pulp,cast,bolt,flare,dryMarks,
+  begin(){pen.begin();mist.begin();chips.visible=false;chips.count=0},
+  end(){
+   mist.end();pen.end()
+   if(chips.count)chips.visible=chips.instanceMatrix.needsUpdate=chips.instanceColor.needsUpdate=true
+  }}
 }
 
 // World-space, seekable spell effects. All coordinates are in metres.
@@ -61804,8 +61947,8 @@ function createRites(scene) {
     const outside=up.clone().cross(dir).normalize()
     focus.addScaledVector(outside,(.18+.134*charge)*open*(1-snap))
     const reach=(.32+.37*charge+.36*snap)*open
-    if(s.ground)paper.cast(s,mark,t,alpha,charge,snap,open,focus,range,r,floor)
-    else{
+    if(s.ground)return paper.cast(s,mark,t,alpha,charge,snap,open,focus,range,r,floor)
+    {
       mark(floor,up,r,theta,0,gold,alpha)
       mark(floor,up,r*.76,-theta*1.28,1,light,alpha)
       circle(floor,r*.94,.018,.023,body,alpha*.8)
@@ -61821,7 +61964,7 @@ function createRites(scene) {
     put(gems,hand,.11*alpha,.19*alpha,.11*alpha,core,up,t*4)
     // Twin calligraphic strokes unspool from ankle height. Their endpoints
     // meet the hand and the staff, even while the skeletal pose is changing.
-    if(!s.ground)for(let i=0;i<2;i++){
+    for(let i=0;i<2;i++){
       const end=i?hand:tip, a=t*1.92+i*PI+snap*1.66
       silk(32,u=>{
         const b=a+u*4.28, h=u*(1.38+.73*charge)+.08+.16*sin(b)
@@ -61868,6 +62011,7 @@ function createRites(scene) {
     append(arcs,{nodes,branches,kind,ground,width,t:-delay,life:.238},19)
   }
   function drawBolt(e,u){
+    if(e.ground)return paper.bolt(e,u)
     const [,body,light,core]=ink(e.kind,e.ground), a=(1-u)*(.7+.3*cos(14*u))
     function stroke(path,w){
       for(let i=1;i<path.length;i++){
@@ -61929,8 +62073,7 @@ function createRites(scene) {
     const h=hole?.46:.12,p=o.clone().addScaledVector(up,r*h)
     const q=ease(u*1.66), intensity=1-sat(u*1.69)
     if(e.ground){
-      paper.flare(e,u,mark,noise,(loc,w,col,b)=>put(gems,loc,w,w*1.4,w,col,up,b))
-      glow(p,r*1.22,light,intensity*.58)
+      return paper.flare(e,u,mark,noise)
     }else{
       if(!hole){
         glow(p,r*(.88+q),body,intensity*.91)
@@ -62066,7 +62209,7 @@ function createRites(scene) {
   const ground={
     burst:(kind,o,r,normal)=>burst(kind,o,r,normal,true),
     bolt:(a,b,kind,width,delay)=>bolt(a,b,kind,width,delay,true),
-    brush:paper.brush, dryMarks:paper.dryMarks
+    pulp:paper.pulp, pool:paper.pool, brush:paper.brush, dryMarks:paper.dryMarks
   }
   return {update,burst,bolt,orb,trail,clear,ground}
 }
@@ -63144,10 +63287,10 @@ function drawFoes(dt,time){
 }
 
 ;
-// A bent spine shared by the funnel, the voxel wind bands and caught objects.
+// A bent spine shared by the funnel, the flying ink and caught objects.
 const ease=q=>{const k=clamp(q);return k*k*(3-2*k)}
 const smooth=x=>1-(1-clamp(x))**3
-const ash=batch(2300,false,false),veins=batch(1250,true)
+const ash=batch(80,false,false),veins=batch(16,true)
 const funnelShadow=floorMark(softMap)
 let storm=null
 const wind=createWind()
@@ -63158,116 +63301,220 @@ function castTier(p,q){
  return !openWorld||abs(p.y-q.y)<=7&&!streetBlocked(up(p,.65),up(q,.65))
 }
 const windSeed=Array.from({length:2200},(_,i)=>({a:random()*TAU,r:random(),t:random(),d:random(),w:random(),v:random()}))
-function axis(a,h,t){
+function axis(a,h,t,out=V()){
  const f=min(1,h/8)*min(1,a.elapsed*1.9),s=a.scale
- return V(a.p.x+s*f*(sin(t*1.48-h*.16)*2.9+sin(t*.85+h*.24)*1.45),
+ return out.set(a.p.x+s*f*(sin(t*1.48-h*.16)*2.9+sin(t*.85+h*.24)*1.45),
  a.p.y+s*h,a.p.z+s*f*(cos(t*1.23-h*.14)*2.7+sin(t*.76)*1.56))
 }
-function throat(y){return 1.12+.105*y+.0036*y*y+2.4*exp(-y*1.42)}
-function funnelLayer(outside){
- const n=64,rings=108,points=new Float32Array((n+1)*(rings+1)*3),uv=[],tri=[]
- const geo=new T.BufferGeometry(),pos=new T.BufferAttribute(points,3)
- pos.setUsage(T.DynamicDrawUsage)
- for(let j=0;j<=rings;j++){
-  for(let i=0;i<=n;i++){
-   uv.push(i/n,j/rings)
-   const o=j*(n+1)+i
-   if(j&&i)tri.push(o-n-2,o-n-1,o,o-n-2,o,o-1)
+// A stroke here is a flight path in metres, sampled from the same spine
+// as the tumbling scenery. Only the width of the hairs is view-facing.
+const inkGale=(()=>{
+ let rng=17
+ const fleck=()=>((rng=Math.imul(rng,1664525)+1013904223>>>0)/4294967296)
+ const bytes=new Uint8Array(256*256*4)
+ for(let i=0;i<bytes.length;i++)bytes[i]=fleck()*256
+ const tooth=new T.DataTexture(bytes,256,256)
+ tooth.wrapS=tooth.wrapT=T.RepeatWrapping
+ tooth.magFilter=T.LinearFilter;tooth.minFilter=T.LinearMipmapLinearFilter
+ tooth.generateMipmaps=tooth.needsUpdate=true
+ const wetPaper=`
+  uniform sampler2D tooth;
+  vec4 dab(vec2 xy){return texture2D(tooth,xy*(1./256.))-.5;}
+  // A damp brush diffuses into pooled edges. Smaller pockets interrupt
+  // the pigment in the middle of the stroke as the brush runs dry.
+  vec3 bloom(vec2 xy){
+   vec3 a=dab(xy).xyz;
+   vec3 b=dab(2.7*xy+a.xy*.9).yzw;
+   vec3 c=dab(7.8*xy+b.xz*2.).zxy;
+   return a*.72+b*.46+c*.27+dab(19.*xy+c.xy).xwy*.18;
   }
+ `
+ const sheets=16,knots=138
+ const strokeSeeds=Array.from({length:sheets},()=>({a:fleck()*TAU,t:fleck(),d:fleck(),r:fleck(),v:fleck(),w:fleck()}))
+ const geo=new T.BufferGeometry(),count=sheets*knots*2
+ const channel=(g,key,n,size)=>{
+  const a=new T.BufferAttribute(new Float32Array(size*n),n)
+  g.setAttribute(key,a.setUsage(T.DynamicDrawUsage))
+  return a
  }
- geo.setIndex(tri);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setAttribute('position',pos)
- const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:!outside,
-  uniforms:{tm:{value:0},veil:{value:0}},defines:{HALO:outside?1:0},
-  vertexShader:`varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec2 p;uniform float tm,veil;
-  float hash(vec2 a){return fract(sin(dot(a,vec2(31.33,72.73)))*12373.6);}
-  float fb(vec2 a){vec2 z=floor(a),w=fract(a);w=w*w*(3.-2.*w);return mix(mix(hash(z),hash(z+vec2(1,0)),w.x),mix(hash(z+vec2(0,1)),hash(z+1.),w.x),w.y);}
-  void main(){
-   float h=p.y,theta=p.x*6.2831853;
-   // Lift the paper grain with the wind. Periodic domains keep the ribs
-   // continuous across the cylinder's seam even during the final recoil.
-   float spiral=theta-24.*h+tm*2.35+.37*sin(19.*h-1.6*tm);
-   vec2 ink=vec2(sin(spiral)*1.8,cos(spiral)*2.2+h*6.-tm*.54);
-   float wet=.53*fb(ink)+.33*fb(ink*3.1)+.14*fb(ink*10.);
-   float track=spiral+wet*.68;
-   float hairs=fb(vec2(36.*sin(track),42.*cos(track)+h*8.-tm*.72));
-   float ripple=.46*sin(track*5.+h*7.)+.25*sin(13.*track)+.17*cos(track*21.+h*9.);
-   float density=.67*wet+.31*hairs+.28*ripple;
-   float feather=1.-smoothstep(.64+.19*wet,1.,h);
-   float salt=smoothstep(.60,.83,density);
-   float band=smoothstep(.05,.66,density);
-   vec3 coal=vec3(.004,.007,.009), blueGrey=vec3(.081,.119,.127);
-   vec3 c=mix(coal,blueGrey,band*band);
-   c=mix(c,vec3(.94,.9,.78),salt*salt*.91);
-   #if HALO==1
-    // Let the city show through the dry edge. Broken flares follow the
-    // actual rotating flank rather than sitting on a camera-facing card.
-    float alpha=veil*feather*smoothstep(.38,.72,density)*(.62+.19*hairs);
-    c=mix(coal,vec3(.79,.79,.70),salt*salt);
-   #else
-    float alpha=veil*feather*(.76+.21*wet);
-   #endif
-   if(alpha<.035)discard;
-   gl_FragColor=vec4(c,alpha);
-   #include <colorspace_fragment>
-  }`})
+ const pos=channel(geo,'position',3,count),nib=channel(geo,'nib',4,count),style=channel(geo,'style',4,count)
+ const uv=[],indices=[]
+ for(let j=0;j<sheets;j++)for(let i=0;i<knots;i++){
+  const k=2*(j*knots+i)
+  uv.push(i/(knots-1),-1,i/(knots-1),1)
+  if(i)indices.push(k-2,k-1,k,k,k-1,k+1)
+ }
+ geo.setIndex(indices);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ const mat=new T.ShaderMaterial({
+  uniforms:{tooth:{value:tooth}},transparent:true,depthWrite:false,side:T.DoubleSide,
+  vertexShader:`
+   attribute vec4 nib,style;
+   varying vec2 p;
+   varying vec4 dye;
+   void main(){
+    p=uv;dye=style;
+    vec4 v=modelViewMatrix*vec4(position,1.);
+    vec3 d=mat3(modelViewMatrix)*nib.xyz;
+    vec2 dir=d.xy*(-v.z)+d.z*v.xy;
+    // Fade the width as a stroke points directly into the lens.
+    v.xy+=vec2(-dir.y,dir.x)/max(.001+.16*length(v.xyz),length(dir))*uv.y*nib.w;
+    dye.w*=smoothstep(.45,2.25,-v.z);
+    gl_Position=projectionMatrix*v;
+   }
+  `,
+  fragmentShader:wetPaper+`
+   varying vec2 p;
+   varying vec4 dye;
+   void main(){
+    vec2 coord=vec2(p.x*16.-dye.z,p.y*3.5)+dye.xy*65.;
+    vec3 grain=bloom(coord);
+    float hair=p.y+.28*grain.r+.11*grain.b;
+    vec3 dry=dab(vec2(coord.x*.26,hair*19.+dye.x*29.)).rgb;
+    vec3 fine=dab(vec2(coord.x,hair*75.+dye.y*36.)).rgb;
+    float split=1.4*dry.x+.71*fine.y+.49*grain.y;
+    float margin=.52-abs(hair)+.52*grain.b+.67*dry.y+.28*fine.z;
+    float pool=smoothstep(-.17,.19,margin);
+    float drag=1.-smoothstep(.06,.42,split+.26*abs(hair));
+    float alpha=dye.w*pool*(.048+.952*drag)*smoothstep(.0,.085,p.x);
+    if(dye.y>.5)alpha*=smoothstep(-.23,.31,grain.x+.42*dry.r+.36*fine.y);
+    if(alpha<.02)discard;
+    float milk=smoothstep(-.15,.51,.57*grain.y+split*.58+.35*hair);
+    vec3 c=mix(vec3(.002,.004,.006),vec3(.31,.36,.35),milk*milk);
+    if(dye.y>.5)c=mix(vec3(.45,.52,.5),vec3(.98,.93,.83),.76+grain.z*.42);
+    gl_FragColor=vec4(c,alpha);
+    #include <colorspace_fragment>
+   }
+  `})
  mat.forceSinglePass=true
- const mesh=new T.Mesh(geo,mat);mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=outside?4:1;scene.add(mesh)
- return function(a,span,height,alpha){
-  mesh.visible=!!a&&alpha>.02;if(!mesh.visible)return
-  const t=a.elapsed
-  mat.uniforms.tm.value=t;mat.uniforms.veil.value=alpha
-  let k=0
-  for(let j=0;j<=rings;j++){
-   const h=j/rings*height,m=axis(a,h,t),radius=throat(h)*a.scale*span*(outside?1.55:1)
-   for(let i=0;i<=n;i++){
-    const v=i*TAU/n,phi=3*v-h*1.1+5.2*t
-    const r=radius*(1+.115*sin(phi)+.086*cos(2*v-.67*h+t*3)+.042*sin(phi*3))
-    pos.setXYZ(k++,m.x+r*sin(v),m.y,m.z+r*cos(v))
+ const skin=new T.Mesh(geo,mat)
+ skin.visible=skin.frustumCulled=false;skin.renderOrder=5;scene.add(skin)
+
+ // Each pool of diluted ink leaves tiny satellite drops and an uneven,
+ // darker tide line. A second pass adds the spots flung out of the vortex.
+ function drops(n,order){
+  const g=new T.PlaneGeometry()
+  g.setAttribute('stain',new T.InstancedBufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage))
+  const m=new T.InstancedMesh(g,new T.ShaderMaterial({
+   transparent:true,depthWrite:false,uniforms:{tooth:{value:tooth}},
+   vertexShader:`
+    attribute vec4 stain;
+    varying vec4 dye;
+    varying vec2 p;
+    void main(){
+     p=2.*uv-1.;
+     dye=stain;
+     vec4 v=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.);
+     v.xy+=mat2(instanceMatrix[0].xy,instanceMatrix[1].xy)*p;
+     dye.w*=smoothstep(.45,2.25,-v.z);
+     gl_Position=projectionMatrix*v;
+    }
+   `,fragmentShader:wetPaper+`
+    varying vec4 dye;
+    varying vec2 p;
+    void main(){
+     vec3 f=bloom(p*3.+dye.xy*52.);
+     float pool=length(p)+.39*f.x+.095*f.z;
+     float rim=smoothstep(.44,.59,pool)*(1.-smoothstep(.6,.65,pool));
+     float a=(1.-smoothstep(.36,.72+.09*f.z,pool))*.79+.56*rim;
+     a+=smoothstep(.4,.46,f.y)*(1.-smoothstep(.62,.93,pool));
+     float opacity=clamp(dye.w*a,0.,1.);
+     if(opacity<.018)discard;
+     vec3 dark=vec3(.004,.008,.009)+vec3(.018,.021,.025)*max(0.,f.z+.3-rim);
+     vec3 c=dye.z<.29?dark:(dye.z<.7?vec3(.87,.84,.76):vec3(.66,.033,.006));
+     gl_FragColor=vec4(c,opacity);
+     #include <colorspace_fragment>
+    }
+   `
+  }),n)
+  m.frustumCulled=m.visible=false;m.renderOrder=order;m.count=0
+  m.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  scene.add(m)
+  const matrix=new T.Matrix4()
+  return {
+   begin(){m.visible=false;m.count=0},
+   dab(p,r,ratio,a,q,tone,strength){
+    if(r<=.001||strength<.01||m.count>=n)return
+    const dx=r*cos(a),dy=r*sin(a)
+    matrix.set(dx,-dy*ratio,0,p.x,dy,dx*ratio,0,p.y,0,0,1,p.z,0,0,0,1)
+    g.attributes.stain.setXYZW(m.count,q.r,q.t,tone,strength)
+    m.setMatrixAt(m.count++,matrix)
+   },
+   end(){
+    if(!m.count)return
+    m.visible=true
+    for(const a of [m.instanceMatrix,g.attributes.stain]){
+     a.clearUpdateRanges();a.addUpdateRange(0,m.count*a.itemSize);a.needsUpdate=true
+    }
    }
   }
-  pos.needsUpdate=true
  }
-}
-const coreShell=funnelLayer(false),haze=funnelLayer(true)
-const windPen=fx.ground.brush(2200,5)
-function paintWhorl(a,span,height,strength){
- const u=a.elapsed,s=a.scale,pen=windPen.stroke
- // Several separated swaths wrap the moving spine. Their thick heads
- // catch at street level before they taper and curl away at the crown.
- for(let j=0;j<16;j++){
-  const angle=j*2.40-u*(2.51+.13*cos(j)),local=(j*.618+u*.18)%1
-  const low=j<5
-  const y0=low?.1+.47*j:local*24
-  if(y0>=height)continue
-  const reach=min(height-y0,low?3.1+1.8*sin(j+u*.7):6.5+.26*j)
-  const k=strength*ease(reach*.65)*(low?1:ease(7*local)*ease(6*(1-local)))
-  const at=(t,extra=0)=>{
-   const y=y0+t*reach, v=angle+t*(low?4.86:5.42)+.17*sin(3*t+j)
-   const r=span*s*(throat(y)*(1.34+.12*cos(j+2*t))+(low?4.86*(1-t)**2:.84+cos(j))+.15*sin(v*3)+extra)
-   const m=axis(a,y,u)
-   m.x+=sin(v)*r;m.z+=cos(v)*r
-   return m
+ const clouds=drops(78,3),spatter=drops(1372,6)
+ const path=Array.from({length:knots},()=>V()),tangent=V(),drop=V(),widths=new Float32Array(knots)
+ function begin(){
+  skin.visible=false;clouds.begin();spatter.begin()
+ }
+ function draw(a){
+  const s=a.scale,t=a.elapsed,end=a.time
+  const lift=smooth(t/.76),strength=smooth(t/.23)
+  // Pull tight, hesitate at the crest, then drive the ink down into the
+  // paving. Keep the brush wet right through the frame before impact.
+  const gather=ease((.6-end)/.29),fall=clamp((.32-end)/.32)**2
+  const height=(.01+34*lift)*(1+.14*gather)*(1-.966*fall)
+  const span=(.21+.79*lift)*(1-.39*gather+.54*fall)
+  const sweep=t+.21*gather+.25*fall
+  let idx=0
+  for(let j=0;j<sheets;j++){
+   const q=strokeSeeds[j],white=j===6||j===11||j===14
+   const sweepUp=j<9,groundStroke=j>=13
+   const root=j===0||j===1, angle=j*2.4-sweep*(2.22+.45*q.r)
+   const fade=strength*(white? .8:root?1:.51+.38*q.d)
+   for(let i=0;i<knots;i++){
+    const v=i/(knots-1),w=1-v
+    const h=height*(sweepUp?v**2.03:groundStroke? .014+v*v*(.04+.07*q.d):v**1.45*(.31+.34*q.t))
+    const turn=groundStroke?2.66*v:(h*.36+v*3.22)
+    const phi=angle+turn+.147*sin(turn*1.28+2*q.a+t*.56)
+    const foot=(groundStroke?8.9:root?2.3:2.7+5.2*q.w)*exp(-h*(groundStroke? .71:1.29))
+    const lobe=(1+.22*sin(5*v+j+t*1.27)+.16*sin(turn+t+q.a))
+    const core=(root? .38:sweepUp? .86+q.v:1.8+2.2*q.v)+h*(.13+.064*q.r)
+    const radius=s*span*(core*lobe+foot)*(groundStroke? .91-.7*v:1)
+    const p=axis(a,h,t,path[i])
+    p.x+=sin(phi)*radius;p.z+=cos(phi)*radius
+    if(groundStroke)p.y+=s*(.33+.24*sin(2*phi))*(1-v)
+    const pressure=(.55+.51*sin(PI*v)+.21*sin(v*17+j+t*.7))
+    widths[i]=s*span*pressure*(root?2.28:white? .73:groundStroke? .72:.86+q.v*.89)*
+     (1+h*.057)*sqrt(max(0,sin(PI*v)))*(.57+1.37*w)
+   }
+   for(let i=0;i<knots;i++){
+    const p=path[i],k=idx++,l=idx++
+    tangent.subVectors(path[min(knots-1,i+1)],path[max(0,i-1)]).normalize()
+    pos.setXYZ(k,p.x,p.y,p.z);pos.setXYZ(l,p.x,p.y,p.z)
+    nib.setXYZW(k,tangent.x,tangent.y,tangent.z,widths[i]);nib.copyAt(l,nib,k)
+    style.setXYZW(k,q.t,white? .72:q.d*.49,sweep*(1.51+.37*q.v),fade);style.copyAt(l,style,k)
+   }
   }
-  const w=(low?.26+.22*(j%2):.32+.014*y0)*s*k
-  pen(47,t=>at(t),w,j%3===1?0x172a2c:0x050d10,.94*k,j%2===1)
-  pen(47,t=>at(t,.17+.12*sin(t*7)),w*(j%3?.18:.33),j%4?0xfffae0:0xe6ad54,.84*k,true)
-  if(j%2===0)pen(34,t=>at(t,.57),w*.14,j%4===0?0xb6240b:0x0c1717,.94*k)
- }
- // The trailing edge of the wash skims the wet stones, broken into arcs.
- for(let j=0;j<5;j++){
-  const b=j*2.4-u*1.62,r0=s*span*(6.5+.68*j)
-  const line=(q,edge=0)=>{
-   const b1=b+3.4*q,r=r0*(1-.56*q)+edge*s
-   return V(a.p.x+cos(b1)*r,a.p.y+s*(.02+.56*q*q+.09*sin(13*q+j)),a.p.z+sin(b1)*r)
+  pos.needsUpdate=nib.needsUpdate=style.needsUpdate=true
+  skin.visible=true
+  for(let j=0;j<1450;j++){
+   const q=windSeed[j],wash=j<78,low=j%3===0||wash
+   const phase=(q.t+t*(low? .54:.26)*(.69+.41*q.r))%1
+   const h=(low?phase*height*(.11+.17*q.d):phase*height)+.07
+   const angle=q.a-sweep*(2.12+.74*q.v)+h*.34
+   const d=wash? .69+q.w*3.15:1.24+q.r*4.14
+   const r=s*span*(d+.19*h+exp(-h*.65)*q.v*8.9)
+   const m=axis(a,h,t,drop)
+   m.x+=sin(angle)*r;m.z+=cos(angle)*r
+   const fade=strength*ease(phase*10)*ease(6*(1-phase))
+   const size=s*span*(wash? .98+q.w*2.13:(.029+.28*q.w**6)*(1+.046*h)*(j%7===0? .7:1))
+   const tone=wash?0:j%87===0?1:j%7===0? .5:0
+   ;(wash?clouds:spatter).dab(m,size,wash? .71:.37+.62*q.d,angle+.62,q,tone,fade*(wash? .38:1.4))
   }
-  pen(34,t=>line(t),.18*s*strength,0x09181a,.82*strength)
-  pen(34,t=>line(t,.09),.043*s*strength,j===2?0xefa33e:0xfffcda,.85*strength)
+  clouds.end();spatter.end()
+  return span
  }
- windPen.end()
-}
+ return {begin,draw}
+})()
 function animateWind(dt,t,tip){
- windPen.begin()
+ inkGale.begin()
  ash.begin();veins.begin()
  const a=storm?.id==='wind'?storm:null
  funnelShadow.visible=!!a
@@ -63278,30 +63525,12 @@ function animateWind(dt,t,tip){
    ;(i%6?ash:veins).put(tip.x+r*sin(f),tip.y+r*.5*sin(1.5*f),tip.z+r*.65*cos(f),k,k,k*(1+2*b.d),i%6?[0x152327,0xb4210e,0xb54e12,0x186772][spellIndex]:spellBook[spellIndex].color,f,f*.7,f*.9)
   }
  }
- if(!a){coreShell(null);haze(null);ash.end();veins.end();return}
+
+ if(!a){ash.end();veins.end();return}
+ const span=inkGale.draw(a)
  const u=a.elapsed,end=a.time,s=a.scale
- const grow=smooth(u/.86),fade=ease(end/.58),span=(.2+.8*grow)*(.22+.78*fade)
- const height=(.01+36*smooth(u/1.03))*(.19+.81*ease(end/.63))
- const strength=fade*smooth(u/.34)
- coreShell(a,span,height,strength);haze(a,span,height,strength)
- paintWhorl(a,span,height,strength)
- funnelShadow.position.copy(a.p);funnelShadow.position.y=spellDeck(a.p)+.081;funnelShadow.scale.setScalar(20*s*span)
- funnelShadow.material.opacity=strength
- for(let i=0;i<windSeed.length;i++){
-  const q=windSeed[i],low=i>1500,cloud=i>1870
-  const prog=(q.t+u*(low?.43:.19)*(.75+q.v*.63))%1
-  const h=low?.15+prog*(cloud?3:7):prog*32
-  if(h>height)continue
-  const m=axis(a,h,u)
-  const j=cloud||i%7===0,k=i%6===1
-  const ang=q.a-u*(1.7+q.v*1.3)+h*.51
-  const r=s*(low?(1+q.r*7.2)*(1-prog*.62):throat(h)*(j?1.33+q.r*1.16:1+q.r*.27))*span
-  const w=.8*strength*s*(low?.032+.103*q.w:(.029+.092*q.w)*(1+h*.033))*(cloud?1.43:j?.46:1)
-  const c=k?(i%5?0xede6ce:0xe8a642):cloud?[0x061519,0x182429,0x4b5a54,0x2b3635][i%4]:
-   j?[0x0b1419,0x524b3c,0x11191b,0xba250c,0x314343][i%5]:[0x0b1112,0x111718,0x0e1314,0x223033,0x3a4040,0x030708,0x0e1415][i%7]
-  const streak=k||(!j&&q.d>.4)
-  ;(k?veins:ash).put(m.x+r*sin(ang),m.y,m.z+r*cos(ang),w*(streak?2.5:1),w*(k?.12:.78),w*(k?.32:.86),c,j?q.a+u:0,ang,j?q.d*2+u*2:-.15)
- }
+ funnelShadow.position.copy(a.p);funnelShadow.position.y=spellDeck(a.p)+.081
+ funnelShadow.scale.setScalar(19*s*span);funnelShadow.material.opacity=smooth(u/.33)
  if(u>a.arc&&end>.42){
   const h=range(6,13),v=axis(a,h,u),b=axis(a,1,u)
   v.x+=range(-3.4,3.4)*s;v.z+=range(-2,2)*s
@@ -63383,10 +63612,10 @@ function collapse(a){
 }
 
 ;
-// 朱羽令. The aperture, trails and flying ink share the original volley clock.
-// A brush follows the shaft through space, leaving an imprint on the deck.
+// 墨云 · 朱雨. All paint is anchored in the scene, including the wet impressions.
+// A separate pigment seed keeps the volley sequence independent of the brush.
 const bloodArt=(()=>{
- const gold=0xffde92,scarlet=0xf33c15,ruby=0x9d1713,ink=0x11171b
+ const paper=0xfff5e5,scarlet=0xc32a12,ruby=0x7d160d,ink=0x091318
  const rand=n=>{const k=sin(172.38*n+.32)*5927.73;return k-Math.floor(k)}
  const dir=V(),at=V(),top=V(),low=V(),yAxis=V(0,1,0),quat=new T.Quaternion()
  const scale=V(),matrix=new T.Matrix4()
@@ -63403,28 +63632,24 @@ const bloodArt=(()=>{
    c.set(hex);pos.push(...a,...b,...d)
    for(let k=0;k<3;k++)col.push(c.r,c.g,c.b)
   }
-  // Pierced swallowtail blade, bamboo shaft, chased brass bindings.
-  // Both cutting edges and split feathers are modelled in the round.
+  // Slender broadhead, split silk and a sliver of unpainted steel.
   for(let j=0;j<4;j++){
    const angle=j*PI/2
    const p=(y,x,z=0)=>[x*cos(angle)-z*sin(angle),y,x*sin(angle)+z*cos(angle)]
-   const tip=p(0,0),wing=p(.306,1.1),ridge=p(.185,.04,.24),heel=p(.228,0)
-   triangle(tip,ridge,wing,j%2?ruby:scarlet)
-   triangle(wing,ridge,heel,ink)
-   triangle(tip,wing,p(.22,.89),j%2?gold:ink)
-   const shaft=[[.11,.18,ink],[.218,.24,gold],[.242,.22,ruby],[.292,.14,ink],
-    [.692,.115,scarlet],[.74,.17,gold],[.757,.16,ink],[.972,.12,scarlet],[1,.16]]
+   const tip=p(0,0),spine=p(.18,.20,.09),blade=p(.26,.62),heel=p(.232,.03)
+   triangle(tip,spine,blade,j%2?ink:ruby)
+   triangle(spine,blade,heel,ink)
+   triangle(tip,p(.227,.476),blade,j%2?scarlet:paper)
+   const shaft=[[.092,.091,ink],[.24,.137,ruby],[.28,.114,ink],[.724,.076,scarlet],[.748,.09,ink],[1,.031]]
    for(let k=0;k<shaft.length-1;k++){
     const [y,r,c]=shaft[k],[h,d]=shaft[k+1]
     triangle(p(y,r),p(y,0,r),p(h,d),c)
     triangle(p(y,0,r),p(h,0,d),p(h,d),c)
    }
-   const wingA=p(.72,.07),wingB=p(1.04,.95),wingC=p(.937,.08)
-   triangle(wingA,wingB,wingC,j%2?ink:0x331713)
-   triangle(wingA,p(.89,.71),wingB,ink)
-   triangle(wingA,p(.92,.58),p(.81,.39),scarlet)
-   triangle(wingC,p(1.07,.77),p(.985,.62),ruby)
-   triangle(wingC,p(1.05,.42),p(1.02,.49),ink)
+   for(let k=0;k<3;k++){
+    const y=.63+.064*k
+    triangle(p(y,0),p(y+.27+.017*k,.51-.1*k),p(y+.156,.05),j%2&&k===0?ruby:ink)
+   }
   }
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('color',new T.Float32BufferAttribute(col,3))
@@ -63439,159 +63664,160 @@ const bloodArt=(()=>{
   matrix.compose(tip,quat,scale.set(r,len,r))
   arrows.setMatrixAt(arrows.count++,matrix)
  }
- // Pigments are laid once on transparent paper, without touching the game's RNG.
- const soot='#10181b',red='#ed3013',rust='#8c1811',paper='#fff2c5'
- function pigment(size,paint){
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=size
-  const c=canvas.getContext('2d')
-  c.translate(size/2,size/2);c.scale(size/1024,size/1024)
-  c.lineJoin=c.lineCap='round'
-  function dot(x,y,r,h,color,a=1){
-   c.fillStyle=color;c.globalAlpha=a;c.beginPath();c.ellipse(x,y,r,h,0,0,TAU);c.fill();c.globalAlpha=1
-  }
-  function line(color,width,path,a=1){
-   c.strokeStyle=color;c.lineWidth=width;c.globalAlpha=a;c.stroke(new Path2D(path));c.globalAlpha=1
-  }
-  paint(c,dot,line)
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
-  return map
+ // Tiled noise has independent washes at four scales. Distort the fibres
+ // in cloud space so their edges bleed as the body of paint spreads.
+ const grit=(()=>{
+  const bytes=new Uint8Array(128*128*4)
+  for(let i=0;i<bytes.length;i++)bytes[i]=rand(7913+i)*256
+  const tex=new T.DataTexture(bytes,128,128)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true
+  return tex
+ })()
+ function wash(count,pool,order){
+  const g=new T.PlaneGeometry(),density=new T.InstancedBufferAttribute(new Float32Array(count*3),3)
+  g.setAttribute('charge',density.setUsage(T.DynamicDrawUsage))
+  const m=instances(g,new T.ShaderMaterial({
+   transparent:true,depthWrite:false,side:T.DoubleSide,
+   defines:{PUDDLE:pool?1:0},uniforms:{grit:{value:grit}},
+   vertexShader:`attribute vec3 charge;
+    varying vec2 coord;
+    varying vec3 wet;
+    void main(){
+     wet=charge;coord=uv*2.-1.;
+     gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+    }`,
+   fragmentShader:`uniform sampler2D grit;
+    varying vec2 coord;
+    varying vec3 wet;
+    vec4 grain(vec2 p){return texture2D(grit,p*.0078125)-.5;}
+    void main(){
+     vec2 q=coord;
+     float r=length(q);
+     if(r>1.12)discard;
+     vec2 off=vec2(wet.y*347.,wet.y*457.);
+     vec4 lo=grain(off+q*3.);
+     vec4 detail=grain(off+q*9.+lo.xy*1.5);
+     vec4 lace=grain(off+q*31.+detail.zw*3.);
+     float gritEdge=grain(off+q*90.).b;
+     vec2 bleed=lo.rg*.36+detail.gb*.19+lace.zw*.112;
+     float d=length(q+bleed)+gritEdge*.063;
+     float k=1.-smoothstep(.165,.8,d);
+     float rim=smoothstep(.013,.11,k)*(1.-smoothstep(.13,.28,k));
+     float v=clamp(.17+.39*lo.a+.36*detail.x+.31*lace.y+.24*gritEdge,0.,1.);
+     float strata=.36*floor(4.*v)*.25+.64*v;
+     float red=wet.z;
+     #if PUDDLE==1
+      float fleck=step(.63,v)*smoothstep(.82,.83,1.-abs(d-.77));
+      k=max(k,fleck);
+      vec3 charcoal=mix(vec3(.003,.008,.009),vec3(.072,.086,.089),strata);
+      vec3 cinnabar=mix(vec3(.108,.005,.003),vec3(.72,.041,.009),strata+.3);
+      vec3 col=mix(charcoal,cinnabar,red*smoothstep(.24,.91,k+.85*detail.r));
+      float alpha=(k*.93+rim*.49)*wet.x;
+     #else
+      float streak=grain(off+q*vec2(116.,2.3)).r;
+      float trail=step(.345,streak)*(.46+detail.g)*smoothstep(.02,.55,k+.44*detail.z)*smoothstep(.10,.65,-q.y);
+      vec3 charcoal=mix(vec3(.001,.003,.004),vec3(.37,.385,.352),strata*strata);
+      vec3 cinnabar=mix(vec3(.085,.006,.003),vec3(.64,.05,.016),strata);
+      vec3 col=mix(charcoal,cinnabar,red);
+      float alpha=(k*(.97-.46*strata)+rim*.23+.6*trail)*wet.x;
+     #endif
+     alpha*=1.-smoothstep(.82,1.,r);
+     if(alpha<.012)discard;
+     gl_FragColor=vec4(col,clamp(alpha,0.,1.));
+     #include <colorspace_fragment>
+    }`
+  }),count)
+  m.renderOrder=order
+  return m
  }
- function brushCircle(c,dot,line){
-  // Each pass starts wet, then fans out into dry, broken bristles.
-  function stroke(angle,length,r,width,color,seed){
-   for(let j=0;j<44;j++){
-    const rib=rand(seed+j)-.5,span=length*(.59+.43*rand(seed+51+j))
-    c.globalAlpha=j===0?.57:.21+rand(seed+41+j)*.58
-    c.strokeStyle=color;c.lineWidth=j===0?width*.48:1+rand(seed+79+j)*width*.138
-    c.beginPath()
-    for(let i=0;i<=64;i++){
-     const t=i/64,a=angle+span*t+rib*.046
-     const d=r+15*sin(4*a+seed)+25*t*t+width*(
-      rib*(.79+.25*sin(13*t)+.6*t)+.023*sin(6*i+seed+j)+.041*cos(22*t+j))
-     const x=d*cos(a),y=d*sin(a)
-     if(i===0||t>.75&&rand(i+seed+j)>.85)c.moveTo(x,y)
-     else c.lineTo(x,y)
-    }
-    c.stroke()
+ const clouds=wash(22,false,2),pools=wash(192,true,1)
+ function blot(m,seed,opacity,red){
+  const i=m.count
+  if(i>=m.instanceMatrix.count||opacity<.01)return
+  m.setMatrixAt(i,matrix)
+  m.geometry.attributes.charge.setXYZ(i,opacity,seed,red)
+  m.count++
+ }
+ // Each stroke includes a dense dragging heel, a split brush point and
+ // tiny droplets beyond the leading edge. Paint once at module creation.
+ function nib(){
+  const c=document.createElement('canvas')
+  c.width=192;c.height=512
+  const g=c.getContext('2d')
+  g.strokeStyle=g.fillStyle='#fff'
+  for(let i=0;i<96;i++){
+   const hair=rand(i+112)-.5,bend=rand(i)*8,tip=.36+.62*rand(i+44)
+   g.lineWidth=i<22?8:1+4*rand(i+58)
+   g.globalAlpha=.13+.67*rand(i+59)
+   g.beginPath()
+   for(let n=0;n<=24;n++){
+    const t=n/24*tip
+    const x=97+hair*(.32+sin(PI*sqrt(t))*.9)*(1-t*.66)*109+14*sin(t*3+bend)+2*rand(n+i)
+    g.lineTo(x,497-t*491-16*rand(i))
    }
-   c.globalAlpha=1
+   g.stroke()
   }
-  stroke(-.65,4.06,424,72,soot,43)
-  stroke(2.34,3.62,409,62,red,15)
-  stroke(-.29,3.54,265,36,red,18)
-  stroke(2.52,3.78,265,37,soot,62)
-  for(let j=0;j<480;j++){
-   const a=TAU*rand(j+290),r=223+rand(j+2)*274
-   const w=.7+7*rand(j+73)**5
-   dot(cos(a)*r,sin(a)*r,w,w*(.5+rand(j+6)),j%3?soot:red,.4+rand(j+1)*.6)
+  g.globalCompositeOperation='destination-out'
+  for(let i=0;i<64;i++){
+   const x=96+(rand(i+84)-.5)*104
+   g.globalAlpha=.3+.7*rand(i+57)
+   g.lineWidth=.3+rand(i+9)*2
+   g.beginPath();g.moveTo(x,79);g.quadraticCurveTo(x+12,256,x*.85+16,494);g.stroke()
   }
-  // Dry gaps in the heavy stroke leave the paper showing through.
-  c.globalCompositeOperation='destination-out'
-  for(let i=0;i<117;i++){
-   const r=(i%3?425:258)+73*(rand(i+4)-.5)
-   const a=TAU*rand(i+31)
-   c.beginPath();c.arc(0,0,r,a,a+.16+.81*rand(i+48))
-   c.lineWidth=.45+2.54*rand(i);c.strokeStyle='rgba(0,0,0,.59)';c.stroke()
+  g.globalCompositeOperation='source-over'
+  for(let j=0;j<110;j++){
+   const r=.42+4.8*rand(j+33)**5
+   g.globalAlpha=.3+.7*rand(j+38)
+   g.beginPath();g.ellipse(12+168*rand(j+442),10+491*rand(j+771),r,r*(1+rand(j)),.1,0,TAU);g.fill()
   }
-  c.globalCompositeOperation='source-over'
-  // Nested auspicious clouds, alternating red lacquer and ivory.
-  for(let i=0;i<8;i++){
-   c.rotate(PI/4);c.save();c.translate(0,-331)
-   const cloud='M-116 9 Q-75 7 -59 -11 C-45 -26 -31 -29 -20 -18 C-20 -48 29 -49 40 -17 C60 -28 79 -5 65 8 Q75 17 108 17 Q83 29 43 20 C17 10 3 40 -25 19 Q-52 4 -116 9'
-   line(soot,17,cloud);line(i%2?paper:red,10,cloud)
-   line(i%2?red:soot,9,'M-13 5 C-27 -15 10 -29 20 -8 Q24 7 6 2')
-   c.restore()
-  }
+  return new T.CanvasTexture(c)
  }
- function command(c,dot,line){
-  // Carved 雨 seal. Its face stays upright as the brush circle turns.
-  const rim='M-310 -320 L-37 -311 L184 -326 L319 -330 L327 -83 L314 282 L303 320 L212 324 L-45 314 L-324 312 L-327 242 L-319 64 L-328 -247 Z'
-  c.fillStyle=red;c.fill(new Path2D(rim));line(rust,43,rim);line(paper,16,rim)
-  line(paper,41,'M-231 -219 Q-62 -214 228 -237 M-226 221 Q-213 51 -218 -106 Q-22 -124 212 -130 Q219 -24 212 199 Q209 219 143 212 M-6 -212 Q5 -53 -3 226')
-  for(let i of [-1,1])for(let y of [-46,79]){
-   c.beginPath();c.moveTo(i*109-37,y+7);c.quadraticCurveTo(i*109,y+24,i*109+39,y+31);c.lineWidth=44;c.stroke()
-  }
-  c.globalCompositeOperation='destination-out'
-  for(let i=0;i<850;i++){
-   const r=2+rand(i)*20
-   dot(rand(i+151)*680-340,rand(i+947)*680-340,r,.32*r,soot,.61)
-  }
- }
- function dryTip(c,dot){
-  // The root of the mark swells under pressure, then fans out and
-  // breaks into individual hairs as the brush lifts away.
-  for(let i=0;i<75;i++){
-   const f=rand(i+96)-.5,s=rand(i+699)
-   c.strokeStyle=i>69?paper:i<29?soot:i<38?rust:red
-   c.globalAlpha=.3+.66*s;c.lineWidth=i<19?52:i<65?6+15*s:2+7*s
-   c.beginPath()
-   const n=10+Math.floor(17*rand(i+73))
-   for(let k=0;k<=n;k++){
-    const t=k/27
-    const spread=545*(.45+sin(PI*t)**.53*.62)*(1-.92*t)
-    const x=spread*f+346*t*t-111+11*rand(k+77*i)
-    c.lineTo(x,427-828*t+72*rand(i+77))
-   }
-   c.stroke()
-  }
-  for(let i=0;i<85;i++){
-   const r=3+37*rand(i+4)**4
-   dot(838*rand(i+64)-402,866*rand(i+73)-441,r,r*(.7+rand(i+2)),i%2?soot:red)
-  }
- }
- function splat(c,dot){
-  for(let i=0;i<180;i++){
-   const t=rand(i+19),x=(rand(i+156)-.5)*110,y=(rand(i+325)-.5)*150
-   c.rotate(rand(i+73)*TAU)
-   const col=i%3===1?red:i%4?soot:rust
-   dot(x,y,33+85*t,62+134*t,col,.28+.42*rand(i))
-   dot(0,184+242*t,4+26*rand(i+18)**3,6+38*rand(i+88)**3,col,.73)
-   if(i%5)continue
-   c.strokeStyle=col;c.lineWidth=3+24*t;c.beginPath();c.moveTo(0,42)
-   c.lineTo(0,234+108*t);c.stroke()
-  }
- }
- let sigil,stamp,brush,pools,waves
- function artwork(){
-  function wash(map){
-   return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide})
-  }
-  function sheet(map,order){
-   const m=new T.Mesh(diskGeom,wash(map))
-   m.material.forceSinglePass=true;m.renderOrder=order;m.visible=false;scene.add(m)
-   return m
-  }
-  const ring=pigment(1024,brushCircle)
-  sigil=sheet(ring,3)
-  stamp=sheet(pigment(256,command),4)
-  waves=Array.from({length:4},()=>sheet(ring,2))
-  brush=instances(new T.PlaneGeometry().translate(0,.5,0),wash(pigment(256,dryTip)),512)
-  pools=instances(diskGeom,wash(pigment(256,splat)),160)
-  brush.renderOrder=4;pools.renderOrder=1
- }
- function clear(){
-  arrows.count=0;arrows.visible=false
-  if(!sigil)return
-  sigil.visible=stamp.visible=brush.visible=pools.visible=false
-  for(const m of waves)m.visible=false
-  brush.count=pools.count=0
- }
- // A calligraphic taper on a plane along the flight or splash trajectory.
- const warm=new T.Color(0xffffff),smoke=new T.Color(0x25393b)
+ const brush=instances(new T.PlaneGeometry().translate(0,.5,0),new T.MeshBasicMaterial({
+  map:nib(),side:T.DoubleSide,transparent:true,depthWrite:false
+ }),1100)
+ brush.renderOrder=5
+ const tint=new T.Color()
  const axisX=V(),axisY=V(),axisZ=V()
- function flick(p,q,w,black=false){
-  if(w<.005||brush.count>=brush.instanceMatrix.count)return
+ function flick(p,q,w,c){
+  if(w<.001||brush.count>=brush.instanceMatrix.count)return
   axisY.subVectors(q,p);axisZ.subVectors(camera.position,p)
   axisX.crossVectors(axisY,axisZ)
   if(axisX.lengthSq()<1e-7)return
   axisX.normalize().multiplyScalar(w)
   axisZ.crossVectors(axisX,axisY).normalize()
   matrix.makeBasis(axisX,axisY,axisZ);matrix.setPosition(p)
-  brush.setColorAt(brush.count,black?smoke:warm)
+  brush.setColorAt(brush.count,tint.setHex(c))
   brush.setMatrixAt(brush.count++,matrix)
  }
+ // The broken ends of brush strokes shed a few ink drops, drawn in one
+ // batch. Vary the axis of the nib with the impact instead of the frame.
+ const flecks=(()=>{
+  const c=document.createElement('canvas');c.width=c.height=128
+  const g=c.getContext('2d');g.fillStyle='#fff';g.translate(64,64)
+  for(let j=0;j<80;j++){
+   const angle=rand(978+j)*TAU,r=rand(44+j)**2
+   g.globalAlpha=.45+rand(213+j)*.55
+   g.beginPath();g.arc(cos(angle)*r*58,sin(angle)*r*58,1+19*(1-r)**6*rand(302+j),0,TAU);g.fill()
+  }
+  const m=instances(diskGeom,new T.MeshBasicMaterial({
+   map:new T.CanvasTexture(c),transparent:true,depthWrite:false,side:T.DoubleSide
+  }),480)
+  m.renderOrder=6;return m
+ })()
+ function speck(p,angle,r,red){
+  if(r<.004||flecks.count>=flecks.instanceMatrix.count)return
+  matrix.makeRotationFromQuaternion(camera.quaternion)
+  matrix.multiply(flatten.makeRotationZ(angle))
+  matrix.scale(scale.set(r,r*1.26,1));matrix.setPosition(p)
+  flecks.setMatrixAt(flecks.count,matrix)
+  flecks.setColorAt(flecks.count++,tint.setHex(red?scarlet:ink))
+ }
+ const layers=[arrows,brush,pools,clouds,flecks]
+ function clear(){
+  for(const m of layers){m.visible=false;m.count=0}
+ }
  function init(a){
-  if(!sigil)artwork()
   clear()
   const count=[3,7,12][a.level],height=3.6+7.9*a.scale
   const axis=a.dir.clone().setY(0).normalize()
@@ -63599,7 +63825,6 @@ const bloodArt=(()=>{
   const side=V(-axis.z,0,axis.x)
   const center=up(a.p,height).addScaledVector(side,-height*.42).addScaledVector(axis,height*.16)
   const north=axis.clone().multiplyScalar(.87).setY(-.493).normalize()
-  const plane=new T.Matrix4().makeBasis(side,north,V().crossVectors(side,north))
   const shots=[]
   const volleyTime=(a.life-1.18)/(count-1)
   for(let k=0;k<count;k++){
@@ -63613,7 +63838,7 @@ const bloodArt=(()=>{
      length:(j===0?5.8:2+1.85*rand(seed+11))*(.45+.55*a.scale),size:j===0?.56:.14+.11*rand(seed+2)})
    }
   }
-  a.blood={count,center,rotation:new T.Quaternion().setFromRotationMatrix(plane),shots,volleyTime,index:0}
+  a.blood={count,center,side,axis,shots,volleyTime,index:0}
   wind.cue('lift',.53*a.scale)
  }
  function strikeRing(a,last){
@@ -63647,22 +63872,46 @@ const bloodArt=(()=>{
   }
  }
  const deckRotation=new T.Matrix4().makeRotationX(-PI/2)
- function crown(m,p,r,v,w,seed,full=false){
-  if(v<=0||v>=1)return
-  const lift=sin(PI*v),size=r*(.18+.82*smooth(v)),floor=spellDeck(p)
-  m.visible=true;m.position.set(p.x,floor+.06,p.z);m.rotation.set(-PI/2,0,seed-.57*v)
-  m.scale.setScalar(2.36*size);m.material.opacity=.78*lift
-  const n=full?29:17
-  for(let j=0;j<n;j++){
-   const a=TAU*(j+rand(seed+j)*.83)/n+.19*v,x=sin(a),z=cos(a),tr=rand(j+19+seed)
-   const d=size*(.84+.16*rand(j+7)),h=w*lift*(.13+tr*1.5)
-   at.set(p.x+x*d,floor+.07,p.z+z*d)
-   // Leave space for the caster when a full-size wave catches up.
-   const clearance=ease((at.distanceTo(camera.position)-5.6)/5.1)*ease((at.distanceTo(player.p)-1.45)/2.45)
-   top.set(at.x+(x*.58+z*.36)*h,at.y+h,at.z+(z*.58-x*.36)*h)
-   top.lerp(at,1-clearance)
-   flick(at,top,w*(.155+tr*.28)*lift*clearance,j%3===0)
+ // Multiple banks drift at different heights. The centre stays thin above
+ // the target, with the near edge hanging low in the standard follow camera.
+ function ceiling(a,b,open){
+  const {elapsed:u,scale:s,radius:r}=a
+  const beat=1-ease(((u+b.volleyTime-.12)%b.volleyTime)/.34)
+  for(let j=0;j<19;j++){
+   const f=(j*.618)%1,wide=.74+.55*rand(j+84),red=j===6||j===14||j===17||j===18
+   const d=(2*f-1)*r*(.81+.12*open)+r*.085*sin(u*.66+j)
+   at.copy(a.p).addScaledVector(b.side,d-r*.2)
+   at.addScaledVector(b.axis,r*(rand(j+2)-.36)*.71)
+   at.y+=(b.center.y-a.p.y)*(.59+.34*rand(j+20))+.33*sin(j+u*1.75)*s
+   // Face the lens at each depth while retaining a vertical falloff.
+   matrix.makeRotationY(Math.atan2(camera.position.x-at.x,camera.position.z-at.z))
+   matrix.multiply(flatten.makeRotationZ(.1*sin(j*3+u*.75)-.17))
+   matrix.scale(scale.set(r*1.08*wide*(.4+.6*open),r*(red?.27:.48)*wide*(.76+.23*open+.05*beat),1))
+   matrix.setPosition(at)
+   blot(clouds,rand(j+10),open*(red?.72+.27*beat:.78),red?1:0)
   }
+ }
+ const flatten=new T.Matrix4()
+ function shower(a,b,open){
+  for(let j=0;j<326;j++){
+   const v=(rand(j+556)+a.elapsed*(1.2+rand(j+68)*1.02))%1
+   const angle=TAU*rand(j+91),radius=a.radius*sqrt(rand(j+643))
+   const dx=radius*sin(angle),dz=radius*cos(angle)
+   at.copy(b.center).addScaledVector(b.side,dx*.92).addScaledVector(b.axis,dz*.83)
+   at.y-=a.scale*2.28
+   low.copy(a.p).addScaledVector(b.side,dx).addScaledVector(b.axis,dz)
+   const f=.1*v+.9*v*v
+   top.lerpVectors(at,low,max(0,f-.12-.41*rand(j+34)))
+   low.lerpVectors(at,low,f)
+   const k=open*sin(PI*v)**.5
+   const w=(.028+.14*rand(j+26)**4)*k*(.55+.45*a.scale)
+   flick(low,top,w,j%11===0?scarlet:j%3===0?paper:ink)
+  }
+ }
+ function pool(p,w,alpha,seed,red){
+  matrix.makeRotationY(seed);matrix.multiply(deckRotation);matrix.scale(scale.set(w,.84*w,1))
+  matrix.setPosition(p.x,spellDeck(p)+.052,p.z)
+  blot(pools,rand(seed),alpha,red)
  }
  function upload(m){
   m.visible=m.count!==0
@@ -63671,78 +63920,80 @@ const bloodArt=(()=>{
   m.instanceMatrix.addUpdateRange(0,m.count*16)
   m.instanceMatrix.needsUpdate=true
   if(m.instanceColor)m.instanceColor.needsUpdate=true
+  if(m.geometry.attributes.charge)m.geometry.attributes.charge.needsUpdate=true
  }
  function draw(a){
   if(!a||!a.blood){clear();return}
   const {elapsed:u,time:left,scale:s,radius:r,blood:b}=a
   const fade=ease(left/.39),open=smooth(u/.51)*fade
-  const beat=1-smooth(((u+.05)%b.volleyTime)/.22)
-  sigil.visible=true;sigil.position.copy(b.center)
-  sigil.scale.setScalar(r*(1.94+.04*beat)*open);sigil.material.opacity=.97*open
-  sigil.quaternion.copy(b.rotation);sigil.rotateZ(-u*.43)
-  stamp.visible=true;stamp.position.copy(b.center);stamp.position.y-=r*.32
-  stamp.quaternion.setFromAxisAngle(yAxis,Math.atan2(-a.dir.x,-a.dir.z));stamp.rotateZ(.056)
-  stamp.scale.setScalar(r*(.372+.033*beat)*open);stamp.material.opacity=.99*open
-  arrows.count=brush.count=pools.count=0
-  for(const m of waves)m.visible=false
+  for(const m of layers)m.count=0
+  ceiling(a,b,open);shower(a,b,open)
   for(const q of b.shots){
    const v=u-q.impact
-   if(v< -q.dur||v>.58)continue
-   const w=q.size*(.52+.48*s)*fade
+   if(v< -q.dur||v>.74)continue
+   const w=q.size*(.52+.48*s)*fade,red=q.seed%5===0
    if(v<0){
     const f=1+v/q.dur,k=smooth(f*4)
     low.lerpVectors(q.from,q.to,f*(.49+.51*f))
     top.subVectors(q.from,q.to).normalize().multiplyScalar(q.length*k).add(low)
-    spear(low,top,w*1.28)
-    // Never paint beyond the overhead stroke, including the first frame.
-    const from=at.lerpVectors(low,top,.32)
-    top.lerpVectors(low,q.from,.88)
-    if(top.distanceToSquared(low)>from.distanceToSquared(low))flick(from,top,w*3.17*k,q.seed%4===2)
-   }else{
-    // The point stops first. Let the nock follow it into the ground
-    // before the planted shaft sinks into the ink.
-    const k=ease((.58-v)/.34),depth=smooth(v/.062)
-    top.subVectors(q.from,q.to).normalize().multiplyScalar(q.length*(1-.39*depth)*k).add(q.to)
-    spear(q.to,top,w*k*(1.28-.19*depth))
-    const f=v/.58,d=(2.5+rand(q.seed+23))*s*smooth(v/.175)*ease(1-f*f)
-    if(d>.01&&pools.count<pools.instanceMatrix.count){
-     matrix.makeRotationY(q.seed);matrix.multiply(deckRotation);matrix.scale(scale.set(d,d,1))
-     matrix.setPosition(q.to.x,spellDeck(q.to)+.052,q.to.z)
-     pools.setMatrixAt(pools.count++,matrix)
+    spear(low,top,w*1.43)
+    at.lerpVectors(low,top,.12)
+    top.lerpVectors(low,q.from,.93)
+    if(top.distanceToSquared(low)>at.distanceToSquared(low)){
+     flick(at,top,w*4.2*k,red?ruby:ink)
+     flick(at,top,w*1.41*k,red?scarlet:q.seed%3?ink:paper)
+     top.addScaledVector(b.side,.22*s)
+     flick(low,top,w*.41*k,q.seed%3===0?scarlet:paper)
     }
-    if(v<.34){
-     const age=v/.34,lift=sin(PI*age)
-     for(let j=0;j<2;j++){
-      const ang=q.seed+j*2.1,d=age*(.62+rand(q.seed+j)*1.85)*s
+   }else{
+    // On contact the shaft breaks into bristles and soaks into the deck.
+    const k=ease((.34-v)/.18),depth=smooth(v/.058)
+    top.subVectors(q.from,q.to).normalize().multiplyScalar(q.length*(1-.58*depth)*k).add(q.to)
+    spear(q.to,top,w*k*(1.08-.14*depth))
+    const f=v/.74,d=(3.1+rand(q.seed+23)*2.2)*s*smooth(v/.31)
+    if(d>.01)pool(q.to,d,ease(1-f)*fade,q.seed,red?1:.18)
+    if(v<.39){
+     const age=v/.39,lift=sin(PI*age)
+     for(let j=0;j<3;j++){
+      const ang=q.seed+j*2.1,d=age*(.52+rand(q.seed+j)*2.7)*s
       at.set(q.to.x,spellDeck(q.to)+.062,q.to.z)
-      top.set(q.to.x+d*sin(ang),at.y+lift*(.44+1.38*rand(q.seed-j))*s,q.to.z+d*cos(ang))
-      flick(at,top,(.33+.62*rand(q.seed+j))*lift*s,(q.seed+j)%3===1)
+      top.set(q.to.x+d*sin(ang),at.y+lift*(.38+1.16*rand(q.seed-j))*s,q.to.z+d*cos(ang))
+      const clearance=ease((at.distanceTo(camera.position)-3.5)/4)*ease((at.distanceTo(player.p)-.8)/1.65)
+      flick(at,top,(.29+.53*rand(q.seed+j))*lift*s*clearance*fade,(q.seed+j)%6===1?scarlet:ink)
+      low.lerpVectors(at,top,1.18+rand(q.seed+91+j)*.54)
+      speck(low,ang,(.13+.45*rand(q.seed-j+41))*lift*s*clearance*fade,(q.seed+j)%6===1)
      }
     }
    }
   }
-  // The descending blades drift opposite to the gate before each volley.
-  for(let j=0;j<12;j++){
-   const angle=j*TAU/12+u*.42
-   at.set(cos(angle),sin(angle),0).applyQuaternion(b.rotation).multiplyScalar(.76*open*r).add(b.center)
-   top.copy(at);top.y+=.42*s*open
-   low.copy(at);low.y-=(j%3?.78:1.62)*s*open
-   spear(low,top,.21*s*open)
-  }
-  for(let j=max(0,b.index-2);j<b.index;j++){
-   const age=u-.54-j*b.volleyTime
-   crown(waves[j%2],a.p,r,age/.69,(j%3?.78:1.48)*s*fade,j)
-  }
+  // The last blade starts as one broad, wet stroke, then unravels into
+  // threads of red pigment climbing the torn edges of the stroke.
   if(left<.61){
-   const f=clamp(1-left/.61)
-   top.copy(b.center);low.lerpVectors(top,a.p,smooth(f*1.78))
-   spear(low,top,1.31*s*ease(left/.15))
-   at.lerpVectors(low,top,.28)
-   flick(at,top,2.1*s*ease(left/.15))
-   crown(waves[2],a.p,r*1.1,(f-.32)/.76,3.8*s,32,true)
-   crown(waves[3],a.p,r*.81,(f-.47)/.62,2.54*s,47,true)
+   const f=clamp(1-left/.61),rise=smooth(f*1.78),k=ease(left/.16)
+   top.copy(b.center);low.lerpVectors(top,a.p,rise)
+   spear(low,top,1.83*s*k)
+   at.lerpVectors(low,top,.1)
+   flick(at,top,4.72*s*k,ink)
+   flick(at,top,1.7*s*k,scarlet)
+   for(let j=0;j<22;j++){
+    const off=(rand(j+66)-.5)*s
+    at.copy(low).addScaledVector(b.side,off*2*k)
+    top.copy(b.center).addScaledVector(b.side,off*7.53)
+    top.y+=s*(rand(j+71)-.5)*5.4
+    flick(at,top,(.064+rand(j+82)*.73)*s*k,j%4?ink:j%3?scarlet:paper)
+   }
+   const out=clamp((f-.33)/.67)
+   pool(a.p,r*1.81*smooth(out),sin(PI*out)**.5,43,.93)
+   for(let j=0;j<45;j++){
+    const v=TAU*rand(j+51),d=smooth(out)*r*(.17+.6*rand(j+22))
+    at.copy(a.p);at.y+=.042
+    top.set(at.x+d*sin(v),at.y+sin(PI*out)*r*(.07+.36*rand(j+7)),at.z+d*cos(v))
+    flick(at,top,(.53+1.3*rand(j+75))*s*sin(PI*out),j%3?ink:scarlet)
+    low.lerpVectors(at,top,1.08+rand(j+33)*.64)
+    speck(low,v,(.28+.72*rand(j+18))*s*sin(PI*out),j%3===0)
+   }
   }
-  upload(arrows);upload(brush);upload(pools)
+  for(const m of layers)upload(m)
  }
  function finish(a){
   const {p,scale:s}=a
@@ -63758,11 +64009,13 @@ const bloodArt=(()=>{
 })()
 
 ;
-// Ink crags with gilded fault lines. One shared rock, three-dimensional
-// brush wake and two impressions on the stone for the entire shower.
+// 星陨. A distant knot of ink accelerates along a bent brushstroke.
+// The painted wake samples the same 3D curve as the stone and ends at
+// its exact combat point. Displaced water and rubble stay in world space.
 const meteorArt=(()=>{
  const seed=i=>{const a=sin(i*129.71+9.14)*6327;return a-Math.floor(a)}
- const char=0x191e20,rust=0x963916,ochre=0xd26625,pollen=0xf5ca72,gold=0xffeda9
+ const soot=0x080e12,rust=0x851e13,verm=0xcf3213,bone=0xfff6df
+ const pen=fx.ground.brush(5200,6),wash=fx.ground.pool(700,5)
  const grain=(()=>{
   const data=new Uint8Array(256*256)
   for(let i=0;i<data.length;i++)data[i]=seed(i+4096)*256
@@ -63771,7 +64024,7 @@ const meteorArt=(()=>{
   g.generateMipmaps=true;g.minFilter=T.LinearMipmapLinearFilter;g.needsUpdate=true
   return g
  })()
- function field(g,material,n=8){
+ function field(g,material,n=24){
   const m=new T.InstancedMesh(g,material,n)
   m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage)
   scene.add(m)
@@ -63825,181 +64078,46 @@ const meteorArt=(()=>{
      float rim=abs(dot(eye,n));
      float light=dot(n,vec3(.52,.79,-.31))*.5+.5;
      float inkLevel=light*.69+soft*.35+broken*.19+hatch*.36;
-     vec3 c=mix(vec3(.003,.006,.007),vec3(.125,.114,.089),smoothstep(.24,.76,inkLevel));
-     c+=vec3(.37,.335,.227)*smoothstep(.77,.84,inkLevel);
-     float width=.007+.014*(soft+.5)+.009*hatch;
-     float hair=min(.017,fwidth(gap)*.62);
-     float seam=1.-smoothstep(width*.7,width+hair,gap);
-     float hot=1.-smoothstep(.018,.105,gap+broken*.028);
-     vec3 edge=mix(vec3(.68,.28,.045),vec3(2.28,1.83,.66),clamp(.68+soft*.77+hatch*.54,0.,1.));
-     c=mix(c,vec3(.49,.05,.004),.66*hot*hot);
-     c=mix(c,edge,seam);
-     c+=vec3(1.26,.93,.36)*step(.74,hatch+hot*.5);
-     c=mix(c,edge,1.-smoothstep(.041,.213,rim+soft*.24));
+     vec3 c=mix(vec3(.001,.003,.005),vec3(.069,.083,.08),smoothstep(.36,.71,inkLevel));
+     // Carved slate ridges and parallel strokes of reserve white. The
+     // cinnabar only breaks through at the pressure edge of the rock.
+     float brush=smoothstep(.58,.83,inkLevel+hatch*.65);
+     c=mix(c,vec3(.73,.69,.54),brush*.87);
+     float w=.006+.012*hatch;
+     float seam=1.-smoothstep(w,w+min(.012,.54*fwidth(gap)),gap);
+     float cut=smoothstep(.17,.5,soft+.67*broken+.19);
+     c=mix(c,vec3(.79,.04,.007),seam*cut);
+     c=mix(c,vec3(.88,.055,.01),1.-smoothstep(.08,.27,rim+hatch*.4));
+     c=mix(c,vec3(1.,.91,.67),1.-smoothstep(.02,.093,rim+soft*.31));
      gl_FragColor=vec4(c,1.);
     }`
   }))
  }
- function paper(w,h,paint){
-  const sheet=document.createElement('canvas');sheet.width=w;sheet.height=h
-  paint(sheet.getContext('2d'))
-  const map=new T.CanvasTexture(sheet)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
-  return map
- }
- // Several curved strips wrap the shoulder of a falling stone. The
- // broadest carries diluted soot; the others are split vermilion bristles.
- function brush(){
-  const map=paper(256,768,c=>{
-   const g=c.createLinearGradient(0,768,0,0)
-   g.addColorStop(0,'#ffffff00');g.addColorStop(.06,'#ffffff')
-   g.addColorStop(.4,'#ffffffd8');g.addColorStop(.75,'#ffffff77');g.addColorStop(1,'#ffffff00')
-   c.strokeStyle=g;c.lineCap='round'
-   for(let j=0;j<297;j++){
-    const k=2*seed(j)-1,x=128+112*k,y=768-78*seed(j+40)
-    c.globalAlpha=.12+.56*seed(j-40)
-    c.lineWidth=.6+5*seed(j+32)
-    c.beginPath();c.moveTo(128+74*k,y)
-    c.bezierCurveTo(x,582,x+9,415,x+12*seed(j+101),22+280*seed(j-20)**3)
-    c.stroke()
-   }
-   c.globalCompositeOperation='destination-out'
-   for(let i=0;i<130;i++){
-    const x=24+215*seed(i+45),y=445*seed(i)
-    c.globalAlpha=.34+.66*seed(i+23)
-    c.lineWidth=.6+3*seed(i-40);c.strokeStyle='#000'
-    c.beginPath();c.moveTo(x,y);c.lineTo(x-7,y+147*seed(i+72));c.stroke()
-   }
-  })
-  const g=new T.BufferGeometry(),pos=[],uv=[],col=[],idx=[],tone=new T.Color()
-  const dyes=[0x1c2021,0x89301e,0xf4c354,0x202421,0xbc3717,0xffdc74,0x383330,0xca4316,0xffaf3b,0x171b19,0xe16719,0xffeab2]
-  for(let i=0;i<dyes.length;i++){
-   const width=[.98,.67,.112][i%3],long=6+6*seed(i+17)
-   tone.setHex(dyes[i]);if(i%3===2)tone.multiplyScalar(1.22)
-   for(let j=0;j<=32;j++){
-    const u=j/32,h=-.48+u*(1.96+u*long)
-    const radius=(h<0?sqrt(max(0,1-h*h)):1)+.049+.14*sin(u*9+i)+u*.31
-    const angle=TAU*i/dyes.length+.49*sin(u*4+i)+u*.68
-    const w=width*(1-u**1.6)*(.27+.73*smooth(u*4.4))
-    for(let side=-1;side<=1;side+=2){
-     const a=angle+side*w,rad=radius*(1-u*.5)+.24*u*sin(u*9+i)
-     pos.push(sin(a)*rad,h,cos(a)*rad);uv.push(side*.5+.5,u)
-     col.push(tone.r,tone.g,tone.b)
-    }
-    const k=pos.length/3-2
-    if(j)idx.push(k-2,k-1,k,k,k-1,k+1)
-   }
-  }
-  g.setIndex(idx)
-  for(const [name,x,n] of [['position',pos,3],['color',col,3],['uv',uv,2]])g.setAttribute(name,new T.Float32BufferAttribute(x,n))
-  const m=field(g,new T.ShaderMaterial({
-   uniforms:{map:{value:map},clock:{value:0}},side:T.DoubleSide,transparent:true,depthWrite:false,vertexColors:true,
-   vertexShader:`
-    uniform float clock;
-    varying vec2 st;
-    varying vec3 dye;
-    void main(){
-     st=uv;dye=color;
-     vec3 p=position;
-     p.xz+=st.y*vec2(.23*sin(p.y*2.-clock*7.),.29*cos(p.y*1.69-clock*6.));
-     gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
-    }`,
-   fragmentShader:`
-    varying vec2 st;varying vec3 dye;uniform sampler2D map;
-    void main(){
-     float a=texture2D(map,st).a;
-     gl_FragColor=vec4(dye,a*.92*smoothstep(.025,.24,st.y)*(1.-smoothstep(.42,1.,st.y)));
-    }`
-  }))
-  m.material.forceSinglePass=true;m.renderOrder=2
-  return m
- }
- // Broken, pooled strokes rather than a clock face. The pressure rim
- // sits on the original strike radius, including when cast from a roof.
- function mark(spill){
-  const map=paper(512,512,c=>{
-   c.translate(256,256)
-   const g=c.createRadialGradient(0,0,0,0,0,225)
-   g.addColorStop(0,spill?'#100e0cf4':'#2b1714a8')
-   g.addColorStop(.41,spill?'#2f2017c2':'#73351048')
-   g.addColorStop(.86,spill?'#49160b40':'#b13a1217')
-   g.addColorStop(1,'#48170000');c.fillStyle=g;c.fillRect(-256,-256,512,512)
-   c.lineCap='round'
-   // Two long pressure strokes leave a gap just before lifting the pen.
-   for(let i=0;i<70;i++){
-    const half=(i%2)*PI,offset=seed(i+17)-.5
-    const start=.23*seed(i+9),end=PI*(1-.22*seed(i+87)**3)
-    c.strokeStyle=i%9===0?'#fff0af':i%4===0?'#ed932b':i%3===0?'#ae3915':'#140e09'
-    c.globalAlpha=.28+seed(29+i)*.66;c.lineWidth=.84+seed(i+91)*2
-    c.beginPath()
-    for(let j=0;j<=90;j++){
-     const t=j/90,a=half+lerp(start,end,t)
-     const r=198+5*cos(a*4)+2*sin(a*9)+offset*(31-28*t)+1.37*seed(j+i*91)
-     c.lineTo(r*cos(a),r*sin(a))
-    }
-    c.stroke()
-   }
-   for(let i=0;i<(spill?310:80);i++){
-    c.rotate(2.4)
-    const d=seed(i-33),k=seed(i+27)
-    c.fillStyle=i%8===0?'#efba4f':i%4===0?'#bd491a':'#130e0b'
-    c.globalAlpha=.26+.7*seed(i+93)
-    if(spill){
-     c.beginPath();c.moveTo(18,0);c.lineTo(80+158*d,k*9);c.lineTo(52,1+16*d);c.fill()
-    }
-    c.beginPath();c.ellipse(152+79*k,0,.6+5*d,.6+2*d,.98,0,TAU);c.fill()
-   }
-  })
-  const m=field(diskGeom,new T.ShaderMaterial({
-   uniforms:{map:{value:map}},transparent:true,depthWrite:false,
-   vertexShader:`
-    varying vec2 st;varying float intensity;
-    void main(){
-     st=uv;intensity=instanceColor.r;
-     gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
-    }`,
-   fragmentShader:`
-    varying vec2 st;varying float intensity;uniform sampler2D map;
-    void main(){vec4 stamp=texture2D(map,st);gl_FragColor=vec4(stamp.rgb,stamp.a*intensity);}
-   `
-  }),12)
-  m.setColorAt(0,new T.Color(1,1,1))
-  m.renderOrder=1
-  return m
- }
- const rock=crag(),wake=brush(),circle=mark(false),stain=mark(true)
- const layers=[rock,wake,circle,stain]
- const sparks=batch(1240,true,false)
- const tool=new T.Object3D(),ink=new T.Color(),origin=V(),trail=V(),upward=V(0,1,0)
- function impression(layer,p,r,b,k){
-  tool.position.set(p.x,spellDeck(p)+.088,p.z)
-  tool.rotation.set(-PI/2,0,b)
-  tool.scale.setScalar(r*2.56)
-  tool.updateMatrix()
-  layer.setMatrixAt(layer.count,tool.matrix)
-  layer.setColorAt(layer.count++,ink.setScalar(k))
- }
+ const rock=crag(),tool=new T.Object3D()
+ rock.name='Rainstones'
  let active=null
  function clear(){
-  active=null
-  for(const m of layers){m.visible=false;m.count=0}
-  sparks.mesh.visible=false;sparks.begin()
+  active=null;rock.count=0;rock.visible=false
+  pen.begin();wash.begin()
  }
  clear()
  function init(a){
   clear();active=a
-  const count=[4,10,21][a.level],dir=a.dir||V(0,0,-1)
+  const count=[4,10,21][a.level],dir=a.dir||V(0,0,-1),right=V(-dir.z,0,dir.x)
   const list=[]
-  // Three concentric lanes: a precise centre strike, then two wider hits.
   for(let j=0;j<=count;j++){
    const final=j===count,b=j*2.39996,r=a.radius*[.07,.68,.43][j%3]
    const p=a.p.clone()
    if(!final){p.x+=sin(b)*r;p.z+=cos(b)*r}
-   const skew=final?.42:.71*seed(j+24)-.36
-   const path=V(-dir.z*skew+dir.x*.29,1,dir.x*skew+dir.z*.29)
    const radius=final?1.45+1.86*a.scale:(.54+.79*a.scale)*(.67+.56*seed(j))
-   list.push({p,path,r:radius,b,final,at:final?a.life:.62+j*(a.life-1.32)/(count-1),
-    duration:final?1.18:.84+.19*seed(j+1),done:false})
+   const at=final?a.life:.62+j*(a.life-1.32)/(count-1)
+   const length=final?112:67+34*seed(j+19)
+   const angle=final?-1:j%2?-1:1,height=length*(final?.264:.209+.097*seed(j+31))
+   const origin=dir.clone().multiplyScalar(length).addScaledVector(right,
+    angle*(final?24:9+20*seed(14+j))).setY(height)
+   const bow=right.clone().multiplyScalar(-angle*(final?15:1+8*seed(j+27))).setY(final?5:1+5*seed(j+53))
+   list.push({p,r:radius,b,final,at,origin,bow,
+    duration:min(at,final?1.55:.92+.36*seed(j+1)),done:false})
   }
   a.rain={list,damage:new Map()}
  }
@@ -64023,14 +64141,15 @@ const meteorArt=(()=>{
   if(!spellDeck(p))for(const b of props)if(b.hp>0&&!b.carried&&flat(p,b)<radius*(final?.79:.9)&&
     (b.kind!=='car'||a.level>0))smash(b,p)
   if(!spellDeck(p))crack(p,final?6.5*s:1.47*r,'fire')
-  fx.ground.burst('fire',p,final?6.2*s:1.48*r)
+  fx.ground.burst('fire',p,final?8.7*s:1.67*r)
   if(!spellDeck(p))rainWake.plume(p,final?4*s:1.12*r,final?2*s:r,final?560:62)
   if(final){
    boom(s,p,'fire');wind.cue('slam',s);WarAudio.reaction('crush',0)
-   slow=max(slow,.26);halt=max(halt,.06);slam=1
+   slow=max(slow,.29);halt=max(halt,.076);slam=1
    if(n>1)message('星陨  × '+n,1.2)
   }else{
-   rattle(.14*r);wind.cue('crunch',.41*r)
+   thump(p,.105*r)
+   rattle(.11*r);wind.cue('crunch',.41*r)
    flashLight.color.setHex(0xf1a044);flashLight.position.copy(p);flashLight.position.y=spellDeck(p)+1.4
    flashLight.intensity=max(flashLight.intensity,36*r)
   }
@@ -64038,74 +64157,113 @@ const meteorArt=(()=>{
  function step(a,dt){
   if(active!==a)return
   for(const o of a.rain.list){
-   if(o.final||o.done||a.elapsed<o.at)continue
+   if(o.final){
+    // Recast compresses the remaining journey, including any portion
+    // already covered. It never teleports the stone down from midair.
+    if(a.timerMax&&!o.fast){
+     o.fast={start:clamp((a.elapsed-dt-o.at+o.duration)/o.duration),time:a.timerMax}
+    }
+    if(a.time<=.49&&!o.rushing){o.rushing=true;wind.cue('zip',1)}
+    continue
+   }
+   if(o.done||a.elapsed<o.at)continue
    o.done=true
    if(a.time>.39){o.impact=a.elapsed;strike(a,o)}
   }
  }
  function finish(a){
   if(a!==active)return
-  const list=a.rain.list
-  strike(a,list[list.length-1])
+  strike(a,a.rain.list.at(-1))
   clear()
+ }
+ function locus(o,u){
+  const f=clamp(u),d=1-f*(.18+.82*f**1.39)
+  const p=o.p.clone().addScaledVector(o.origin,d).addScaledVector(o.bow,4*d*(1-d))
+  p.y+=o.r*.51
+  return p
+ }
+ function cloud(o,f,p,w,t){
+  const {final,b}=o
+  const depth=final?1.42:1
+  // Broad diluted body, split bristle edges, streaks of paper and red.
+  // Past positions retrace the arc instead of pointing along a tangent.
+  const span=min(f,(final?.52:.36)*depth)
+  const signs=final?18:8
+  for(let i=0;i<signs;i++){
+   const theta=i*2.4+b,rad=seed(i+23)+.46
+   const tint=i%5===2?verm:i%5===3?bone:i%5===4?rust:soot
+   const width=i===0?1.49:i%5===3?.069:i%5===2?.28:i%5===4?.12:.47
+   const end=span*(.6+.4*seed(i))
+   pen.stroke(final?29:15,q=>{
+    const a=theta+.43*sin(7*q+theta+t*3)+q*.73
+    const d=w*(.81+q*.94)*rad*(i===0?.18:1)
+    const m=locus(o,f-end*q)
+    m.x+=d*cos(a);m.y+=d*sin(a)
+    return m
+   },w*width,tint,i%5===3?.95:.89,i%2===0)
+  }
+  const n=final?114:33
+  for(let i=0;i<n;i++){
+   const z=seed(i+83),u=(seed(i)+t*(.48+.17*z))%1
+   const q=locus(o,f-span*u),a=i*2.4+b+u*2
+   const k=(i%3?1.42+2.28*u:.43+1.83*u)*w*(.72+.72*z)
+   q.x+=k*sin(a);q.y+=k*cos(a);q.z+=k*.55*sin(i)
+   const size=(i%3?.075+.29*z*z:1+2.23*z)*w*(1-.4*u)
+   wash.dab(q,size,size*(.38+.6*z),a,i%6===0?rust:i%8?soot:verm,(1-u)*.96,i)
+  }
+  // A ragged pressure lip makes the leading edge readable head-on.
+  for(let i=0;i<(final?6:3);i++){
+   const start=b+i*2.4+t*1.55
+   pen.stroke(22,u=>{
+    const a=start+u*(2.9+.72*seed(i)),k=w*(1.01+.27*u+.07*sin(a*4+t))
+    return V(p.x+k*cos(a),p.y+k*sin(a),p.z+k*.52*cos(u*4.2))
+   },w*(i%2?.075:.153),i%3===1?bone:i%3?soot:verm,.94)
+  }
  }
  function draw(a,dt,t){
   if(!active)return
   if(a!==active){clear();return}
-  for(const m of layers)m.count=0
-  sparks.begin()
-  wake.material.uniforms.clock.value=t
+  pen.begin();wash.begin();rock.count=0
   for(const o of a.rain.list){
-   const {p,r,b,final,path,duration}=o
+   const {p,r,b,final,duration,fast}=o
    if(o.impact){
-    const age=(a.elapsed-o.impact)/.69
+    const age=(a.elapsed-o.impact)/.49
     if(age>=1)continue
-    impression(stain,p,r*(1+smooth(age*1.8)*2.3),b,1-ease((age-.17)/.83))
-    for(let i=0;i<48;i++){
-     const angle=2.4*i+b,z=seed(i+17),x=sin(angle),y=cos(angle)
+    for(let i=0;i<22;i++){
+     const angle=2.4*i+b,z=seed(i+17),v=seed(i+33)
      const d=r*(.54+smooth(age*.86)*(1.84+z*2.12))
-     const height=spellDeck(p)+.117+r*(2.4+4*z)*age*(1-age)
-     const w=r*(1-age)*(.03+.055*z)
-     sparks.put(p.x+x*d,height,p.z+y*d,w,w*(i%5?1.56:3.6),w*.84,
-       i%3?char:age>.62?rust:age>.3?ochre:i%5?pollen:gold,age*9+z,angle,-age*4)
+     const height=spellDeck(p)+.117+r*(2.4+6*v)*age*(1-age)
+     const w=r*(1-age)*(.05+.25*z*z)
+     wash.dab(V(p.x+sin(angle)*d,height,p.z+cos(angle)*d),w,w*1.43,angle+age*6,
+       i%4?soot:i%8?verm:bone,1-age,i)
     }
     continue
    }
    const remain=final?a.time:o.at-a.elapsed
-   if(remain<=0||remain>duration+.18||o.done||!final&&a.time<remain+.39)continue
-   const f=clamp(1-remain/duration),lit=smooth((duration+.18-remain)/.25)
-   const ring=final?r*1.92:2.15+r*2.32
-   impression(circle,p,ring,b+f*.51,lit*(.45+.54*f))
-   if(f<=0)continue
-   const h=(final?25:17)*(1-f*(.54+.46*f))
-   origin.copy(p).addScaledVector(path,h);origin.y+=r*.58
-   tool.position.copy(origin);tool.scale.setScalar(r)
-   tool.rotation.set(t*1.4,t*2+b,b+t*.7,'YXZ')
+   if(remain<=0||remain>duration||o.done||!final&&a.time<remain+.39)continue
+   const f=fast?lerp(fast.start,1,clamp(1-remain/fast.time)):clamp(1-remain/duration)
+   const center=locus(o,f),w=r*smooth(f*4.9)*(final?1.21:1)
+   if(w<.001)continue
+   tool.position.copy(center);tool.scale.set(w*.96,w*1.1,w)
+   tool.rotation.set(f*3.2+t*.3,f*4+b,b+t*.49,'YXZ')
    tool.updateMatrix();rock.setMatrixAt(rock.count++,tool.matrix)
-   tool.quaternion.setFromUnitVectors(upward,trail.copy(path).normalize())
-   tool.rotateY(.51*t+b)
-   tool.updateMatrix();wake.setMatrixAt(wake.count++,tool.matrix)
-   // A few tumbling flecks leave the brush. Avoid extra randomness in
-   // the simulation even when the early finisher cancels a whole volley.
-   const n=final?154:46
-   for(let i=0;i<n;i++){
-    const u=(seed(i)+t*(.72+.32*seed(i+17)))%1
-    const theta=i*2.4+b+u*3.4+t*.73
-    const spread=r*(1.22-.19*u+.35*sin(11*u+theta))
-    const y=r*(u*8*(.55+.65*seed(i+22))-.11)
-    const k=r*.057*(.33+.72*seed(i+82))*(1-u)**.55
-    sparks.put(origin.x+y*path.x+spread*sin(theta),origin.y+y,
-     origin.z+y*path.z+spread*cos(theta),k,k*(i%4?2.08:5.7),k*.89,
-     i%4===0?gold:i%3===0?rust:char,Math.atan(path.z),0,-Math.atan(path.x))
+   cloud(o,f,center,w,t)
+   if(final&&f<.65){
+    // Summon above the skyline. The original mark stays behind as the
+    // heavy stroke tears out of it and folds down into the street.
+    const axis=locus(o,0),fade=1-ease((f-.12)/.53),k=r*(1+2.57*ease(f*3))
+    for(let i=0;i<8;i++){
+     const start=i*2.4+f*1.91
+     pen.stroke(30,v=>{
+      const q=start+v*2.97,d=k*(.58+v*.6+.09*sin(q*5))
+      return V(axis.x+cos(q)*d*1.47,axis.y+sin(q)*d*.81,axis.z+sin(q)*d*.25)
+     },k*(i%3?.154:.049),i%3?soot:verm,fade)
+    }
    }
   }
-  sparks.mesh.visible=sparks.mesh.count>0;sparks.end()
-  for(const m of layers){
-   m.visible=m.count>0
-   if(!m.visible)continue
-   m.instanceMatrix.needsUpdate=true
-   if(m.instanceColor)m.instanceColor.needsUpdate=true
-  }
+  rock.visible=rock.count>0
+  if(rock.visible)rock.instanceMatrix.needsUpdate=true
+  pen.end();wash.end()
  }
  return {init,step,draw,finish,clear}
 })()
@@ -64130,131 +64288,149 @@ const iceArt=(()=>{
  const ink=`
   uniform sampler2D fibre;uniform float clock,wash;
   vec3 dab(vec2 p){return texture2D(fibre,p*(1./128.)).rgb-.5;}
-  vec3 azurite=vec3(.006,.33,.406),soot=vec3(.002,.014,.024),rime=vec3(.93,1.,.96);
+  vec3 soot=vec3(.002,.014,.024),rime=vec3(.93,1.,.96);
  `
- const spark=batch(900,true),placement=new T.Object3D(),to=V(),from=V()
- // The four ragged shelves are wider below the waterline. Their facets
- // carry a pale leading edge and narrow, lengthwise strokes of broken ink.
- function quartz(){
-  const pos=[],st=[],side=[],geo=new T.BufferGeometry()
-  const rings=[[0,1.07],[.26,.80],[.32,.84],[.53,.55],[.59,.63],[.76,.34],[.81,.38],[1,0]]
-  function point(i,j,edge,tone){
-   const [h,r]=rings[j],a=i*TAU/7
-   const ledge=(.079*sin(2*a+.45)+.044*cos(3*a-.72))*(j?1-h:0)
-   const w=r*(.91+.15*cos(a*3+.43))
-   pos.push(w*cos(a)+h*h*.12,h+ledge,w*sin(a)+h*h*.37)
-   st.push(edge,h+ledge)
-   side.push(tone)
+ // Each crag is a continuous two-sided relief. Register its high ridge
+ // and broken snow ledges to the same offscreen brushwork. The scroll is
+ // fixed to the ice, including while it rises and tips over.
+ let salt=734917
+ function rand(){return (salt=Math.imul(salt,1664525)+1013904223>>>0)/4294967296}
+ const spark=batch(840,true),placement=new T.Object3D()
+ const river=fx.ground.brush(2900,5)
+ function ridge(index){
+  const W=768,H=512,cols=128,rows=8,points=[],uv=[],indices=[]
+  const sheet=document.createElement('canvas');sheet.width=W;sheet.height=H
+  const g=sheet.getContext('2d')
+  const peaks=[
+   [[.18,.44,.11],[.36,.52,.07],[.52,.99,.15],[.59,.78,.07],[.76,.47,.09]],
+   [[.14,.27,.08],[.29,.82,.11],[.34,.74,.12],[.48,.46,.09],[.64,.92,.086],[.72,.58,.12],[.83,.35,.085]],
+   [[.15,.31,.06],[.25,.55,.09],[.4,.89,.13],[.52,.62,.13],[.65,.45,.15],[.79,.31,.12]],
+   [[.23,.56,.15],[.31,.68,.08],[.42,.49,.13],[.63,.93,.15],[.71,.66,.13],[.88,.37,.055]]
+  ][index]
+  const curve=new Float32Array(cols+1)
+  const at=x=>{
+   const a=clamp(x/W)*cols,i=Math.floor(a)
+   return lerp(curve[i],curve[min(cols,i+1)],a-i)
   }
-  for(let i=0;i<7;i++)for(let j=0;j<rings.length-1;j++){
-   const tone=[.15,.63,.28,.11,.89,.54,.77][i]
-   point(i,j,0,tone);point(i,j+1,0,tone);point(i+1,j,1,tone)
-   point(i+1,j,1,tone);point(i,j+1,0,tone);point(i+1,j+1,1,tone)
+  for(let i=0;i<=cols;i++){
+   const v=i/cols,u=v+.009*sin(61*v)+.006*sin(117*v+index)+.004*rand()
+   let y=.066
+   for(const [x,h,d] of peaks)y=max(y,h*exp(-Math.pow(abs(u-x)/d,1.26)))
+   curve[i]=H*(1-min(.988,(y+.032*sin(u*63)+.028*sin(u*121)+.078*rand())*ease(min(v,1-v)*8)))
   }
-  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  geo.setAttribute('uv',new T.Float32BufferAttribute(st,2))
-  geo.setAttribute('tone',new T.Float32BufferAttribute(side,1))
-  return new T.InstancedMesh(geo,new T.ShaderMaterial({
-   uniforms:{fibre,wash},vertexShader:`
-    attribute float tone;
-    varying vec2 st;varying float plane,salt;
-    void main(){
-     st=uv;plane=tone;salt=fract(dot(instanceMatrix[3].xz,vec2(.079,.307)));
-     gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
-    }`,
-   fragmentShader:ink+`
-    varying vec2 st;varying float plane,salt;
-    void main(){
-     vec2 p=st+vec2(salt*42.,salt*87.);
-     float h=st.y,x=st.x;
-     vec3 flood=dab(p*vec2(3.,9.));
-     vec3 fibreMark=dab(p*vec2(36.,7.)+flood.xx*.9);
-     vec3 scrape=dab(p*vec2(9.,62.));
-     float cliff=plane+.21*flood.r+.36*fibreMark.y;
-     float white=h+.39*(plane-.54)+.22*flood.x+.19*fibreMark.g+.08*scrape.r;
-     float edge=1.-smoothstep(.0,.15,x+.08*scrape.b);
-     vec3 blue=mix(soot,azurite,smoothstep(.01,.84,cliff+.20*h));
-     blue=mix(blue,soot,.86*edge);
-     blue=mix(blue,vec3(.061,.54,.64),.83*smoothstep(.37,.42,white));
-     // Split tip and skip over grain in the dry stroke.
-     float skip=smoothstep(.86,.98,x+.13*flood.b+.11*scrape.y);
-     float frost=smoothstep(.637,.676,white+.17*skip+.32*wash);
-     vec3 c=mix(blue,rime,max(skip*.71,frost)*(.93+.13*scrape.r));
-     c=mix(c,rime,smoothstep(.79,.92,h));
-     gl_FragColor=vec4(c,1.);
-     #include <colorspace_fragment>
-    }`
-  }),480)
- }
- const crystals=quartz()
- // Raised breaking waves curl back over themselves. Their silhouette
- // follows two hand-drawn curves, fluted across the breaker in depth.
- function breaker(){
-  const pos=[],st=[],idx=[],geo=new T.BufferGeometry()
-  const xy=(x,y)=>new T.Vector2(x,y)
-  const face=new T.CubicBezierCurve(xy(-1.14,0),xy(-.33,.07),xy(-.58,1),xy(.16,.97))
-  const lip=new T.CubicBezierCurve(xy(.16,.97),xy(.72,1.02),xy(.66,.32),xy(.31,.57))
-  const pt=xy(),dir=xy()
-  for(let i=0;i<=36;i++){
-   const f=i/36,line=i<22?face:lip,t=i<22?i/22:(i-22)/14
-   line.getPoint(t,pt);line.getTangent(t,dir)
-   const w=.33*(1-.95*f)+.044*sin(PI*f)
-   for(let j=0;j<=4;j++){
-    const edge=j/4,k=2*edge-1,n=i*5+j
-    pos.push(pt.x-k*w*dir.y,pt.y+k*w*dir.x,(.21*k+.14*(1-k*k))*(1.24-f))
-    st.push(f,edge)
-    if(i&&j)idx.push(n-6,n-1,n,n,n-5,n-6)
+  const shadow=g.createLinearGradient(0,0,0,H)
+  shadow.addColorStop(0,'#f7f8ed');shadow.addColorStop(.38,'#eff3ee');shadow.addColorStop(.7,'#99b7b7');shadow.addColorStop(1,'#edf4ec')
+  g.fillStyle=shadow;g.fillRect(0,0,W,H)
+  function pen(x,y,len,w,slope,c,a){
+   g.globalAlpha=a;g.fillStyle=c
+   const dx=slope*len,dy=rand()*w
+   g.beginPath();g.moveTo(x-w,y)
+   g.quadraticCurveTo(x+dx*.46+w*.22,y+len*.41,x+dx,y+len)
+   g.quadraticCurveTo(x+dx*.56+w,y+len*.48,x+w*.27,y+dy);g.fill()
+  }
+  // Dry strokes run downhill in grouped bristles. The shaded flank
+  // takes dense pine soot, the opposite face is reserved paper.
+  for(let pass=0;pass<3;pass++)for(let j=0;j<146;j++){
+   const x=W*rand(),side=at(x+21)-at(x-17),y=at(x)
+   const lit=side<0,down=clamp(side*.005,-.47,.47)+.12*sin(x*.045)
+   const len=(H-y)*(.14+.87*rand()),width=5+rand()*30
+   const c=pass===0?'#317375':pass===1?'#081c21':'#fffef4'
+   const t=pass===2?.35:lit?.07:.35
+   const dy=pass===2?-6:(lit?14+rand()*90:rand()*37)
+   pen(x,y+dy,len,width,down,c,t*.77)
+   for(let k=0;k<9;k++){
+    const b=x+width*(rand()-.48),l=len*(.24+.76*rand())
+    pen(b,max(y,at(b)-12)+dy+rand()*18,l,.6+rand()*5,down+rand()*.058,c,t*(.36+rand()))
    }
   }
-  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  geo.setAttribute('uv',new T.Float32BufferAttribute(st,2));geo.setIndex(idx)
+  // Broken marks beneath the cornices. Cluster the stipple, preserving
+  // gaps of ice and a paper-white crest at the uppermost edge.
+  for(let j=0;j<86;j++){
+   const x=rand()*W,h=H-at(x),y=rand()*h*.49+14
+   for(let k=0;k<15;k++){
+    const b=x+rand()*28,w=rand()**2*3.9
+    g.globalAlpha=.45+.46*rand();g.fillStyle=k%5?'#061921':'#fffef4'
+    g.beginPath();g.ellipse(b,at(b)+y+rand()*9,w,w*(1+rand()),rand()*.52,0,TAU);g.fill()
+   }
+  }
+  g.strokeStyle='#12252a'
+  for(let j=0;j<42;j++){
+   const x=rand()*W
+   g.lineWidth=1+rand()*5;g.globalAlpha=.26+.5*rand()
+   g.beginPath()
+   for(let k=0;k<10;k++)g.lineTo(x+k*4,at(x+k*4)+rand()*4+3)
+   g.stroke()
+  }
+  g.globalAlpha=1
+  const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  for(let i=0;i<=cols;i++){
+   const x=i/cols,h=1-curve[i]/H
+   for(let j=-rows;j<=rows;j++){
+    const f=1-abs(j)/rows,l=j/rows
+    const y=f*h-.10*(1-f)
+    // Lean into the flow, and leave a deep, asymmetric slab below.
+    const d=l*(.28+h*.26)*(.85+.18*sin(28*x)+.13*sin(59*x+index))+.092*sin(14*x)+.052*cos(29*x+f*5)+.065*rand()
+    points.push(x*2-1+.044*h*f,y,d-.13*f*f)
+    uv.push(x,y)
+    const n=i*(2*rows+1)+j+rows,k=n-2*rows-1
+    if(i&&j>-rows)indices.push(k-1,k,n,n,n-1,k-1)
+   }
+  }
+  const geo=new T.BufferGeometry();geo.setIndex(indices)
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   const mat=new T.ShaderMaterial({
-   uniforms:{fibre,clock,wash},side:T.DoubleSide,transparent:true,depthWrite:false,
-   vertexShader:`varying vec2 st;varying float salt;
+   side:T.DoubleSide,transparent:true,forceSinglePass:true,uniforms:{fibre,clock,wash,mural:{value:map}},
+   vertexShader:`
+    varying vec2 st;varying float relief;
     void main(){
-     st=uv;salt=fract(dot(instanceMatrix[3].xz,vec2(.113,.037)));
+     st=uv;relief=position.z;
      gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
     }`,
    fragmentShader:ink+`
-    varying vec2 st;varying float salt;
+    uniform sampler2D mural;
+    varying vec2 st;varying float relief;
     void main(){
-     float f=st.x,y=st.y;
-     vec2 p=vec2(f-clock*.37+salt,y);
-     vec3 wide=dab(p*vec2(10.,6.)), dry=dab(p*vec2(49.,38.));
-     float edge=y+.035*wide.x+.027*dry.r+.016*sin(31.*f+clock*7.);
-     float foam=smoothstep(.74,.84,edge+.42*f+.24*wash);
-     float line=.5+.5*cos(edge*22.+f*5.);
-     float opacity=smoothstep(.0,.12,edge)*(1.-smoothstep(.82,.98,edge));
-     opacity*=smoothstep(.0,.14,f)*(1.-smoothstep(.86,1.,f+dry.y*.20));
-     vec3 c=mix(soot,azurite,.48+.59*wide.g);
-     c=mix(c,rime,max(foam,.76*smoothstep(.69,.94,line)));
-     gl_FragColor=vec4(c,opacity*(.82+.30*dry.g));
+     vec3 wide=dab(st*vec2(13.,7.));
+     vec3 grain=dab(st*vec2(197.,124.));
+     vec3 c=texture2D(mural,st+.004*grain.xy+.004*wide.zx).rgb;
+     float mist=1.-smoothstep(.08,.36,st.y+.14*wide.x+.032*grain.z);
+     float dry=clamp(.7+.85*grain.g+.32*wide.r,.0,1.);
+     c*=clamp(.89+relief*.27+.15*dry,.5,1.08);
+     vec3 ice=dab(st*vec2(97.,7.));
+     float shade=1.-smoothstep(.012,.62,c.r);
+     c+=vec3(0.,.13,.21)*shade*(.5+.53*wide.z+.41*ice.x);
+     c=mix(c,rime,.68*mist+.27*wash);
+     float shore=smoothstep(.01,.24,st.y+.21*wide.y+.09*grain.r);
+     if(shore<.025)discard;
+     gl_FragColor=vec4(c,shore);
      #include <colorspace_fragment>
     }`
   })
-  mat.forceSinglePass=true
-  const m=new T.InstancedMesh(geo,mat,48)
-  m.renderOrder=4
-  return m
+  return new T.InstancedMesh(geo,mat,16)
  }
- const foam=breaker()
- // A pool of layered, uneven sweeps replaces rectangular ground plates.
- // Its wave front is tied to the exact advancing contact radius.
+ const ridges=Array.from({length:4},(_,i)=>ridge(i))
+ // Angular fragments streak off the tops. Their irregular facets are
+ // limited to small shards so the snow fields read as one broad wash.
+ const shards=new T.InstancedMesh(new T.OctahedronGeometry(1),
+  new T.MeshBasicMaterial(),420)
+ const tone=new T.Color()
+ shards.setColorAt(0,tone);shards.instanceColor.setUsage(T.DynamicDrawUsage)
  const pond=new T.Mesh(diskGeom,new T.ShaderMaterial({
   uniforms:{fibre,clock,wash,fade:{value:1}},transparent:true,depthWrite:false,
   vertexShader:`varying vec2 st;void main(){st=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:ink+`
    uniform float fade;varying vec2 st;
    void main(){
-    vec3 tide=dab(st*5.7),dry=dab(st*85.);
-    float r=length(st)+.047*tide.x+.02*dry.y;
-    float edge=1.-smoothstep(.81,.95,r);
-    float phase=29.*r-9.7*clock+1.4*tide.r;
-    float rings=.5+.5*cos(phase);
-    float trace=smoothstep(.76,.96,rings+.19*dry.r);
-    vec3 water=mix(soot,azurite,.55+.44*tide.y-.28*r);
-    water=mix(water,rime,.76*trace*(.64+.56*tide.z));
-    gl_FragColor=vec4(water,edge*fade*(.72+.22*trace+.36*dry.g));
+    vec3 heavy=dab(st*4.),grit=dab(st*vec2(27.,112.));
+    vec2 xy=st+heavy.yz*.19+grit.xy*.017;
+    float d=length(xy);
+    vec3 sweep=dab(xy*vec2(5.,22.)-vec2(0.,clock*1.42));
+    float ink=.56*sweep.x+.35*grit.y+.84*heavy.r;
+    float edge=1.-smoothstep(.51,.97,d+.12*ink);
+    vec3 c=mix(soot,vec3(.10,.37,.38),smoothstep(-.52,.27,ink));
+    c=mix(c,rime,smoothstep(.1,.56,ink+abs(xy.x)*.32+wash*.25));
+    gl_FragColor=vec4(c,edge*fade*clamp(.78+.48*heavy.g+.30*grit.b,.1,1.));
     #include <colorspace_fragment>
    }`
  }))
@@ -64281,40 +64457,37 @@ const iceArt=(()=>{
    }`
  }),108)
  haze.renderOrder=3
- for(const m of [crystals,haze,foam]){
+ const solids=[shards,haze,...ridges]
+ for(const m of solids){
   m.instanceMatrix.setUsage(T.DynamicDrawUsage)
   m.frustumCulled=false;scene.add(m)
  }
- const meshes=[spark.mesh,crystals,haze,foam]
+ const meshes=[spark.mesh,...solids]
  const seed=windSeed
  function clear(){
   pond.visible=false
+  river.begin()
   for(const m of meshes){m.visible=false;m.count=0}
  }
  clear()
- function spire(x,y,z,width,height,pitch,yaw,roll){
-  if(width<.005||height<.015||crystals.count>=480)return
-  placement.position.set(x,y,z)
-  placement.scale.set(width,height,width*.82)
+ function crag(m,x,y,z,w,h,d,pitch,yaw,roll){
+  if(w<.01||h<.05||m.count>=m.instanceMatrix.count)return
+  placement.position.set(x,y,z);placement.scale.set(w,h,d)
   placement.rotation.set(pitch,yaw,roll,'YXZ');placement.updateMatrix()
-  crystals.setMatrixAt(crystals.count++,placement.matrix)
+  m.setMatrixAt(m.count++,placement.matrix)
  }
- function curl(x,z,w,h,yaw,dir){
-  if(h<.08||foam.count>=48)return
-  placement.position.set(x,.05,z)
-  placement.scale.set(-dir*w,h,w*.88)
-  placement.rotation.set(.04,yaw,0,'YXZ');placement.updateMatrix()
-  foam.setMatrixAt(foam.count++,placement.matrix)
+ function spire(x,y,z,width,height,pitch,yaw,roll,c=0xe7faf9){
+  if(width<.002||shards.count>=420)return
+  placement.position.set(x,y+height*.34,z)
+  placement.scale.set(width,height*.61,width*.72)
+  placement.rotation.set(pitch,yaw,roll,'YXZ');placement.updateMatrix()
+  shards.setColorAt(shards.count,tone.setHex(c))
+  shards.setMatrixAt(shards.count++,placement.matrix)
  }
  function mist(x,y,z,r,alpha){
   if(alpha<.005||haze.count>=108)return
-  placement.matrix.makeScale(r*1.6,r,alpha).setPosition(x,y,z)
+  placement.matrix.makeScale(r*2.28,r*.87,alpha).setPosition(x,y,z)
   haze.setMatrixAt(haze.count++,placement.matrix)
- }
- function glint(p,q,w,color){
-  const x=q.x-p.x,y=q.y-p.y,z=q.z-p.z,len=hypot(x,y,z)
-  if(len<.0001)return
-  spark.put(p.x+x*.5,p.y+y*.5,p.z+z*.5,len+.009,w,w,color,0,-Math.atan2(z,x),Math.asin(clamp(y/len,-1,1)))
  }
  function init(a){
   clear()
@@ -64376,113 +64549,120 @@ const iceArt=(()=>{
    flashLight.position.copy(up(p,2));flashLight.color.setHex(0xbcefe8);flashLight.intensity=115*s
   }
  }
+ const banks=[
+  // lateral, forward, half-width, height, folds, pitch, angle
+  [.02,.82,.63,.58,2,.1,-.17],[-.35,.62,.54,.57,1,.18,.08],[.51,.51,.59,.88,0,.22,.49],
+  [-.69,.31,.43,.73,3,.18,-.51],[.67,.18,.44,.75,1,.22,.62],
+  [-.37,.27,.39,.36,2,.06,-.54],[.25,.35,.44,.41,3,.16,.25],
+  [.79,-.16,.35,.39,2,.08,.65],[-.72,-.15,.42,.54,0,.09,-.56],
+  [.32,-.11,.28,.22,1,.12,.43],[-.42,-.12,.34,.26,3,.2,-.24],
+  [-.13,.16,.29,.27,1,.12,.01],[.55,-.34,.38,.29,2,.19,.51],[-.62,-.35,.35,.31,0,.15,-.33]
+ ]
  function draw(a,dt,t){
   const {ice:b,scale:s,p,dir,elapsed:u}=a
   const {length,travel,heading:yaw}=b
   const progress=clamp(u/travel),age=max(0,u-travel)
   const span=smooth((u-travel+.06)/.72),fade=ease(a.time/.36)
-  const burst=1-ease(a.time/.54),front=span*a.radius*.87
-  const dx=dir.x,dz=dir.z
+  const burst=1-ease(a.time/.54),reach=a.radius*.87,front=span*reach
+  const dx=dir.x,dz=dir.z,deck=spellDeck(p)
   clock.value=u;wash.value=burst;pond.visible=false
-  spark.begin();crystals.count=haze.count=foam.count=0
-  // From the hand, three tapered strokes rush down the lane. A pair
-  // of broken white brush lines climbs the crest on either side.
-  const spill=ease((1.12-u)/.45)*fade
+  spark.begin();river.begin()
+  for(const m of solids)m.count=0
+  // Lay a wet, broken river from the lifted hand along the original
+  // damage corridor, letting the paper-white stream overtake its ink shadow.
+  const spill=ease((1.12-u)/.57)*fade
   if(spill>0){
-   const palm=openWorld?up(player.hand,-spellDeck(p)):player.hand
-   for(let k=0;k<3;k++){
-    from.copy(palm)
-    for(let j=1;j<=35;j++){
-     const f=progress*j/35,tw=f*9-u*11+k*TAU/3
-     const w=sin(f*PI)*s*(.32+1.08*f)
-     to.set(lerp(palm.x,p.x,f)+dz*w*cos(tw),lerp(palm.y,.16,f)+w*(.84+sin(tw)),lerp(palm.z,p.z,f)-dx*w*cos(tw))
-     glint(from,to,(.028+.22*sin(j*PI/36))*s*spill,k===0?0xf2ffff:k===1?0x279ea7:0x0b3742)
-     from.copy(to)
+   const palm=player.hand
+   for(let k=0;k<4;k++){
+    const stream=(q,delta=0)=>{
+     const f=progress*q,tw=f*7.4-u*8+k*TAU/4
+     const w=sin(f*PI)*s*(.26+1.49*f)
+     const offset=w*(cos(tw)+delta)
+     return V(lerp(palm.x,p.x,f)+dz*offset,lerp(palm.y,deck+.19,f)+w*(1.13+.73*sin(tw)+delta),lerp(palm.z,p.z,f)-dx*offset)
     }
+    river.stroke(30,q=>stream(q),.39*s*spill,k%2?0x16373a:0x265762,.95*spill)
+    river.stroke(30,q=>stream(q,.15),.19*s*spill,0xf9fff8,spill,true)
    }
   }
-  for(let j=0;j<56;j++){
-   const q=seed[j],f=(j+.5)/56
+  for(let j=0;j<54;j++){
+   const q=seed[j],f=(j+.5)/54
    if(f>progress)break
    const a0=u-f*travel,side=j%2?1:-1
    const w=s*(.65+f*2.32),x=a.origin.x+f*length*dx,z=a.origin.z+f*length*dz
    const attack=smooth(a0/.125)*(1-ease((a0-.25)/.48))
-   const h=(attack*(.7+2.7*q.w)+.14*q.t)*fade*s
+   const h=(attack*(.47+2.1*q.w)+.12*q.t)*fade*s
    const d=w*(.64+q.t*.48)*side
-   spire(x+dz*d,0,z-dx*d,.14+h*.19,h,.32,yaw,-side*.48)
-   if(j%4===0)mist(x,.37,z,1.7*w,.36*attack*fade)
-   if(j%9<2)curl(x+dz*d,z-dx*d,h*.87,h*.84,yaw+.13*q.d,side)
+   spire(x+dz*d,0,z-dx*d,.15*h,h,.32,yaw,-side*.48,j%3?0xefefe7:0x508383)
+   if(j%4===0)mist(x,.37,z,1.21*w,.47*attack*fade)
   }
   if(front>.01){
    pond.visible=true
-   pond.position.set(p.x,spellDeck(p)+.07,p.z)
-   pond.scale.setScalar(front*2.16)
-   pond.material.uniforms.fade.value=fade
-   // Three banks of mountains rise successively with the pressure front.
-   // The caster-facing mouth stays low. The backs carry frozen breakers.
-   for(let i=0;i<132;i++){
-    const q=seed[100+i],band=i%3,f=(band+.31+.68*q.d)/3
-    const angle=q.a,cs=cos(angle),sn=sin(angle)
-    const r=f*a.radius*.87,x=p.x+r*(dx*cs+dz*sn),z=p.z+r*(dz*cs-dx*sn)
-    const open=smooth((front-r+.36)/(.94*s))
+   pond.position.set(p.x,deck+.065,p.z);pond.rotation.z=yaw
+   pond.scale.setScalar(front*2.28);pond.material.uniforms.fade.value=fade
+   // Irregular banks and deep passes like a handscroll. A pulse travels
+   // outward through them in time with each contact. The high, wide
+   // flanks frame the centre; the foreground remains open to the caster.
+   for(let i=0;i<banks.length;i++){
+    const [l,f,w,h,index,pitch,ang]=banks[i],q=seed[i+780]
+    const d=hypot(l,f)
+    const open=smooth((span-d+.12)/.27)
     if(!open)continue
-    const phase=age*1.72-f*.74+.067*q.t
-    const wave=phase-Math.floor(phase)
-    const swell=smooth(wave/.20)*(1-ease((wave-.38)/.49))
-    const tide=open*fade*(1+.39*burst)
-    const gate=.011+.989*ease((cs+.88)/.99)
-    const reach=(.18+f*.82)*gate*(.48+q.w*.77)*s
-    const h=tide*(.08*s+reach*(1.44+swell*6.4+burst*3.4))
-    const w=tide*(.20*s+reach*(.67+swell*.73))
-    const slope=.06+.19*q.r+.44*burst,rot=yaw+angle
-    spire(x,-.09,z,w,h,slope,rot,.19*sin(q.a*4))
-    if(i%3!==0)spire(x+.37*w,-.03,z-.48*w,w*.75,h*.61,slope+.19,rot+.38,-.28)
-    if(i%2===0)mist(x,.24+s*(.45+.81*swell)*q.r,z,s*(2.44+q.r*2.65),(.15+.24*swell)*open*fade)
-   }
-   // Overturning crests nearest the camera face inward. Separated pairs
-   // break at different instants, letting the pale splashes silhouette.
-   for(let j=0;j<10;j++){
-    const q=seed[280+j],side=j%2?1:-1
-    const ang=yaw+side*(.72+.30*Math.floor(j/2)+.12*q.d),r=front*(.54+.24*q.w)
-    const x=p.x+sin(ang)*r,z=p.z+cos(ang)*r
-    const wave=age*1.72+q.v*.37-.72*q.w
-    const peak=.51+.49*(.5-.5*cos(TAU*wave))
-    const h=fade*span*s*(2.55+q.r*2.95)*peak
-    const tilt=yaw+side*(q.d-.5)*.83
-    curl(x,z,h*1.17,h,tilt,side)
-    curl(x+cos(tilt)*side*h*.44,z-sin(tilt)*side*h*.44,h*.64,h*.55,tilt-.08*side,side)
-    for(let i=0;i<8;i++){
-     const grain=seed[1410+8*j+i],v=(age*1.13+grain.r)%1
-     const offset=-side*h*(.25+grain.w*v*1.23)
-     const lx=x+cos(tilt)*offset,lz=z-sin(tilt)*offset
-     const y=h*(.99+.44*grain.d*4*v*(1-v)-.87*v*v),k=h*.033*(1-v)
-     spark.put(lx,y,lz,k,k*1.8,k,0xffffff,0,tilt,side*(1.58-v*1.4))
+    const wave=age/.56-.89*d+.21*q.w
+    const run=wave-Math.floor(wave)
+    const strike=smooth(run/.22)*(1-ease((run-.31)/.68))
+    const swell=.5+.5*cos(age*3.6-2.7*d+q.t)
+    const speed=open*fade*(1+.22*burst)
+    const level=speed*h*s*(4.44+2.96*swell+2.51*strike+2.5*burst)
+    const push=reach*(.86+.14*open+.08*strike+.17*burst)
+    const x=p.x+push*(dz*l+dx*f),z=p.z+push*(dz*f-dx*l)
+    crag(ridges[index],x,-.03,z,reach*w*speed,level,reach*(w*.72)*speed,
+     pitch*.54+.035*strike,yaw+ang,-l*(.045+.08*burst))
+    for(let j=0;j<4;j++){
+     const g=seed[400+4*i+j],off=reach*w*(1.8*g.w-.9)
+     const breeze=s*sin(age*1.53+g.a)
+     mist(x+dz*(off+breeze)-1.56*s*dx,level*(.06+.28*g.d),z-dx*(off+breeze)-1.56*s*dz,
+      (.27+.72*g.v)*reach*w+.77*s,(.43+.22*strike)*speed)
     }
    }
-   // Splitting rime picks out broken veins along six branches.
-   for(let j=0;j<6;j++){
-    const ang=yaw+j*TAU/6,ux=sin(ang),uz=cos(ang)
-    from.set(p.x,.114,p.z)
-    for(let i=1;i<=15;i++){
-     const v=i/15,r=v*front,edge=.026*fade*(1+burst*2.7)*s
-     const kink=(seed[1050+15*j+i].r-.5)*front*.056
-     to.set(p.x+r*ux+kink*uz,.117,p.z+r*uz-kink*ux)
-     glint(from,to,edge*(2.5-v),0xe8fefa)
-     if(i%3===0&&i<14)for(const sign of [-1,1]){
-      from.set(to.x+front*.16*sin(ang+sign*.98),.12,to.z+front*.16*cos(ang+sign*.98))
-      glint(to,from,edge*1.26,0x93cfca)
-     }
-     from.copy(to)
+   // Each ink tongue has a broad wet root, a torn middle, then a few
+   // bristles lifted into spray. Two fronts cross the valley at different
+   // heights on alternating pulses. No circles or copied wave symbols.
+   for(let j=0;j<12;j++){
+    const q=seed[165+j],side=j%2?1:-1
+    const run=age*(.89+.07*q.t)+q.d*.35+j*.21
+    const wave=run-Math.floor(run)
+    const k=span*fade*smooth(wave/.14)*ease((1-wave)/.38)
+    const height=s*(2.62+q.r*4.5)*(.62+.38*wave)
+    const speed=smooth(wave/.93)
+    const root=front*side*(.68-.19*q.t)
+    const base=front*(.40-.154*Math.floor(j/2))
+    function water(v,slip=0,drop=0){
+     const x=root-side*s*(1.8+4.5*q.d)*(v*v*speed+.18*v)+slip*side
+     const z=base+front*(.11*sin(v*5+q.a)-.31*v-.13*speed)
+     const h=height*(v*1.98-v*v*(1.1+.67*speed)+.088*sin(v*5.7+q.a)*v)
+     return V(p.x+x*dz+z*dx,deck+.036+h*k-drop+.23*slip,p.z+z*dz-x*dx)
+    }
+    const w=(.42+.52*q.v)*k*s
+    river.stroke(24,v=>water(v),w,j%3?0x031a22:0x123947,.93*k)
+    river.stroke(24,v=>water(v,w*.23),w*.86,j%3?0x428693:0x96c2c2,.76*k)
+    river.stroke(24,v=>water(v,-w*.35,-w*.22),w*.54,0xfffdf3,k,true)
+    river.stroke(24,v=>water(v,w*.76,-w*.71),w*.20,0xf4fff7,k,true)
+    for(let i=0;i<19;i++){
+     const g=seed[980+19*j+i],v=(age*1.48+g.t)%1
+     const at=water(.57+g.r*.41,(g.w-.71)*w*2,w*(1.7*v*v-v*(.7+3.78*g.d)))
+     const x=at.x-dz*v*side*g.v*4*w,z=at.z+dx*v*side*g.v*4*w
+     const size=w*(.024+.132*g.r)*sin(PI*v)
+     spark.put(x,at.y-deck,z,size,size*(1+g.d*2.3),size,i%4?0xfffdf8:0x0c2023,0,yaw,(1-2*v)*side)
     }
    }
-   for(let i=0;i<560;i++){
+   for(let i=0;i<452;i++){
     const q=seed[400+i],v=(age*(.51+.55*q.v)+q.t)%1
     const ang=q.a+.36*v,r=front*(q.r+.14*v+burst*.27)
-    const k=(.016+.077*q.w)*s*fade*sin(v*PI)*(1+burst*1.88)
-    const y=.19+(4*q.d+.22+burst*4)*s*4*v*(1-v)
+    const k=(.016+.069*q.w)*s*fade*sin(v*PI)*(1+burst*1.88)
+    const y=.19+(5*q.d+.22+burst*4)*s*4*v*(1-v)
     const x=p.x+sin(ang)*r,z=p.z+cos(ang)*r
-    if(i%5===0)spire(x,y,z,k*1.24,k*5.45,v*9,ang,v*4)
-    else spark.put(x,y,z,k,k*(i%2?1.42:3.57),k*.73,i%3?0xf9ffff:i%4?0x267880:0x102d32,v*7,ang,v*3)
+    if(i%4===0)spire(x,y,z,k*1.57,k*6.96,v*9,ang,v*4,i%12?0xfffef4:0x326364)
+    else spark.put(x,y,z,k,k*(i%2?1.42:2.57),k*.73,i%3?0xf9ffff:i%4?0x267880:0x102d32,v*7,ang,v*3)
    }
   }
   // A hinged cage at each affected enemy reads as a freeze, not a stun.
@@ -64494,8 +64674,9 @@ const iceArt=(()=>{
      (1.1+.32*(j%3))*w,.12+.71*burst,ang,.06)
    }
   }
-  spark.end()
-  for(const mesh of [crystals,haze,foam])if(mesh.count){
+  spark.end();river.end()
+  if(shards.count)shards.instanceColor.needsUpdate=true
+  for(const mesh of solids)if(mesh.count){
    const matrix=mesh.instanceMatrix
    matrix.clearUpdateRanges();matrix.addUpdateRange(0,mesh.count*16);matrix.needsUpdate=true
   }
@@ -64979,6 +65160,7 @@ function spellAudio(s){
  return {form:s.form,element:s.tone,school:'evocation'}
 }
 function advanceSpell(a,dt){
+ if(a.time<=0)thump(a.p,({wind:.67,blood:.49,ice:.59,meteor:1.08})[a.id]*(.49+.51*a.scale))
  if(!a.spec.art){
   stormPhysics(a,dt)
   if(a.time<=0)collapse(a)
@@ -65271,7 +65453,7 @@ function clearEnemy(e){
  dropMesh(e.shade);dropMesh(e.inner);dropMesh(e.mark);e.tag.remove()
 }
 function reset(){
- resetAir()
+ resetAir();inkStep.clear()
  for(const e of foes)clearEnemy(e)
  foes.length=hits.length=0
  $('#numbers').replaceChildren();$('#panel').hidden=true
@@ -65466,7 +65648,7 @@ function dash(){
  const move=movement.lengthSq()>.002?movement:forced?front(look).negate():front(h.yaw)
  h.dashDir.copy(move).normalize();h.dash=.32;h.coast=0;h.safe=.47;h.stacks--
  h.v.multiplyScalar(.3)
- fx.burst('dash',h.p,1.22);WarAudio.cast({form:'dash'},0)
+ inkStep.start(h);WarAudio.cast({form:'dash'},0)
  if(foes.some(e=>e.warn>0&&e.warn<.33&&flat(e.aim,h.p)<e.area+.6&&(!openWorld||abs(e.aim.y-h.p.y)<2))){
   slow=.43;h.charge=h.casting?1:h.charge;message('完美瞬步',.78)
   WarAudio.proc('quicken',0)
@@ -65535,9 +65717,7 @@ function groundTravel(h,dt){
  }else if(reversing&&!h.jump&&h.v.lengthSq()>.14)h.v.multiplyScalar(exp(-25*dt))
  else h.v.lerp(desired,blend(h.jump?4.8:h.casting?9:!input?15:14,dt))
  if(h.dash>0){
-  const prev=h.p.clone()
   h.p.addScaledVector(h.dashDir,dt*(12+14*h.dash/.32));h.dash=max(0,h.dash-dt)
-  fx.trail(up(prev,1),up(h.p,1),'dash',.36)
  }else h.p.addScaledVector(h.v,dt)
  updateLift(h,dt)
  blockPush(h.p,.34,true)
@@ -65563,7 +65743,17 @@ function updateBattle(dt){
 // Movement follows this heading. Only mouse or touch input can steer it.
 const lens={at:V(),eye:V(),drag:null,dragged:false,lastX:0,lastY:0,delta:0}
 const airCut={arm:V(),from:V(),axis:V(0,1,0),mode:-1,left:0}
+// Recoil is a short, real-time impulse, entirely downstream of input
+// and aiming. Smaller impacts cannot restart a larger recoil in progress.
+const recoil={age:1,power:0,side:0,point:V()}
+function thump(point,strength){
+ const d=point.distanceTo(player.p),power=strength*clamp(27/max(1,d),.16,1)
+ if(power<recoil.power*exp(-recoil.age*11))return
+ recoil.power=power;recoil.age=0;recoil.point.copy(point)
+ recoil.side=clamp(side(look).dot(point.clone().sub(player.p))*.14,-1,1)
+}
 function initCamera(){
+ recoil.power=lens.summon=0;recoil.age=1
  airCut.mode=-1;airCut.left=0
  Object.assign(lens,{airBank:0,airLength:5.7,arcFollow:0,pull:0,height:0,slide:0,pitchOffset:0,inputPitch:0,
    combat:0,range:13,aimed:false,manual:0,steer:0,safeDistance:1,impact:0,drag:null,dragged:false,delta:0,drive:0})
@@ -65747,13 +65937,25 @@ function framing(dt){
   r.set(lerp(r.x,cut.pitch,alpha),r.y+turn(r.y,look+cut.yaw)*alpha,lerp(r.z,cut.roll,alpha),'YXZ')
   camera.updateMatrixWorld();sky.position.copy(pos)
  }
+ if(recoil.age<.39){
+  const t=recoil.age,p=recoil.power*exp(-t*11.5)*(1-ease((t-.28)/.11))
+  const r=camera.rotation
+  r.set(r.x-.042*p*cos(t*52),r.y+.011*p*sin(t*67+.37)*(.64+recoil.side),
+   r.z+.008*p*sin(t*43-.8)*(recoil.side-.62),'YXZ')
+  camera.updateMatrixWorld()
+  recoil.age+=dt
+ }
  cut.look=look
  cut.arm.subVectors(camera.position,p).applyAxisAngle(cut.axis,-look)
 }
 function frameRig(dt){
  const h=player,p=h.p
  adjustHeading(dt)
- if(air.active)return flightCamera(h,dt)
+ if(air.active){lens.summon=0;return flightCamera(h,dt)}
+ // Make room for the descending stroke in the top third. Never change
+ // manual pitch, the picked point, or the heading for the next cast.
+ const rain=storm?.id==='meteor'?ease(storm.time/.27):h.casting&&spellBook[spellIndex].id==='meteor'?1:0
+ lens.summon=lerp(lens.summon,rain,blend(rain?6:8,dt))
  const walk=clamp(h.v.length()/5.4),lateral=clamp(side(look).dot(h.v)/5.4,-1,1)
  const attention=h.casting||h.release>.25
  lens.combat=lerp(lens.combat,attention?1:0,blend(attention?7.5:4.8,dt))
@@ -65784,11 +65986,11 @@ function frameRig(dt){
  const pos=pivot.clone().addScaledVector(f,-arm).addScaledVector(right,sway)
  pos.y=max(.42,pivot.y+z*sin(tilt)+(height-pivot.y)*cos(tilt))
  guardCamera(pivot,pos,right,sway,dt)
- const fov=52+1.54*lens.arcFollow+walk*1.26+2.9*h.dash/.32+lens.impact*2.7
+ const fov=52+5.6*lens.summon+1.54*lens.arcFollow+walk*1.26+2.9*h.dash/.32+lens.impact*2.7
  camera.fov=lerp(camera.fov,fov,blend(7.6,dt));camera.updateProjectionMatrix()
  const forwardArm=max(1.1,arm*lens.safeDistance)
  const bias=Math.atan2(lens.shoulderOffset,forwardArm+max(3.4,distance)*.78)
- const pitch=.175+.064*spread+.062*lens.pull-.026*lens.height+tilt+Math.atan2(lens.clearanceLift,forwardArm+3)
+ const pitch=.175-.125*lens.summon+.064*spread+.062*lens.pull-.026*lens.height+tilt+Math.atan2(lens.clearanceLift,forwardArm+3)
  const amount=shake*.051
  camera.position.copy(lens.eye)
  camera.position.x+=amount*sin(time*103);camera.position.y+=amount*sin(time*131)
@@ -66147,10 +66349,10 @@ const weather=(()=>{
  const film=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{
   viewColor:{value:color.texture},depthMap:{value:color.depthTexture},bloom:{value:glow.texture},veil:{value:scatter.texture},
   fibreMap:{value:grain},upRay:{value:V()},eyePos:{value:V()},
-  pixel:{value:new T.Vector2()},cellSize:{value:1},rush:{value:0},pop:{value:0}
+  pixel:{value:new T.Vector2()},cellSize:{value:1},rush:{value:0},pop:{value:0},shock:{value:V()}
  },vertexShader:vs,fragmentShader:`
   ${celCode}
-  uniform sampler2D depthMap,bloom,veil,fibreMap;uniform vec3 upRay,eyePos;uniform float rush,pop;
+  uniform sampler2D depthMap,bloom,veil,fibreMap;uniform vec3 upRay,eyePos,shock;uniform float rush,pop;
   varying vec2 uv0;
   float depthAt(vec2 p){return ${openWorld?'47.25/(675.-texture2D(depthMap,p).x*674.93)':'28./(400.-texture2D(depthMap,p).x*399.93)'};}
   float ao(float d){
@@ -66238,6 +66440,16 @@ const weather=(()=>{
     vec2 flow=ray*.029*streak;
     col=mix(col,(texture2D(viewColor,uv0-flow).rgb+texture2D(viewColor,uv0-flow*.5).rgb)*.5,.54*streak);
    }
+   // The white pressure ripple follows the projected impact, never the
+   // screen centre. No fringe over the character, nor a full-screen flash.
+   if(shock.z>.01){
+    vec2 outRay=uv0-shock.xy;
+    float r=length(outRay*vec2(pixel.y/pixel.x,1.));
+    float k=shock.z*smoothstep(.04,.28,r)*(1.-smoothstep(.45,.93,r));
+    vec2 v=outRay*.066*k;
+    col=mix(col,.5*(texture2D(viewColor,uv0-v).rgb+texture2D(viewColor,uv0-v*.51).rgb),.61*k);
+    col=max(vec3(0.),col*(1.+.36*k)-.033*k);
+   }
    col=printWash(col*ao(distance),distance);
    col=mix(col,heroine.rgb,heroine.a)+(.115*b+.104*l)*(1.-.86*heroine.a);
    col=max(vec3(.0),col+pop*.023);
@@ -66310,6 +66522,13 @@ const weather=(()=>{
   }finally{renderer.shadowMap.autoUpdate=true}
   blur(color,high,1,0,1);blur(high,glow,0,1);blur(glow,aura,1.7,0);blur(aura,scatter,0,1.7)
   plane.material=film;film.uniforms.pop.value=slam
+  const shock=film.uniforms.shock.value
+  shock.z=0
+  if(recoil.power>.26&&recoil.age<.19){
+   shock.copy(recoil.point).project(camera)
+   const k=shock.z>=-1&&shock.z<=1?recoil.power*(1-ease((recoil.age-.045)/.145)):0
+   shock.set(.5+.5*shock.x,.5+.5*shock.y,k)
+  }
   film.uniforms.cellSize.value=max(1,Math.round(h/517))
   film.uniforms.rush.value=air.active?clamp((player.v.length()-9)/19+.3*air.burst):0
   renderer.setRenderTarget(null);renderer.render(screen,ortho)
@@ -67023,7 +67242,7 @@ function kickAir(){
  if(air.swing){zipLine(h,air);return}
  air.speed=max(air.speed,min(28,air.speed+11));air.burst=1;air.kick=.46
  h.vy=max(air.dive>.5?-5:3.2,h.vy+1.4)
- wind.cue('ready');fx.burst('dash',h.p,.85)
+ wind.cue('ready');inkStep.start(h,true)
 }
 function fireSky(){
  const h=player,spec=skyBook[spellIndex]
@@ -67414,7 +67633,7 @@ function zipLine(h,a){
  h.v.addScaledVector(V(dir.x,0,dir.z),a.anchor?8:10).clampLength(0,silkLimit)
  h.vy=min(24,h.vy+2+dir.y*8)
  a.burst=1;a.kick=.42
- wind.cue('zip',1);fx.burst('dash',h.p,.68)
+ wind.cue('zip',1);inkStep.start(h,true)
 }
 // Attachment acts only in tension. The spool can take up slack while
 // approaching. Once loaded we project out ONLY the outward component,
@@ -68163,6 +68382,134 @@ function streetEdge(p){
 }
 
 ;
+// One impression of the actual pose at departure. The mask only contains
+// the weaver, evaluated with the live skeleton and parasol morph weights.
+const inkStep=(()=>{
+ const pen=fx.ground.brush(1720,10),wash=fx.ground.pool(280,9)
+ const black=0x08131a,verm=0x9e2416,rice=0xfff6d9
+ const surface=new T.WebGLRenderTarget(384,384,{depthBuffer:true})
+ const mask=new T.Scene(),view=new T.OrthographicCamera(-2,2,2,-2,.1,12)
+ mask.matrixWorldAutoUpdate=false
+ mask.overrideMaterial=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide})
+ // A render list only. Do not move the rig out of its normal parent.
+ mask.children.push(rig.root)
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
+  uniforms:{stamp:{value:surface.texture},pulp:{value:fx.ground.pulp},fade:{value:0},drift:{value:0}},
+  vertexShader:`
+   varying vec2 v;
+   void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+  `,
+  fragmentShader:`
+   varying vec2 v;
+   uniform float fade,drift;
+   uniform sampler2D stamp,pulp;
+   void main(){
+    vec3 paper=texture2D(pulp,v*1.25).rgb;
+    float fibers=texture2D(pulp,v*vec2(.59,4.)+.023*paper.r).g;
+    float salt=paper.b;
+    vec2 st=v+fade*fade*vec2(drift*(.057*pow(fibers,3.)+.04*sin(v.y*33.)),.016*salt-.065);
+    float mask=texture2D(stamp,st).r;
+    float dry=clamp(.09+.22*fibers+.13*salt+.4*paper.r+v.y*.37-fade,0.,1.);
+    float a=mask*smoothstep(.03,.29,dry)*(1.-fade);
+    if(a<.01) discard;
+    gl_FragColor=vec4(mix(vec3(.002,.008,.011),vec3(.17,.03,.01),pow(fibers,5.)),a*.92);
+    #include <colorspace_fragment>
+   }`})
+ mat.forceSinglePass=true
+ const ghost=new T.Mesh(new T.PlaneGeometry(4,4),mat)
+ ghost.renderOrder=8;ghost.visible=false;scene.add(ghost)
+ const held=new T.Color(),at=V(),across=V(),dir=V(),track=[]
+ let age=0,duration=0,active=false,airborne=false
+ function imprint(p){
+  ghost.position.copy(p);ghost.position.y+=1.16
+  ghost.quaternion.copy(camera.quaternion)
+  view.quaternion.copy(camera.quaternion)
+  view.position.copy(ghost.position).addScaledVector(camera.getWorldDirection(at),-5)
+  const prev=renderer.getRenderTarget(),alpha=renderer.getClearAlpha()
+  renderer.getClearColor(held)
+  try{
+   renderer.setRenderTarget(surface);renderer.setClearColor(0,0)
+   renderer.clear();renderer.render(mask,view)
+  }finally{
+   renderer.setRenderTarget(prev);renderer.setClearColor(held,alpha)
+  }
+ }
+ function start(h,sky=false){
+  age=0;active=true;duration=sky?.25:.32;airborne=sky
+  track.length=0;track.push(h.p.clone())
+  dir.copy(sky?h.v:h.dashDir).setY(0)
+  if(dir.lengthSq()<.001)dir.copy(front(h.yaw))
+  dir.normalize();across.set(-dir.z,0,dir.x)
+  mat.uniforms.drift.value=side(look).dot(dir)
+  imprint(h.p)
+ }
+ function clear(){
+  active=ghost.visible=false;track.length=0;pen.begin();wash.begin()
+ }
+ const hash=i=>{const n=sin(i*71.21+19)*3742.17;return n-Math.floor(n)}
+ function splash(p,u,sign){
+  if(u<0||u>=1)return
+  const a=(1-u)**1.6,b=smooth(u*1.3)
+  for(let i=0;i<54;i++){
+   const t=i*2.4,z=hash(i),w=(i<10?.45:.043+.11*z*z)*(.56+a*.62)
+   const q=p.clone().addScaledVector(across,sin(t)*(.1+.83*b)*(.4+z))
+    .addScaledVector(dir,sign*b*(.14+1.18*hash(4*i)))
+   q.y+=(airborne?.92:.07)+(.14+b)*(.24+hash(i+17)*1.04)*(1-u)
+   wash.dab(q,w,w*(1.16+z),t,i%7?black:verm,a,i)
+  }
+  for(let i=0;i<7;i++){
+   const turn=sin(i*2.4),h=hash(i+7)
+   pen.stroke(16,t=>{
+    const q=p.clone().addScaledVector(across,turn*(.1+.78*t)*(.32+b))
+     .addScaledVector(dir,sign*(1.3*t-.36)*(.36+b))
+    q.y+=(airborne?.9:.09)+t*t*h*(.35+b)+.21*sin(3*t)
+    return q
+   },i%3?.073:.02,i%3?black:rice,a)
+  }
+ }
+ function update(h,dt){
+  if(!active)return
+  pen.begin();wash.begin()
+  if(age<=duration&&track.length<96&&track.at(-1).distanceToSquared(h.p)>.0025)track.push(h.p.clone())
+  age+=dt
+  const fade=clamp((age-duration)/.39),f=clamp(age/duration)
+  if(fade>=1){clear();return}
+  mat.uniforms.fade.value=clamp(age/.42)
+  ghost.visible=age<.42
+  splash(track[0],age/.48,-1)
+  splash(track.at(-1),(age-duration+.025)/.4,1)
+  if(track.length>1){
+   const span=t=>{
+    const x=clamp(t)*(track.length-1),i=min(track.length-2,Math.floor(x))
+    return track[i].clone().lerp(track[i+1],x-i)
+   }
+   const behind=1-.52*abs(dir.dot(front(look)))
+   for(let j=0;j<12;j++){
+    const phase=.26*sin(j*3.1)+PI*(j%2),r=.15+.43*hash(j+21)
+    const trace=(v,y=0)=>{
+     const t=lerp(.96-.09*hash(j),.07*hash(j)+.69*fade,v)
+     const theta=phase+t*3.25+age*2.3
+     const p=span(t).addScaledVector(across,r*cos(theta)+.16*sin(v*5))
+     p.y+=.41+hash(j)*1.05+.24*sin(theta)+.16*v*v+.043*sin(8*t+j)+y
+     return p
+    }
+    const k=(1-fade)**2*behind
+    pen.stroke(26,t=>trace(t),(.052+.182*hash(j))*k,j%6?black:verm,k)
+    if(j%3===0)pen.stroke(26,t=>trace(t,.05),.021*k,rice,k*.84,true)
+    for(let m=0;m<8;m++){
+     const l=hash(j*9+m),p=trace(l,.21*hash(m+12)+l*fade)
+     const w=(m<2?.55:.022+.134*l)*k
+     wash.dab(p,w*1.63,w,phase,m%7?black:verm,k*(m?.97:.72),j+m)
+    }
+   }
+   if(!airborne)pen.stroke(32,t=>span(t).add(V(0,.042,0)),.19*f,black,(1-fade)*.71)
+  }
+  pen.end();wash.end()
+ }
+ return {start,update,clear,get active(){return active}}
+})()
+
+;
 function keyMotion(){
  movement.set(0,0,0)
  const horizontal=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+joystick.x
@@ -68424,6 +68771,7 @@ function renderFrame(dt,realDt=dt){
  district.update(dt,time);drawFoes(dt,time);rubble(dt);animateWind(dt,time,h.tip)
  if(storm)storm.spec.art?.draw(storm,dt,time)
  for(const a of skyCasts)a.spec.art.draw(a,dt,time)
+ inkStep.update(h,dt)
  fx.update(dt,time,{ground:!air.active,hero:h.p,tip:h.tip,hand:h.hand,charge:h.charge,casting:cast,release:(air.active||h.delivery)?h.release:0,element:spec.element,target:h.dest,dir,radius:1+3*h.charge,level})
  framing(realDt)
  if(!air.swing||openWorld)skyArt.draw(dt,time,h,air)

@@ -102,7 +102,7 @@ function kickAir(){
  if(air.swing){zipLine(h,air);return}
  air.speed=max(air.speed,min(28,air.speed+11));air.burst=1;air.kick=.46
  h.vy=max(air.dive>.5?-5:3.2,h.vy+1.4)
- wind.cue('ready');fx.burst('dash',h.p,.85)
+ wind.cue('ready');inkStep.start(h,true)
 }
 function fireSky(){
  const h=player,spec=skyBook[spellIndex]

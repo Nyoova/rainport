@@ -1,7 +1,17 @@
 // Movement follows this heading. Only mouse or touch input can steer it.
 const lens={at:V(),eye:V(),drag:null,dragged:false,lastX:0,lastY:0,delta:0}
 const airCut={arm:V(),from:V(),axis:V(0,1,0),mode:-1,left:0}
+// Recoil is a short, real-time impulse, entirely downstream of input
+// and aiming. Smaller impacts cannot restart a larger recoil in progress.
+const recoil={age:1,power:0,side:0,point:V()}
+function thump(point,strength){
+ const d=point.distanceTo(player.p),power=strength*clamp(27/max(1,d),.16,1)
+ if(power<recoil.power*exp(-recoil.age*11))return
+ recoil.power=power;recoil.age=0;recoil.point.copy(point)
+ recoil.side=clamp(side(look).dot(point.clone().sub(player.p))*.14,-1,1)
+}
 function initCamera(){
+ recoil.power=lens.summon=0;recoil.age=1
  airCut.mode=-1;airCut.left=0
  Object.assign(lens,{airBank:0,airLength:5.7,arcFollow:0,pull:0,height:0,slide:0,pitchOffset:0,inputPitch:0,
    combat:0,range:13,aimed:false,manual:0,steer:0,safeDistance:1,impact:0,drag:null,dragged:false,delta:0,drive:0})
@@ -185,13 +195,25 @@ function framing(dt){
   r.set(lerp(r.x,cut.pitch,alpha),r.y+turn(r.y,look+cut.yaw)*alpha,lerp(r.z,cut.roll,alpha),'YXZ')
   camera.updateMatrixWorld();sky.position.copy(pos)
  }
+ if(recoil.age<.39){
+  const t=recoil.age,p=recoil.power*exp(-t*11.5)*(1-ease((t-.28)/.11))
+  const r=camera.rotation
+  r.set(r.x-.042*p*cos(t*52),r.y+.011*p*sin(t*67+.37)*(.64+recoil.side),
+   r.z+.008*p*sin(t*43-.8)*(recoil.side-.62),'YXZ')
+  camera.updateMatrixWorld()
+  recoil.age+=dt
+ }
  cut.look=look
  cut.arm.subVectors(camera.position,p).applyAxisAngle(cut.axis,-look)
 }
 function frameRig(dt){
  const h=player,p=h.p
  adjustHeading(dt)
- if(air.active)return flightCamera(h,dt)
+ if(air.active){lens.summon=0;return flightCamera(h,dt)}
+ // Make room for the descending stroke in the top third. Never change
+ // manual pitch, the picked point, or the heading for the next cast.
+ const rain=storm?.id==='meteor'?ease(storm.time/.27):h.casting&&spellBook[spellIndex].id==='meteor'?1:0
+ lens.summon=lerp(lens.summon,rain,blend(rain?6:8,dt))
  const walk=clamp(h.v.length()/5.4),lateral=clamp(side(look).dot(h.v)/5.4,-1,1)
  const attention=h.casting||h.release>.25
  lens.combat=lerp(lens.combat,attention?1:0,blend(attention?7.5:4.8,dt))
@@ -222,11 +244,11 @@ function frameRig(dt){
  const pos=pivot.clone().addScaledVector(f,-arm).addScaledVector(right,sway)
  pos.y=max(.42,pivot.y+z*sin(tilt)+(height-pivot.y)*cos(tilt))
  guardCamera(pivot,pos,right,sway,dt)
- const fov=52+1.54*lens.arcFollow+walk*1.26+2.9*h.dash/.32+lens.impact*2.7
+ const fov=52+5.6*lens.summon+1.54*lens.arcFollow+walk*1.26+2.9*h.dash/.32+lens.impact*2.7
  camera.fov=lerp(camera.fov,fov,blend(7.6,dt));camera.updateProjectionMatrix()
  const forwardArm=max(1.1,arm*lens.safeDistance)
  const bias=Math.atan2(lens.shoulderOffset,forwardArm+max(3.4,distance)*.78)
- const pitch=.175+.064*spread+.062*lens.pull-.026*lens.height+tilt+Math.atan2(lens.clearanceLift,forwardArm+3)
+ const pitch=.175-.125*lens.summon+.064*spread+.062*lens.pull-.026*lens.height+tilt+Math.atan2(lens.clearanceLift,forwardArm+3)
  const amount=shake*.051
  camera.position.copy(lens.eye)
  camera.position.x+=amount*sin(time*103);camera.position.y+=amount*sin(time*131)

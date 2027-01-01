@@ -1,7 +1,7 @@
-// 朱羽令. The aperture, trails and flying ink share the original volley clock.
-// A brush follows the shaft through space, leaving an imprint on the deck.
+// 墨云 · 朱雨. All paint is anchored in the scene, including the wet impressions.
+// A separate pigment seed keeps the volley sequence independent of the brush.
 const bloodArt=(()=>{
- const gold=0xffde92,scarlet=0xf33c15,ruby=0x9d1713,ink=0x11171b
+ const paper=0xfff5e5,scarlet=0xc32a12,ruby=0x7d160d,ink=0x091318
  const rand=n=>{const k=sin(172.38*n+.32)*5927.73;return k-Math.floor(k)}
  const dir=V(),at=V(),top=V(),low=V(),yAxis=V(0,1,0),quat=new T.Quaternion()
  const scale=V(),matrix=new T.Matrix4()
@@ -18,28 +18,24 @@ const bloodArt=(()=>{
    c.set(hex);pos.push(...a,...b,...d)
    for(let k=0;k<3;k++)col.push(c.r,c.g,c.b)
   }
-  // Pierced swallowtail blade, bamboo shaft, chased brass bindings.
-  // Both cutting edges and split feathers are modelled in the round.
+  // Slender broadhead, split silk and a sliver of unpainted steel.
   for(let j=0;j<4;j++){
    const angle=j*PI/2
    const p=(y,x,z=0)=>[x*cos(angle)-z*sin(angle),y,x*sin(angle)+z*cos(angle)]
-   const tip=p(0,0),wing=p(.306,1.1),ridge=p(.185,.04,.24),heel=p(.228,0)
-   triangle(tip,ridge,wing,j%2?ruby:scarlet)
-   triangle(wing,ridge,heel,ink)
-   triangle(tip,wing,p(.22,.89),j%2?gold:ink)
-   const shaft=[[.11,.18,ink],[.218,.24,gold],[.242,.22,ruby],[.292,.14,ink],
-    [.692,.115,scarlet],[.74,.17,gold],[.757,.16,ink],[.972,.12,scarlet],[1,.16]]
+   const tip=p(0,0),spine=p(.18,.20,.09),blade=p(.26,.62),heel=p(.232,.03)
+   triangle(tip,spine,blade,j%2?ink:ruby)
+   triangle(spine,blade,heel,ink)
+   triangle(tip,p(.227,.476),blade,j%2?scarlet:paper)
+   const shaft=[[.092,.091,ink],[.24,.137,ruby],[.28,.114,ink],[.724,.076,scarlet],[.748,.09,ink],[1,.031]]
    for(let k=0;k<shaft.length-1;k++){
     const [y,r,c]=shaft[k],[h,d]=shaft[k+1]
     triangle(p(y,r),p(y,0,r),p(h,d),c)
     triangle(p(y,0,r),p(h,0,d),p(h,d),c)
    }
-   const wingA=p(.72,.07),wingB=p(1.04,.95),wingC=p(.937,.08)
-   triangle(wingA,wingB,wingC,j%2?ink:0x331713)
-   triangle(wingA,p(.89,.71),wingB,ink)
-   triangle(wingA,p(.92,.58),p(.81,.39),scarlet)
-   triangle(wingC,p(1.07,.77),p(.985,.62),ruby)
-   triangle(wingC,p(1.05,.42),p(1.02,.49),ink)
+   for(let k=0;k<3;k++){
+    const y=.63+.064*k
+    triangle(p(y,0),p(y+.27+.017*k,.51-.1*k),p(y+.156,.05),j%2&&k===0?ruby:ink)
+   }
   }
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('color',new T.Float32BufferAttribute(col,3))
@@ -54,159 +50,160 @@ const bloodArt=(()=>{
   matrix.compose(tip,quat,scale.set(r,len,r))
   arrows.setMatrixAt(arrows.count++,matrix)
  }
- // Pigments are laid once on transparent paper, without touching the game's RNG.
- const soot='#10181b',red='#ed3013',rust='#8c1811',paper='#fff2c5'
- function pigment(size,paint){
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=size
-  const c=canvas.getContext('2d')
-  c.translate(size/2,size/2);c.scale(size/1024,size/1024)
-  c.lineJoin=c.lineCap='round'
-  function dot(x,y,r,h,color,a=1){
-   c.fillStyle=color;c.globalAlpha=a;c.beginPath();c.ellipse(x,y,r,h,0,0,TAU);c.fill();c.globalAlpha=1
-  }
-  function line(color,width,path,a=1){
-   c.strokeStyle=color;c.lineWidth=width;c.globalAlpha=a;c.stroke(new Path2D(path));c.globalAlpha=1
-  }
-  paint(c,dot,line)
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
-  return map
+ // Tiled noise has independent washes at four scales. Distort the fibres
+ // in cloud space so their edges bleed as the body of paint spreads.
+ const grit=(()=>{
+  const bytes=new Uint8Array(128*128*4)
+  for(let i=0;i<bytes.length;i++)bytes[i]=rand(7913+i)*256
+  const tex=new T.DataTexture(bytes,128,128)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true
+  return tex
+ })()
+ function wash(count,pool,order){
+  const g=new T.PlaneGeometry(),density=new T.InstancedBufferAttribute(new Float32Array(count*3),3)
+  g.setAttribute('charge',density.setUsage(T.DynamicDrawUsage))
+  const m=instances(g,new T.ShaderMaterial({
+   transparent:true,depthWrite:false,side:T.DoubleSide,
+   defines:{PUDDLE:pool?1:0},uniforms:{grit:{value:grit}},
+   vertexShader:`attribute vec3 charge;
+    varying vec2 coord;
+    varying vec3 wet;
+    void main(){
+     wet=charge;coord=uv*2.-1.;
+     gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+    }`,
+   fragmentShader:`uniform sampler2D grit;
+    varying vec2 coord;
+    varying vec3 wet;
+    vec4 grain(vec2 p){return texture2D(grit,p*.0078125)-.5;}
+    void main(){
+     vec2 q=coord;
+     float r=length(q);
+     if(r>1.12)discard;
+     vec2 off=vec2(wet.y*347.,wet.y*457.);
+     vec4 lo=grain(off+q*3.);
+     vec4 detail=grain(off+q*9.+lo.xy*1.5);
+     vec4 lace=grain(off+q*31.+detail.zw*3.);
+     float gritEdge=grain(off+q*90.).b;
+     vec2 bleed=lo.rg*.36+detail.gb*.19+lace.zw*.112;
+     float d=length(q+bleed)+gritEdge*.063;
+     float k=1.-smoothstep(.165,.8,d);
+     float rim=smoothstep(.013,.11,k)*(1.-smoothstep(.13,.28,k));
+     float v=clamp(.17+.39*lo.a+.36*detail.x+.31*lace.y+.24*gritEdge,0.,1.);
+     float strata=.36*floor(4.*v)*.25+.64*v;
+     float red=wet.z;
+     #if PUDDLE==1
+      float fleck=step(.63,v)*smoothstep(.82,.83,1.-abs(d-.77));
+      k=max(k,fleck);
+      vec3 charcoal=mix(vec3(.003,.008,.009),vec3(.072,.086,.089),strata);
+      vec3 cinnabar=mix(vec3(.108,.005,.003),vec3(.72,.041,.009),strata+.3);
+      vec3 col=mix(charcoal,cinnabar,red*smoothstep(.24,.91,k+.85*detail.r));
+      float alpha=(k*.93+rim*.49)*wet.x;
+     #else
+      float streak=grain(off+q*vec2(116.,2.3)).r;
+      float trail=step(.345,streak)*(.46+detail.g)*smoothstep(.02,.55,k+.44*detail.z)*smoothstep(.10,.65,-q.y);
+      vec3 charcoal=mix(vec3(.001,.003,.004),vec3(.37,.385,.352),strata*strata);
+      vec3 cinnabar=mix(vec3(.085,.006,.003),vec3(.64,.05,.016),strata);
+      vec3 col=mix(charcoal,cinnabar,red);
+      float alpha=(k*(.97-.46*strata)+rim*.23+.6*trail)*wet.x;
+     #endif
+     alpha*=1.-smoothstep(.82,1.,r);
+     if(alpha<.012)discard;
+     gl_FragColor=vec4(col,clamp(alpha,0.,1.));
+     #include <colorspace_fragment>
+    }`
+  }),count)
+  m.renderOrder=order
+  return m
  }
- function brushCircle(c,dot,line){
-  // Each pass starts wet, then fans out into dry, broken bristles.
-  function stroke(angle,length,r,width,color,seed){
-   for(let j=0;j<44;j++){
-    const rib=rand(seed+j)-.5,span=length*(.59+.43*rand(seed+51+j))
-    c.globalAlpha=j===0?.57:.21+rand(seed+41+j)*.58
-    c.strokeStyle=color;c.lineWidth=j===0?width*.48:1+rand(seed+79+j)*width*.138
-    c.beginPath()
-    for(let i=0;i<=64;i++){
-     const t=i/64,a=angle+span*t+rib*.046
-     const d=r+15*sin(4*a+seed)+25*t*t+width*(
-      rib*(.79+.25*sin(13*t)+.6*t)+.023*sin(6*i+seed+j)+.041*cos(22*t+j))
-     const x=d*cos(a),y=d*sin(a)
-     if(i===0||t>.75&&rand(i+seed+j)>.85)c.moveTo(x,y)
-     else c.lineTo(x,y)
-    }
-    c.stroke()
+ const clouds=wash(22,false,2),pools=wash(192,true,1)
+ function blot(m,seed,opacity,red){
+  const i=m.count
+  if(i>=m.instanceMatrix.count||opacity<.01)return
+  m.setMatrixAt(i,matrix)
+  m.geometry.attributes.charge.setXYZ(i,opacity,seed,red)
+  m.count++
+ }
+ // Each stroke includes a dense dragging heel, a split brush point and
+ // tiny droplets beyond the leading edge. Paint once at module creation.
+ function nib(){
+  const c=document.createElement('canvas')
+  c.width=192;c.height=512
+  const g=c.getContext('2d')
+  g.strokeStyle=g.fillStyle='#fff'
+  for(let i=0;i<96;i++){
+   const hair=rand(i+112)-.5,bend=rand(i)*8,tip=.36+.62*rand(i+44)
+   g.lineWidth=i<22?8:1+4*rand(i+58)
+   g.globalAlpha=.13+.67*rand(i+59)
+   g.beginPath()
+   for(let n=0;n<=24;n++){
+    const t=n/24*tip
+    const x=97+hair*(.32+sin(PI*sqrt(t))*.9)*(1-t*.66)*109+14*sin(t*3+bend)+2*rand(n+i)
+    g.lineTo(x,497-t*491-16*rand(i))
    }
-   c.globalAlpha=1
+   g.stroke()
   }
-  stroke(-.65,4.06,424,72,soot,43)
-  stroke(2.34,3.62,409,62,red,15)
-  stroke(-.29,3.54,265,36,red,18)
-  stroke(2.52,3.78,265,37,soot,62)
-  for(let j=0;j<480;j++){
-   const a=TAU*rand(j+290),r=223+rand(j+2)*274
-   const w=.7+7*rand(j+73)**5
-   dot(cos(a)*r,sin(a)*r,w,w*(.5+rand(j+6)),j%3?soot:red,.4+rand(j+1)*.6)
+  g.globalCompositeOperation='destination-out'
+  for(let i=0;i<64;i++){
+   const x=96+(rand(i+84)-.5)*104
+   g.globalAlpha=.3+.7*rand(i+57)
+   g.lineWidth=.3+rand(i+9)*2
+   g.beginPath();g.moveTo(x,79);g.quadraticCurveTo(x+12,256,x*.85+16,494);g.stroke()
   }
-  // Dry gaps in the heavy stroke leave the paper showing through.
-  c.globalCompositeOperation='destination-out'
-  for(let i=0;i<117;i++){
-   const r=(i%3?425:258)+73*(rand(i+4)-.5)
-   const a=TAU*rand(i+31)
-   c.beginPath();c.arc(0,0,r,a,a+.16+.81*rand(i+48))
-   c.lineWidth=.45+2.54*rand(i);c.strokeStyle='rgba(0,0,0,.59)';c.stroke()
+  g.globalCompositeOperation='source-over'
+  for(let j=0;j<110;j++){
+   const r=.42+4.8*rand(j+33)**5
+   g.globalAlpha=.3+.7*rand(j+38)
+   g.beginPath();g.ellipse(12+168*rand(j+442),10+491*rand(j+771),r,r*(1+rand(j)),.1,0,TAU);g.fill()
   }
-  c.globalCompositeOperation='source-over'
-  // Nested auspicious clouds, alternating red lacquer and ivory.
-  for(let i=0;i<8;i++){
-   c.rotate(PI/4);c.save();c.translate(0,-331)
-   const cloud='M-116 9 Q-75 7 -59 -11 C-45 -26 -31 -29 -20 -18 C-20 -48 29 -49 40 -17 C60 -28 79 -5 65 8 Q75 17 108 17 Q83 29 43 20 C17 10 3 40 -25 19 Q-52 4 -116 9'
-   line(soot,17,cloud);line(i%2?paper:red,10,cloud)
-   line(i%2?red:soot,9,'M-13 5 C-27 -15 10 -29 20 -8 Q24 7 6 2')
-   c.restore()
-  }
+  return new T.CanvasTexture(c)
  }
- function command(c,dot,line){
-  // Carved 雨 seal. Its face stays upright as the brush circle turns.
-  const rim='M-310 -320 L-37 -311 L184 -326 L319 -330 L327 -83 L314 282 L303 320 L212 324 L-45 314 L-324 312 L-327 242 L-319 64 L-328 -247 Z'
-  c.fillStyle=red;c.fill(new Path2D(rim));line(rust,43,rim);line(paper,16,rim)
-  line(paper,41,'M-231 -219 Q-62 -214 228 -237 M-226 221 Q-213 51 -218 -106 Q-22 -124 212 -130 Q219 -24 212 199 Q209 219 143 212 M-6 -212 Q5 -53 -3 226')
-  for(let i of [-1,1])for(let y of [-46,79]){
-   c.beginPath();c.moveTo(i*109-37,y+7);c.quadraticCurveTo(i*109,y+24,i*109+39,y+31);c.lineWidth=44;c.stroke()
-  }
-  c.globalCompositeOperation='destination-out'
-  for(let i=0;i<850;i++){
-   const r=2+rand(i)*20
-   dot(rand(i+151)*680-340,rand(i+947)*680-340,r,.32*r,soot,.61)
-  }
- }
- function dryTip(c,dot){
-  // The root of the mark swells under pressure, then fans out and
-  // breaks into individual hairs as the brush lifts away.
-  for(let i=0;i<75;i++){
-   const f=rand(i+96)-.5,s=rand(i+699)
-   c.strokeStyle=i>69?paper:i<29?soot:i<38?rust:red
-   c.globalAlpha=.3+.66*s;c.lineWidth=i<19?52:i<65?6+15*s:2+7*s
-   c.beginPath()
-   const n=10+Math.floor(17*rand(i+73))
-   for(let k=0;k<=n;k++){
-    const t=k/27
-    const spread=545*(.45+sin(PI*t)**.53*.62)*(1-.92*t)
-    const x=spread*f+346*t*t-111+11*rand(k+77*i)
-    c.lineTo(x,427-828*t+72*rand(i+77))
-   }
-   c.stroke()
-  }
-  for(let i=0;i<85;i++){
-   const r=3+37*rand(i+4)**4
-   dot(838*rand(i+64)-402,866*rand(i+73)-441,r,r*(.7+rand(i+2)),i%2?soot:red)
-  }
- }
- function splat(c,dot){
-  for(let i=0;i<180;i++){
-   const t=rand(i+19),x=(rand(i+156)-.5)*110,y=(rand(i+325)-.5)*150
-   c.rotate(rand(i+73)*TAU)
-   const col=i%3===1?red:i%4?soot:rust
-   dot(x,y,33+85*t,62+134*t,col,.28+.42*rand(i))
-   dot(0,184+242*t,4+26*rand(i+18)**3,6+38*rand(i+88)**3,col,.73)
-   if(i%5)continue
-   c.strokeStyle=col;c.lineWidth=3+24*t;c.beginPath();c.moveTo(0,42)
-   c.lineTo(0,234+108*t);c.stroke()
-  }
- }
- let sigil,stamp,brush,pools,waves
- function artwork(){
-  function wash(map){
-   return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide})
-  }
-  function sheet(map,order){
-   const m=new T.Mesh(diskGeom,wash(map))
-   m.material.forceSinglePass=true;m.renderOrder=order;m.visible=false;scene.add(m)
-   return m
-  }
-  const ring=pigment(1024,brushCircle)
-  sigil=sheet(ring,3)
-  stamp=sheet(pigment(256,command),4)
-  waves=Array.from({length:4},()=>sheet(ring,2))
-  brush=instances(new T.PlaneGeometry().translate(0,.5,0),wash(pigment(256,dryTip)),512)
-  pools=instances(diskGeom,wash(pigment(256,splat)),160)
-  brush.renderOrder=4;pools.renderOrder=1
- }
- function clear(){
-  arrows.count=0;arrows.visible=false
-  if(!sigil)return
-  sigil.visible=stamp.visible=brush.visible=pools.visible=false
-  for(const m of waves)m.visible=false
-  brush.count=pools.count=0
- }
- // A calligraphic taper on a plane along the flight or splash trajectory.
- const warm=new T.Color(0xffffff),smoke=new T.Color(0x25393b)
+ const brush=instances(new T.PlaneGeometry().translate(0,.5,0),new T.MeshBasicMaterial({
+  map:nib(),side:T.DoubleSide,transparent:true,depthWrite:false
+ }),1100)
+ brush.renderOrder=5
+ const tint=new T.Color()
  const axisX=V(),axisY=V(),axisZ=V()
- function flick(p,q,w,black=false){
-  if(w<.005||brush.count>=brush.instanceMatrix.count)return
+ function flick(p,q,w,c){
+  if(w<.001||brush.count>=brush.instanceMatrix.count)return
   axisY.subVectors(q,p);axisZ.subVectors(camera.position,p)
   axisX.crossVectors(axisY,axisZ)
   if(axisX.lengthSq()<1e-7)return
   axisX.normalize().multiplyScalar(w)
   axisZ.crossVectors(axisX,axisY).normalize()
   matrix.makeBasis(axisX,axisY,axisZ);matrix.setPosition(p)
-  brush.setColorAt(brush.count,black?smoke:warm)
+  brush.setColorAt(brush.count,tint.setHex(c))
   brush.setMatrixAt(brush.count++,matrix)
  }
+ // The broken ends of brush strokes shed a few ink drops, drawn in one
+ // batch. Vary the axis of the nib with the impact instead of the frame.
+ const flecks=(()=>{
+  const c=document.createElement('canvas');c.width=c.height=128
+  const g=c.getContext('2d');g.fillStyle='#fff';g.translate(64,64)
+  for(let j=0;j<80;j++){
+   const angle=rand(978+j)*TAU,r=rand(44+j)**2
+   g.globalAlpha=.45+rand(213+j)*.55
+   g.beginPath();g.arc(cos(angle)*r*58,sin(angle)*r*58,1+19*(1-r)**6*rand(302+j),0,TAU);g.fill()
+  }
+  const m=instances(diskGeom,new T.MeshBasicMaterial({
+   map:new T.CanvasTexture(c),transparent:true,depthWrite:false,side:T.DoubleSide
+  }),480)
+  m.renderOrder=6;return m
+ })()
+ function speck(p,angle,r,red){
+  if(r<.004||flecks.count>=flecks.instanceMatrix.count)return
+  matrix.makeRotationFromQuaternion(camera.quaternion)
+  matrix.multiply(flatten.makeRotationZ(angle))
+  matrix.scale(scale.set(r,r*1.26,1));matrix.setPosition(p)
+  flecks.setMatrixAt(flecks.count,matrix)
+  flecks.setColorAt(flecks.count++,tint.setHex(red?scarlet:ink))
+ }
+ const layers=[arrows,brush,pools,clouds,flecks]
+ function clear(){
+  for(const m of layers){m.visible=false;m.count=0}
+ }
  function init(a){
-  if(!sigil)artwork()
   clear()
   const count=[3,7,12][a.level],height=3.6+7.9*a.scale
   const axis=a.dir.clone().setY(0).normalize()
@@ -214,7 +211,6 @@ const bloodArt=(()=>{
   const side=V(-axis.z,0,axis.x)
   const center=up(a.p,height).addScaledVector(side,-height*.42).addScaledVector(axis,height*.16)
   const north=axis.clone().multiplyScalar(.87).setY(-.493).normalize()
-  const plane=new T.Matrix4().makeBasis(side,north,V().crossVectors(side,north))
   const shots=[]
   const volleyTime=(a.life-1.18)/(count-1)
   for(let k=0;k<count;k++){
@@ -228,7 +224,7 @@ const bloodArt=(()=>{
      length:(j===0?5.8:2+1.85*rand(seed+11))*(.45+.55*a.scale),size:j===0?.56:.14+.11*rand(seed+2)})
    }
   }
-  a.blood={count,center,rotation:new T.Quaternion().setFromRotationMatrix(plane),shots,volleyTime,index:0}
+  a.blood={count,center,side,axis,shots,volleyTime,index:0}
   wind.cue('lift',.53*a.scale)
  }
  function strikeRing(a,last){
@@ -262,22 +258,46 @@ const bloodArt=(()=>{
   }
  }
  const deckRotation=new T.Matrix4().makeRotationX(-PI/2)
- function crown(m,p,r,v,w,seed,full=false){
-  if(v<=0||v>=1)return
-  const lift=sin(PI*v),size=r*(.18+.82*smooth(v)),floor=spellDeck(p)
-  m.visible=true;m.position.set(p.x,floor+.06,p.z);m.rotation.set(-PI/2,0,seed-.57*v)
-  m.scale.setScalar(2.36*size);m.material.opacity=.78*lift
-  const n=full?29:17
-  for(let j=0;j<n;j++){
-   const a=TAU*(j+rand(seed+j)*.83)/n+.19*v,x=sin(a),z=cos(a),tr=rand(j+19+seed)
-   const d=size*(.84+.16*rand(j+7)),h=w*lift*(.13+tr*1.5)
-   at.set(p.x+x*d,floor+.07,p.z+z*d)
-   // Leave space for the caster when a full-size wave catches up.
-   const clearance=ease((at.distanceTo(camera.position)-5.6)/5.1)*ease((at.distanceTo(player.p)-1.45)/2.45)
-   top.set(at.x+(x*.58+z*.36)*h,at.y+h,at.z+(z*.58-x*.36)*h)
-   top.lerp(at,1-clearance)
-   flick(at,top,w*(.155+tr*.28)*lift*clearance,j%3===0)
+ // Multiple banks drift at different heights. The centre stays thin above
+ // the target, with the near edge hanging low in the standard follow camera.
+ function ceiling(a,b,open){
+  const {elapsed:u,scale:s,radius:r}=a
+  const beat=1-ease(((u+b.volleyTime-.12)%b.volleyTime)/.34)
+  for(let j=0;j<19;j++){
+   const f=(j*.618)%1,wide=.74+.55*rand(j+84),red=j===6||j===14||j===17||j===18
+   const d=(2*f-1)*r*(.81+.12*open)+r*.085*sin(u*.66+j)
+   at.copy(a.p).addScaledVector(b.side,d-r*.2)
+   at.addScaledVector(b.axis,r*(rand(j+2)-.36)*.71)
+   at.y+=(b.center.y-a.p.y)*(.59+.34*rand(j+20))+.33*sin(j+u*1.75)*s
+   // Face the lens at each depth while retaining a vertical falloff.
+   matrix.makeRotationY(Math.atan2(camera.position.x-at.x,camera.position.z-at.z))
+   matrix.multiply(flatten.makeRotationZ(.1*sin(j*3+u*.75)-.17))
+   matrix.scale(scale.set(r*1.08*wide*(.4+.6*open),r*(red?.27:.48)*wide*(.76+.23*open+.05*beat),1))
+   matrix.setPosition(at)
+   blot(clouds,rand(j+10),open*(red?.72+.27*beat:.78),red?1:0)
   }
+ }
+ const flatten=new T.Matrix4()
+ function shower(a,b,open){
+  for(let j=0;j<326;j++){
+   const v=(rand(j+556)+a.elapsed*(1.2+rand(j+68)*1.02))%1
+   const angle=TAU*rand(j+91),radius=a.radius*sqrt(rand(j+643))
+   const dx=radius*sin(angle),dz=radius*cos(angle)
+   at.copy(b.center).addScaledVector(b.side,dx*.92).addScaledVector(b.axis,dz*.83)
+   at.y-=a.scale*2.28
+   low.copy(a.p).addScaledVector(b.side,dx).addScaledVector(b.axis,dz)
+   const f=.1*v+.9*v*v
+   top.lerpVectors(at,low,max(0,f-.12-.41*rand(j+34)))
+   low.lerpVectors(at,low,f)
+   const k=open*sin(PI*v)**.5
+   const w=(.028+.14*rand(j+26)**4)*k*(.55+.45*a.scale)
+   flick(low,top,w,j%11===0?scarlet:j%3===0?paper:ink)
+  }
+ }
+ function pool(p,w,alpha,seed,red){
+  matrix.makeRotationY(seed);matrix.multiply(deckRotation);matrix.scale(scale.set(w,.84*w,1))
+  matrix.setPosition(p.x,spellDeck(p)+.052,p.z)
+  blot(pools,rand(seed),alpha,red)
  }
  function upload(m){
   m.visible=m.count!==0
@@ -286,78 +306,80 @@ const bloodArt=(()=>{
   m.instanceMatrix.addUpdateRange(0,m.count*16)
   m.instanceMatrix.needsUpdate=true
   if(m.instanceColor)m.instanceColor.needsUpdate=true
+  if(m.geometry.attributes.charge)m.geometry.attributes.charge.needsUpdate=true
  }
  function draw(a){
   if(!a||!a.blood){clear();return}
   const {elapsed:u,time:left,scale:s,radius:r,blood:b}=a
   const fade=ease(left/.39),open=smooth(u/.51)*fade
-  const beat=1-smooth(((u+.05)%b.volleyTime)/.22)
-  sigil.visible=true;sigil.position.copy(b.center)
-  sigil.scale.setScalar(r*(1.94+.04*beat)*open);sigil.material.opacity=.97*open
-  sigil.quaternion.copy(b.rotation);sigil.rotateZ(-u*.43)
-  stamp.visible=true;stamp.position.copy(b.center);stamp.position.y-=r*.32
-  stamp.quaternion.setFromAxisAngle(yAxis,Math.atan2(-a.dir.x,-a.dir.z));stamp.rotateZ(.056)
-  stamp.scale.setScalar(r*(.372+.033*beat)*open);stamp.material.opacity=.99*open
-  arrows.count=brush.count=pools.count=0
-  for(const m of waves)m.visible=false
+  for(const m of layers)m.count=0
+  ceiling(a,b,open);shower(a,b,open)
   for(const q of b.shots){
    const v=u-q.impact
-   if(v< -q.dur||v>.58)continue
-   const w=q.size*(.52+.48*s)*fade
+   if(v< -q.dur||v>.74)continue
+   const w=q.size*(.52+.48*s)*fade,red=q.seed%5===0
    if(v<0){
     const f=1+v/q.dur,k=smooth(f*4)
     low.lerpVectors(q.from,q.to,f*(.49+.51*f))
     top.subVectors(q.from,q.to).normalize().multiplyScalar(q.length*k).add(low)
-    spear(low,top,w*1.28)
-    // Never paint beyond the overhead stroke, including the first frame.
-    const from=at.lerpVectors(low,top,.32)
-    top.lerpVectors(low,q.from,.88)
-    if(top.distanceToSquared(low)>from.distanceToSquared(low))flick(from,top,w*3.17*k,q.seed%4===2)
-   }else{
-    // The point stops first. Let the nock follow it into the ground
-    // before the planted shaft sinks into the ink.
-    const k=ease((.58-v)/.34),depth=smooth(v/.062)
-    top.subVectors(q.from,q.to).normalize().multiplyScalar(q.length*(1-.39*depth)*k).add(q.to)
-    spear(q.to,top,w*k*(1.28-.19*depth))
-    const f=v/.58,d=(2.5+rand(q.seed+23))*s*smooth(v/.175)*ease(1-f*f)
-    if(d>.01&&pools.count<pools.instanceMatrix.count){
-     matrix.makeRotationY(q.seed);matrix.multiply(deckRotation);matrix.scale(scale.set(d,d,1))
-     matrix.setPosition(q.to.x,spellDeck(q.to)+.052,q.to.z)
-     pools.setMatrixAt(pools.count++,matrix)
+    spear(low,top,w*1.43)
+    at.lerpVectors(low,top,.12)
+    top.lerpVectors(low,q.from,.93)
+    if(top.distanceToSquared(low)>at.distanceToSquared(low)){
+     flick(at,top,w*4.2*k,red?ruby:ink)
+     flick(at,top,w*1.41*k,red?scarlet:q.seed%3?ink:paper)
+     top.addScaledVector(b.side,.22*s)
+     flick(low,top,w*.41*k,q.seed%3===0?scarlet:paper)
     }
-    if(v<.34){
-     const age=v/.34,lift=sin(PI*age)
-     for(let j=0;j<2;j++){
-      const ang=q.seed+j*2.1,d=age*(.62+rand(q.seed+j)*1.85)*s
+   }else{
+    // On contact the shaft breaks into bristles and soaks into the deck.
+    const k=ease((.34-v)/.18),depth=smooth(v/.058)
+    top.subVectors(q.from,q.to).normalize().multiplyScalar(q.length*(1-.58*depth)*k).add(q.to)
+    spear(q.to,top,w*k*(1.08-.14*depth))
+    const f=v/.74,d=(3.1+rand(q.seed+23)*2.2)*s*smooth(v/.31)
+    if(d>.01)pool(q.to,d,ease(1-f)*fade,q.seed,red?1:.18)
+    if(v<.39){
+     const age=v/.39,lift=sin(PI*age)
+     for(let j=0;j<3;j++){
+      const ang=q.seed+j*2.1,d=age*(.52+rand(q.seed+j)*2.7)*s
       at.set(q.to.x,spellDeck(q.to)+.062,q.to.z)
-      top.set(q.to.x+d*sin(ang),at.y+lift*(.44+1.38*rand(q.seed-j))*s,q.to.z+d*cos(ang))
-      flick(at,top,(.33+.62*rand(q.seed+j))*lift*s,(q.seed+j)%3===1)
+      top.set(q.to.x+d*sin(ang),at.y+lift*(.38+1.16*rand(q.seed-j))*s,q.to.z+d*cos(ang))
+      const clearance=ease((at.distanceTo(camera.position)-3.5)/4)*ease((at.distanceTo(player.p)-.8)/1.65)
+      flick(at,top,(.29+.53*rand(q.seed+j))*lift*s*clearance*fade,(q.seed+j)%6===1?scarlet:ink)
+      low.lerpVectors(at,top,1.18+rand(q.seed+91+j)*.54)
+      speck(low,ang,(.13+.45*rand(q.seed-j+41))*lift*s*clearance*fade,(q.seed+j)%6===1)
      }
     }
    }
   }
-  // The descending blades drift opposite to the gate before each volley.
-  for(let j=0;j<12;j++){
-   const angle=j*TAU/12+u*.42
-   at.set(cos(angle),sin(angle),0).applyQuaternion(b.rotation).multiplyScalar(.76*open*r).add(b.center)
-   top.copy(at);top.y+=.42*s*open
-   low.copy(at);low.y-=(j%3?.78:1.62)*s*open
-   spear(low,top,.21*s*open)
-  }
-  for(let j=max(0,b.index-2);j<b.index;j++){
-   const age=u-.54-j*b.volleyTime
-   crown(waves[j%2],a.p,r,age/.69,(j%3?.78:1.48)*s*fade,j)
-  }
+  // The last blade starts as one broad, wet stroke, then unravels into
+  // threads of red pigment climbing the torn edges of the stroke.
   if(left<.61){
-   const f=clamp(1-left/.61)
-   top.copy(b.center);low.lerpVectors(top,a.p,smooth(f*1.78))
-   spear(low,top,1.31*s*ease(left/.15))
-   at.lerpVectors(low,top,.28)
-   flick(at,top,2.1*s*ease(left/.15))
-   crown(waves[2],a.p,r*1.1,(f-.32)/.76,3.8*s,32,true)
-   crown(waves[3],a.p,r*.81,(f-.47)/.62,2.54*s,47,true)
+   const f=clamp(1-left/.61),rise=smooth(f*1.78),k=ease(left/.16)
+   top.copy(b.center);low.lerpVectors(top,a.p,rise)
+   spear(low,top,1.83*s*k)
+   at.lerpVectors(low,top,.1)
+   flick(at,top,4.72*s*k,ink)
+   flick(at,top,1.7*s*k,scarlet)
+   for(let j=0;j<22;j++){
+    const off=(rand(j+66)-.5)*s
+    at.copy(low).addScaledVector(b.side,off*2*k)
+    top.copy(b.center).addScaledVector(b.side,off*7.53)
+    top.y+=s*(rand(j+71)-.5)*5.4
+    flick(at,top,(.064+rand(j+82)*.73)*s*k,j%4?ink:j%3?scarlet:paper)
+   }
+   const out=clamp((f-.33)/.67)
+   pool(a.p,r*1.81*smooth(out),sin(PI*out)**.5,43,.93)
+   for(let j=0;j<45;j++){
+    const v=TAU*rand(j+51),d=smooth(out)*r*(.17+.6*rand(j+22))
+    at.copy(a.p);at.y+=.042
+    top.set(at.x+d*sin(v),at.y+sin(PI*out)*r*(.07+.36*rand(j+7)),at.z+d*cos(v))
+    flick(at,top,(.53+1.3*rand(j+75))*s*sin(PI*out),j%3?ink:scarlet)
+    low.lerpVectors(at,top,1.08+rand(j+33)*.64)
+    speck(low,v,(.28+.72*rand(j+18))*s*sin(PI*out),j%3===0)
+   }
   }
-  upload(arrows);upload(brush);upload(pools)
+  for(const m of layers)upload(m)
  }
  function finish(a){
   const {p,scale:s}=a

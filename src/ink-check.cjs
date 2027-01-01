@@ -14,6 +14,27 @@ function probe(){
   if(error!==gl.NO_ERROR)throw Error('Failed to render, WebGL code '+error)
  }
  const wait=n=>{for(let i=0;i<n;i++)tick(1/30)}
+ window.stepTest=location=>{
+  clearInput();reset();begin()
+  if(location==='street'){
+   player.p.set(0,0,250);player.v.set(0,0,0);landSilk(player,air);initCamera()
+  }else if(location==='free'){
+   press('KeyU');press('KeyU',false)
+  }else press('KeyG')
+  wait(6)
+  if(location==='free'&&(!air.active||air.swing))throw Error('Expected free flight')
+  if(location==='silk'&&!air.anchor)throw Error('Expected tether')
+  const h=player.p.clone(),stacks=player.stacks
+  if(location==='street')press('KeyD')
+  press('ShiftLeft');press('ShiftLeft',false)
+  if(player.stacks!==stacks-1)throw Error('Unconsumed dash '+location)
+  wait(3);paint()
+  if(!inkStep.active||player.p.distanceTo(h)<.25)throw Error('Missing dash '+location)
+  wait(22);paint()
+  if(inkStep.active)throw Error('Trailing ink did not dry')
+  clearInput();reset()
+  if(inkStep.active||recoil.power)throw Error('Stale effects after reset')
+ }
  window.inkTest=({slot,level})=>{
   clearInput();reset();begin()
   player.p.set(0,0,250);player.v.set(0,0,0);landSilk(player,air);initCamera();wait(18)
@@ -29,7 +50,24 @@ function probe(){
    if(storm.time>.61)throw Error('Did not accept early finish')
   }
   let n=0
-  while(storm&&n++<220)tick(1/30)
+  const speeds=[],stones=scene.getObjectByName('Rainstones')
+  let prev=null
+  while(storm&&n++<220){
+   tick(1/30)
+   if(storm&&id==='meteor'&&level===2&&storm.time<1.34&&stones.count){
+    const m=new T.Matrix4()
+    stones.getMatrixAt(stones.count-1,m)
+    const p=V().setFromMatrixPosition(m)
+    if(prev)speeds.push(p.distanceTo(prev)*30)
+    else if(p.distanceTo(storm.p)<90)throw Error('Not summoned beyond the skyline')
+    prev=p
+   }
+  }
+  if(id==='meteor'&&level===2){
+   if(speeds.length<30||speeds.at(-1)<speeds[0]*2||stones.visible)throw Error('Unexpected meteor flight')
+   if(recoil.power<1||recoil.age>.08||halt<=0)throw Error('Late or missing meteor impulse')
+  }
+  if(lens.inputPitch!==0||look!==0)throw Error('Impulse leaked into aim')
   if(storm||casts!==1)throw Error('Spell did not finish')
   wait(7);paint()
   if(!scars.some(s=>s.pigment===groundBook[slot-1].element))throw Error('Missing ground pigment '+id)
@@ -58,6 +96,11 @@ async function run(){
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,1200))})
   await page.route('**/*',r=>r.request().isNavigationRequest()?r.fulfill({body:html,contentType:'text/html; charset=utf-8'}):r.abort())
   await page.goto('http://localhost/yunjing/')
+  for(const mode of ['street','free','silk']){
+   await page.evaluate(mode=>window.stepTest(mode),mode)
+   assert.deepEqual(errors,[])
+   console.log('PASS ink step',mode)
+  }
   for(const slot of [1,2,3,4]){
    for(const level of [0,1,2]){
     const id=await page.evaluate(x=>window.inkTest(x),{slot,level})

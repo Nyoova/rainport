@@ -1,7 +1,7 @@
-// A bent spine shared by the funnel, the voxel wind bands and caught objects.
+// A bent spine shared by the funnel, the flying ink and caught objects.
 const ease=q=>{const k=clamp(q);return k*k*(3-2*k)}
 const smooth=x=>1-(1-clamp(x))**3
-const ash=batch(2300,false,false),veins=batch(1250,true)
+const ash=batch(80,false,false),veins=batch(16,true)
 const funnelShadow=floorMark(softMap)
 let storm=null
 const wind=createWind()
@@ -12,116 +12,220 @@ function castTier(p,q){
  return !openWorld||abs(p.y-q.y)<=7&&!streetBlocked(up(p,.65),up(q,.65))
 }
 const windSeed=Array.from({length:2200},(_,i)=>({a:random()*TAU,r:random(),t:random(),d:random(),w:random(),v:random()}))
-function axis(a,h,t){
+function axis(a,h,t,out=V()){
  const f=min(1,h/8)*min(1,a.elapsed*1.9),s=a.scale
- return V(a.p.x+s*f*(sin(t*1.48-h*.16)*2.9+sin(t*.85+h*.24)*1.45),
+ return out.set(a.p.x+s*f*(sin(t*1.48-h*.16)*2.9+sin(t*.85+h*.24)*1.45),
  a.p.y+s*h,a.p.z+s*f*(cos(t*1.23-h*.14)*2.7+sin(t*.76)*1.56))
 }
-function throat(y){return 1.12+.105*y+.0036*y*y+2.4*exp(-y*1.42)}
-function funnelLayer(outside){
- const n=64,rings=108,points=new Float32Array((n+1)*(rings+1)*3),uv=[],tri=[]
- const geo=new T.BufferGeometry(),pos=new T.BufferAttribute(points,3)
- pos.setUsage(T.DynamicDrawUsage)
- for(let j=0;j<=rings;j++){
-  for(let i=0;i<=n;i++){
-   uv.push(i/n,j/rings)
-   const o=j*(n+1)+i
-   if(j&&i)tri.push(o-n-2,o-n-1,o,o-n-2,o,o-1)
+// A stroke here is a flight path in metres, sampled from the same spine
+// as the tumbling scenery. Only the width of the hairs is view-facing.
+const inkGale=(()=>{
+ let rng=17
+ const fleck=()=>((rng=Math.imul(rng,1664525)+1013904223>>>0)/4294967296)
+ const bytes=new Uint8Array(256*256*4)
+ for(let i=0;i<bytes.length;i++)bytes[i]=fleck()*256
+ const tooth=new T.DataTexture(bytes,256,256)
+ tooth.wrapS=tooth.wrapT=T.RepeatWrapping
+ tooth.magFilter=T.LinearFilter;tooth.minFilter=T.LinearMipmapLinearFilter
+ tooth.generateMipmaps=tooth.needsUpdate=true
+ const wetPaper=`
+  uniform sampler2D tooth;
+  vec4 dab(vec2 xy){return texture2D(tooth,xy*(1./256.))-.5;}
+  // A damp brush diffuses into pooled edges. Smaller pockets interrupt
+  // the pigment in the middle of the stroke as the brush runs dry.
+  vec3 bloom(vec2 xy){
+   vec3 a=dab(xy).xyz;
+   vec3 b=dab(2.7*xy+a.xy*.9).yzw;
+   vec3 c=dab(7.8*xy+b.xz*2.).zxy;
+   return a*.72+b*.46+c*.27+dab(19.*xy+c.xy).xwy*.18;
   }
+ `
+ const sheets=16,knots=138
+ const strokeSeeds=Array.from({length:sheets},()=>({a:fleck()*TAU,t:fleck(),d:fleck(),r:fleck(),v:fleck(),w:fleck()}))
+ const geo=new T.BufferGeometry(),count=sheets*knots*2
+ const channel=(g,key,n,size)=>{
+  const a=new T.BufferAttribute(new Float32Array(size*n),n)
+  g.setAttribute(key,a.setUsage(T.DynamicDrawUsage))
+  return a
  }
- geo.setIndex(tri);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setAttribute('position',pos)
- const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:!outside,
-  uniforms:{tm:{value:0},veil:{value:0}},defines:{HALO:outside?1:0},
-  vertexShader:`varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec2 p;uniform float tm,veil;
-  float hash(vec2 a){return fract(sin(dot(a,vec2(31.33,72.73)))*12373.6);}
-  float fb(vec2 a){vec2 z=floor(a),w=fract(a);w=w*w*(3.-2.*w);return mix(mix(hash(z),hash(z+vec2(1,0)),w.x),mix(hash(z+vec2(0,1)),hash(z+1.),w.x),w.y);}
-  void main(){
-   float h=p.y,theta=p.x*6.2831853;
-   // Lift the paper grain with the wind. Periodic domains keep the ribs
-   // continuous across the cylinder's seam even during the final recoil.
-   float spiral=theta-24.*h+tm*2.35+.37*sin(19.*h-1.6*tm);
-   vec2 ink=vec2(sin(spiral)*1.8,cos(spiral)*2.2+h*6.-tm*.54);
-   float wet=.53*fb(ink)+.33*fb(ink*3.1)+.14*fb(ink*10.);
-   float track=spiral+wet*.68;
-   float hairs=fb(vec2(36.*sin(track),42.*cos(track)+h*8.-tm*.72));
-   float ripple=.46*sin(track*5.+h*7.)+.25*sin(13.*track)+.17*cos(track*21.+h*9.);
-   float density=.67*wet+.31*hairs+.28*ripple;
-   float feather=1.-smoothstep(.64+.19*wet,1.,h);
-   float salt=smoothstep(.60,.83,density);
-   float band=smoothstep(.05,.66,density);
-   vec3 coal=vec3(.004,.007,.009), blueGrey=vec3(.081,.119,.127);
-   vec3 c=mix(coal,blueGrey,band*band);
-   c=mix(c,vec3(.94,.9,.78),salt*salt*.91);
-   #if HALO==1
-    // Let the city show through the dry edge. Broken flares follow the
-    // actual rotating flank rather than sitting on a camera-facing card.
-    float alpha=veil*feather*smoothstep(.38,.72,density)*(.62+.19*hairs);
-    c=mix(coal,vec3(.79,.79,.70),salt*salt);
-   #else
-    float alpha=veil*feather*(.76+.21*wet);
-   #endif
-   if(alpha<.035)discard;
-   gl_FragColor=vec4(c,alpha);
-   #include <colorspace_fragment>
-  }`})
+ const pos=channel(geo,'position',3,count),nib=channel(geo,'nib',4,count),style=channel(geo,'style',4,count)
+ const uv=[],indices=[]
+ for(let j=0;j<sheets;j++)for(let i=0;i<knots;i++){
+  const k=2*(j*knots+i)
+  uv.push(i/(knots-1),-1,i/(knots-1),1)
+  if(i)indices.push(k-2,k-1,k,k,k-1,k+1)
+ }
+ geo.setIndex(indices);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ const mat=new T.ShaderMaterial({
+  uniforms:{tooth:{value:tooth}},transparent:true,depthWrite:false,side:T.DoubleSide,
+  vertexShader:`
+   attribute vec4 nib,style;
+   varying vec2 p;
+   varying vec4 dye;
+   void main(){
+    p=uv;dye=style;
+    vec4 v=modelViewMatrix*vec4(position,1.);
+    vec3 d=mat3(modelViewMatrix)*nib.xyz;
+    vec2 dir=d.xy*(-v.z)+d.z*v.xy;
+    // Fade the width as a stroke points directly into the lens.
+    v.xy+=vec2(-dir.y,dir.x)/max(.001+.16*length(v.xyz),length(dir))*uv.y*nib.w;
+    dye.w*=smoothstep(.45,2.25,-v.z);
+    gl_Position=projectionMatrix*v;
+   }
+  `,
+  fragmentShader:wetPaper+`
+   varying vec2 p;
+   varying vec4 dye;
+   void main(){
+    vec2 coord=vec2(p.x*16.-dye.z,p.y*3.5)+dye.xy*65.;
+    vec3 grain=bloom(coord);
+    float hair=p.y+.28*grain.r+.11*grain.b;
+    vec3 dry=dab(vec2(coord.x*.26,hair*19.+dye.x*29.)).rgb;
+    vec3 fine=dab(vec2(coord.x,hair*75.+dye.y*36.)).rgb;
+    float split=1.4*dry.x+.71*fine.y+.49*grain.y;
+    float margin=.52-abs(hair)+.52*grain.b+.67*dry.y+.28*fine.z;
+    float pool=smoothstep(-.17,.19,margin);
+    float drag=1.-smoothstep(.06,.42,split+.26*abs(hair));
+    float alpha=dye.w*pool*(.048+.952*drag)*smoothstep(.0,.085,p.x);
+    if(dye.y>.5)alpha*=smoothstep(-.23,.31,grain.x+.42*dry.r+.36*fine.y);
+    if(alpha<.02)discard;
+    float milk=smoothstep(-.15,.51,.57*grain.y+split*.58+.35*hair);
+    vec3 c=mix(vec3(.002,.004,.006),vec3(.31,.36,.35),milk*milk);
+    if(dye.y>.5)c=mix(vec3(.45,.52,.5),vec3(.98,.93,.83),.76+grain.z*.42);
+    gl_FragColor=vec4(c,alpha);
+    #include <colorspace_fragment>
+   }
+  `})
  mat.forceSinglePass=true
- const mesh=new T.Mesh(geo,mat);mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=outside?4:1;scene.add(mesh)
- return function(a,span,height,alpha){
-  mesh.visible=!!a&&alpha>.02;if(!mesh.visible)return
-  const t=a.elapsed
-  mat.uniforms.tm.value=t;mat.uniforms.veil.value=alpha
-  let k=0
-  for(let j=0;j<=rings;j++){
-   const h=j/rings*height,m=axis(a,h,t),radius=throat(h)*a.scale*span*(outside?1.55:1)
-   for(let i=0;i<=n;i++){
-    const v=i*TAU/n,phi=3*v-h*1.1+5.2*t
-    const r=radius*(1+.115*sin(phi)+.086*cos(2*v-.67*h+t*3)+.042*sin(phi*3))
-    pos.setXYZ(k++,m.x+r*sin(v),m.y,m.z+r*cos(v))
+ const skin=new T.Mesh(geo,mat)
+ skin.visible=skin.frustumCulled=false;skin.renderOrder=5;scene.add(skin)
+
+ // Each pool of diluted ink leaves tiny satellite drops and an uneven,
+ // darker tide line. A second pass adds the spots flung out of the vortex.
+ function drops(n,order){
+  const g=new T.PlaneGeometry()
+  g.setAttribute('stain',new T.InstancedBufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage))
+  const m=new T.InstancedMesh(g,new T.ShaderMaterial({
+   transparent:true,depthWrite:false,uniforms:{tooth:{value:tooth}},
+   vertexShader:`
+    attribute vec4 stain;
+    varying vec4 dye;
+    varying vec2 p;
+    void main(){
+     p=2.*uv-1.;
+     dye=stain;
+     vec4 v=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.);
+     v.xy+=mat2(instanceMatrix[0].xy,instanceMatrix[1].xy)*p;
+     dye.w*=smoothstep(.45,2.25,-v.z);
+     gl_Position=projectionMatrix*v;
+    }
+   `,fragmentShader:wetPaper+`
+    varying vec4 dye;
+    varying vec2 p;
+    void main(){
+     vec3 f=bloom(p*3.+dye.xy*52.);
+     float pool=length(p)+.39*f.x+.095*f.z;
+     float rim=smoothstep(.44,.59,pool)*(1.-smoothstep(.6,.65,pool));
+     float a=(1.-smoothstep(.36,.72+.09*f.z,pool))*.79+.56*rim;
+     a+=smoothstep(.4,.46,f.y)*(1.-smoothstep(.62,.93,pool));
+     float opacity=clamp(dye.w*a,0.,1.);
+     if(opacity<.018)discard;
+     vec3 dark=vec3(.004,.008,.009)+vec3(.018,.021,.025)*max(0.,f.z+.3-rim);
+     vec3 c=dye.z<.29?dark:(dye.z<.7?vec3(.87,.84,.76):vec3(.66,.033,.006));
+     gl_FragColor=vec4(c,opacity);
+     #include <colorspace_fragment>
+    }
+   `
+  }),n)
+  m.frustumCulled=m.visible=false;m.renderOrder=order;m.count=0
+  m.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  scene.add(m)
+  const matrix=new T.Matrix4()
+  return {
+   begin(){m.visible=false;m.count=0},
+   dab(p,r,ratio,a,q,tone,strength){
+    if(r<=.001||strength<.01||m.count>=n)return
+    const dx=r*cos(a),dy=r*sin(a)
+    matrix.set(dx,-dy*ratio,0,p.x,dy,dx*ratio,0,p.y,0,0,1,p.z,0,0,0,1)
+    g.attributes.stain.setXYZW(m.count,q.r,q.t,tone,strength)
+    m.setMatrixAt(m.count++,matrix)
+   },
+   end(){
+    if(!m.count)return
+    m.visible=true
+    for(const a of [m.instanceMatrix,g.attributes.stain]){
+     a.clearUpdateRanges();a.addUpdateRange(0,m.count*a.itemSize);a.needsUpdate=true
+    }
    }
   }
-  pos.needsUpdate=true
  }
-}
-const coreShell=funnelLayer(false),haze=funnelLayer(true)
-const windPen=fx.ground.brush(2200,5)
-function paintWhorl(a,span,height,strength){
- const u=a.elapsed,s=a.scale,pen=windPen.stroke
- // Several separated swaths wrap the moving spine. Their thick heads
- // catch at street level before they taper and curl away at the crown.
- for(let j=0;j<16;j++){
-  const angle=j*2.40-u*(2.51+.13*cos(j)),local=(j*.618+u*.18)%1
-  const low=j<5
-  const y0=low?.1+.47*j:local*24
-  if(y0>=height)continue
-  const reach=min(height-y0,low?3.1+1.8*sin(j+u*.7):6.5+.26*j)
-  const k=strength*ease(reach*.65)*(low?1:ease(7*local)*ease(6*(1-local)))
-  const at=(t,extra=0)=>{
-   const y=y0+t*reach, v=angle+t*(low?4.86:5.42)+.17*sin(3*t+j)
-   const r=span*s*(throat(y)*(1.34+.12*cos(j+2*t))+(low?4.86*(1-t)**2:.84+cos(j))+.15*sin(v*3)+extra)
-   const m=axis(a,y,u)
-   m.x+=sin(v)*r;m.z+=cos(v)*r
-   return m
+ const clouds=drops(78,3),spatter=drops(1372,6)
+ const path=Array.from({length:knots},()=>V()),tangent=V(),drop=V(),widths=new Float32Array(knots)
+ function begin(){
+  skin.visible=false;clouds.begin();spatter.begin()
+ }
+ function draw(a){
+  const s=a.scale,t=a.elapsed,end=a.time
+  const lift=smooth(t/.76),strength=smooth(t/.23)
+  // Pull tight, hesitate at the crest, then drive the ink down into the
+  // paving. Keep the brush wet right through the frame before impact.
+  const gather=ease((.6-end)/.29),fall=clamp((.32-end)/.32)**2
+  const height=(.01+34*lift)*(1+.14*gather)*(1-.966*fall)
+  const span=(.21+.79*lift)*(1-.39*gather+.54*fall)
+  const sweep=t+.21*gather+.25*fall
+  let idx=0
+  for(let j=0;j<sheets;j++){
+   const q=strokeSeeds[j],white=j===6||j===11||j===14
+   const sweepUp=j<9,groundStroke=j>=13
+   const root=j===0||j===1, angle=j*2.4-sweep*(2.22+.45*q.r)
+   const fade=strength*(white? .8:root?1:.51+.38*q.d)
+   for(let i=0;i<knots;i++){
+    const v=i/(knots-1),w=1-v
+    const h=height*(sweepUp?v**2.03:groundStroke? .014+v*v*(.04+.07*q.d):v**1.45*(.31+.34*q.t))
+    const turn=groundStroke?2.66*v:(h*.36+v*3.22)
+    const phi=angle+turn+.147*sin(turn*1.28+2*q.a+t*.56)
+    const foot=(groundStroke?8.9:root?2.3:2.7+5.2*q.w)*exp(-h*(groundStroke? .71:1.29))
+    const lobe=(1+.22*sin(5*v+j+t*1.27)+.16*sin(turn+t+q.a))
+    const core=(root? .38:sweepUp? .86+q.v:1.8+2.2*q.v)+h*(.13+.064*q.r)
+    const radius=s*span*(core*lobe+foot)*(groundStroke? .91-.7*v:1)
+    const p=axis(a,h,t,path[i])
+    p.x+=sin(phi)*radius;p.z+=cos(phi)*radius
+    if(groundStroke)p.y+=s*(.33+.24*sin(2*phi))*(1-v)
+    const pressure=(.55+.51*sin(PI*v)+.21*sin(v*17+j+t*.7))
+    widths[i]=s*span*pressure*(root?2.28:white? .73:groundStroke? .72:.86+q.v*.89)*
+     (1+h*.057)*sqrt(max(0,sin(PI*v)))*(.57+1.37*w)
+   }
+   for(let i=0;i<knots;i++){
+    const p=path[i],k=idx++,l=idx++
+    tangent.subVectors(path[min(knots-1,i+1)],path[max(0,i-1)]).normalize()
+    pos.setXYZ(k,p.x,p.y,p.z);pos.setXYZ(l,p.x,p.y,p.z)
+    nib.setXYZW(k,tangent.x,tangent.y,tangent.z,widths[i]);nib.copyAt(l,nib,k)
+    style.setXYZW(k,q.t,white? .72:q.d*.49,sweep*(1.51+.37*q.v),fade);style.copyAt(l,style,k)
+   }
   }
-  const w=(low?.26+.22*(j%2):.32+.014*y0)*s*k
-  pen(47,t=>at(t),w,j%3===1?0x172a2c:0x050d10,.94*k,j%2===1)
-  pen(47,t=>at(t,.17+.12*sin(t*7)),w*(j%3?.18:.33),j%4?0xfffae0:0xe6ad54,.84*k,true)
-  if(j%2===0)pen(34,t=>at(t,.57),w*.14,j%4===0?0xb6240b:0x0c1717,.94*k)
- }
- // The trailing edge of the wash skims the wet stones, broken into arcs.
- for(let j=0;j<5;j++){
-  const b=j*2.4-u*1.62,r0=s*span*(6.5+.68*j)
-  const line=(q,edge=0)=>{
-   const b1=b+3.4*q,r=r0*(1-.56*q)+edge*s
-   return V(a.p.x+cos(b1)*r,a.p.y+s*(.02+.56*q*q+.09*sin(13*q+j)),a.p.z+sin(b1)*r)
+  pos.needsUpdate=nib.needsUpdate=style.needsUpdate=true
+  skin.visible=true
+  for(let j=0;j<1450;j++){
+   const q=windSeed[j],wash=j<78,low=j%3===0||wash
+   const phase=(q.t+t*(low? .54:.26)*(.69+.41*q.r))%1
+   const h=(low?phase*height*(.11+.17*q.d):phase*height)+.07
+   const angle=q.a-sweep*(2.12+.74*q.v)+h*.34
+   const d=wash? .69+q.w*3.15:1.24+q.r*4.14
+   const r=s*span*(d+.19*h+exp(-h*.65)*q.v*8.9)
+   const m=axis(a,h,t,drop)
+   m.x+=sin(angle)*r;m.z+=cos(angle)*r
+   const fade=strength*ease(phase*10)*ease(6*(1-phase))
+   const size=s*span*(wash? .98+q.w*2.13:(.029+.28*q.w**6)*(1+.046*h)*(j%7===0? .7:1))
+   const tone=wash?0:j%87===0?1:j%7===0? .5:0
+   ;(wash?clouds:spatter).dab(m,size,wash? .71:.37+.62*q.d,angle+.62,q,tone,fade*(wash? .38:1.4))
   }
-  pen(34,t=>line(t),.18*s*strength,0x09181a,.82*strength)
-  pen(34,t=>line(t,.09),.043*s*strength,j===2?0xefa33e:0xfffcda,.85*strength)
+  clouds.end();spatter.end()
+  return span
  }
- windPen.end()
-}
+ return {begin,draw}
+})()
 function animateWind(dt,t,tip){
- windPen.begin()
+ inkGale.begin()
  ash.begin();veins.begin()
  const a=storm?.id==='wind'?storm:null
  funnelShadow.visible=!!a
@@ -132,30 +236,12 @@ function animateWind(dt,t,tip){
    ;(i%6?ash:veins).put(tip.x+r*sin(f),tip.y+r*.5*sin(1.5*f),tip.z+r*.65*cos(f),k,k,k*(1+2*b.d),i%6?[0x152327,0xb4210e,0xb54e12,0x186772][spellIndex]:spellBook[spellIndex].color,f,f*.7,f*.9)
   }
  }
- if(!a){coreShell(null);haze(null);ash.end();veins.end();return}
+
+ if(!a){ash.end();veins.end();return}
+ const span=inkGale.draw(a)
  const u=a.elapsed,end=a.time,s=a.scale
- const grow=smooth(u/.86),fade=ease(end/.58),span=(.2+.8*grow)*(.22+.78*fade)
- const height=(.01+36*smooth(u/1.03))*(.19+.81*ease(end/.63))
- const strength=fade*smooth(u/.34)
- coreShell(a,span,height,strength);haze(a,span,height,strength)
- paintWhorl(a,span,height,strength)
- funnelShadow.position.copy(a.p);funnelShadow.position.y=spellDeck(a.p)+.081;funnelShadow.scale.setScalar(20*s*span)
- funnelShadow.material.opacity=strength
- for(let i=0;i<windSeed.length;i++){
-  const q=windSeed[i],low=i>1500,cloud=i>1870
-  const prog=(q.t+u*(low?.43:.19)*(.75+q.v*.63))%1
-  const h=low?.15+prog*(cloud?3:7):prog*32
-  if(h>height)continue
-  const m=axis(a,h,u)
-  const j=cloud||i%7===0,k=i%6===1
-  const ang=q.a-u*(1.7+q.v*1.3)+h*.51
-  const r=s*(low?(1+q.r*7.2)*(1-prog*.62):throat(h)*(j?1.33+q.r*1.16:1+q.r*.27))*span
-  const w=.8*strength*s*(low?.032+.103*q.w:(.029+.092*q.w)*(1+h*.033))*(cloud?1.43:j?.46:1)
-  const c=k?(i%5?0xede6ce:0xe8a642):cloud?[0x061519,0x182429,0x4b5a54,0x2b3635][i%4]:
-   j?[0x0b1419,0x524b3c,0x11191b,0xba250c,0x314343][i%5]:[0x0b1112,0x111718,0x0e1314,0x223033,0x3a4040,0x030708,0x0e1415][i%7]
-  const streak=k||(!j&&q.d>.4)
-  ;(k?veins:ash).put(m.x+r*sin(ang),m.y,m.z+r*cos(ang),w*(streak?2.5:1),w*(k?.12:.78),w*(k?.32:.86),c,j?q.a+u:0,ang,j?q.d*2+u*2:-.15)
- }
+ funnelShadow.position.copy(a.p);funnelShadow.position.y=spellDeck(a.p)+.081
+ funnelShadow.scale.setScalar(19*s*span);funnelShadow.material.opacity=smooth(u/.33)
  if(u>a.arc&&end>.42){
   const h=range(6,13),v=axis(a,h,u),b=axis(a,1,u)
   v.x+=range(-3.4,3.4)*s;v.z+=range(-2,2)*s

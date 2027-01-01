@@ -17,131 +17,149 @@ const iceArt=(()=>{
  const ink=`
   uniform sampler2D fibre;uniform float clock,wash;
   vec3 dab(vec2 p){return texture2D(fibre,p*(1./128.)).rgb-.5;}
-  vec3 azurite=vec3(.006,.33,.406),soot=vec3(.002,.014,.024),rime=vec3(.93,1.,.96);
+  vec3 soot=vec3(.002,.014,.024),rime=vec3(.93,1.,.96);
  `
- const spark=batch(900,true),placement=new T.Object3D(),to=V(),from=V()
- // The four ragged shelves are wider below the waterline. Their facets
- // carry a pale leading edge and narrow, lengthwise strokes of broken ink.
- function quartz(){
-  const pos=[],st=[],side=[],geo=new T.BufferGeometry()
-  const rings=[[0,1.07],[.26,.80],[.32,.84],[.53,.55],[.59,.63],[.76,.34],[.81,.38],[1,0]]
-  function point(i,j,edge,tone){
-   const [h,r]=rings[j],a=i*TAU/7
-   const ledge=(.079*sin(2*a+.45)+.044*cos(3*a-.72))*(j?1-h:0)
-   const w=r*(.91+.15*cos(a*3+.43))
-   pos.push(w*cos(a)+h*h*.12,h+ledge,w*sin(a)+h*h*.37)
-   st.push(edge,h+ledge)
-   side.push(tone)
+ // Each crag is a continuous two-sided relief. Register its high ridge
+ // and broken snow ledges to the same offscreen brushwork. The scroll is
+ // fixed to the ice, including while it rises and tips over.
+ let salt=734917
+ function rand(){return (salt=Math.imul(salt,1664525)+1013904223>>>0)/4294967296}
+ const spark=batch(840,true),placement=new T.Object3D()
+ const river=fx.ground.brush(2900,5)
+ function ridge(index){
+  const W=768,H=512,cols=128,rows=8,points=[],uv=[],indices=[]
+  const sheet=document.createElement('canvas');sheet.width=W;sheet.height=H
+  const g=sheet.getContext('2d')
+  const peaks=[
+   [[.18,.44,.11],[.36,.52,.07],[.52,.99,.15],[.59,.78,.07],[.76,.47,.09]],
+   [[.14,.27,.08],[.29,.82,.11],[.34,.74,.12],[.48,.46,.09],[.64,.92,.086],[.72,.58,.12],[.83,.35,.085]],
+   [[.15,.31,.06],[.25,.55,.09],[.4,.89,.13],[.52,.62,.13],[.65,.45,.15],[.79,.31,.12]],
+   [[.23,.56,.15],[.31,.68,.08],[.42,.49,.13],[.63,.93,.15],[.71,.66,.13],[.88,.37,.055]]
+  ][index]
+  const curve=new Float32Array(cols+1)
+  const at=x=>{
+   const a=clamp(x/W)*cols,i=Math.floor(a)
+   return lerp(curve[i],curve[min(cols,i+1)],a-i)
   }
-  for(let i=0;i<7;i++)for(let j=0;j<rings.length-1;j++){
-   const tone=[.15,.63,.28,.11,.89,.54,.77][i]
-   point(i,j,0,tone);point(i,j+1,0,tone);point(i+1,j,1,tone)
-   point(i+1,j,1,tone);point(i,j+1,0,tone);point(i+1,j+1,1,tone)
+  for(let i=0;i<=cols;i++){
+   const v=i/cols,u=v+.009*sin(61*v)+.006*sin(117*v+index)+.004*rand()
+   let y=.066
+   for(const [x,h,d] of peaks)y=max(y,h*exp(-Math.pow(abs(u-x)/d,1.26)))
+   curve[i]=H*(1-min(.988,(y+.032*sin(u*63)+.028*sin(u*121)+.078*rand())*ease(min(v,1-v)*8)))
   }
-  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  geo.setAttribute('uv',new T.Float32BufferAttribute(st,2))
-  geo.setAttribute('tone',new T.Float32BufferAttribute(side,1))
-  return new T.InstancedMesh(geo,new T.ShaderMaterial({
-   uniforms:{fibre,wash},vertexShader:`
-    attribute float tone;
-    varying vec2 st;varying float plane,salt;
-    void main(){
-     st=uv;plane=tone;salt=fract(dot(instanceMatrix[3].xz,vec2(.079,.307)));
-     gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
-    }`,
-   fragmentShader:ink+`
-    varying vec2 st;varying float plane,salt;
-    void main(){
-     vec2 p=st+vec2(salt*42.,salt*87.);
-     float h=st.y,x=st.x;
-     vec3 flood=dab(p*vec2(3.,9.));
-     vec3 fibreMark=dab(p*vec2(36.,7.)+flood.xx*.9);
-     vec3 scrape=dab(p*vec2(9.,62.));
-     float cliff=plane+.21*flood.r+.36*fibreMark.y;
-     float white=h+.39*(plane-.54)+.22*flood.x+.19*fibreMark.g+.08*scrape.r;
-     float edge=1.-smoothstep(.0,.15,x+.08*scrape.b);
-     vec3 blue=mix(soot,azurite,smoothstep(.01,.84,cliff+.20*h));
-     blue=mix(blue,soot,.86*edge);
-     blue=mix(blue,vec3(.061,.54,.64),.83*smoothstep(.37,.42,white));
-     // Split tip and skip over grain in the dry stroke.
-     float skip=smoothstep(.86,.98,x+.13*flood.b+.11*scrape.y);
-     float frost=smoothstep(.637,.676,white+.17*skip+.32*wash);
-     vec3 c=mix(blue,rime,max(skip*.71,frost)*(.93+.13*scrape.r));
-     c=mix(c,rime,smoothstep(.79,.92,h));
-     gl_FragColor=vec4(c,1.);
-     #include <colorspace_fragment>
-    }`
-  }),480)
- }
- const crystals=quartz()
- // Raised breaking waves curl back over themselves. Their silhouette
- // follows two hand-drawn curves, fluted across the breaker in depth.
- function breaker(){
-  const pos=[],st=[],idx=[],geo=new T.BufferGeometry()
-  const xy=(x,y)=>new T.Vector2(x,y)
-  const face=new T.CubicBezierCurve(xy(-1.14,0),xy(-.33,.07),xy(-.58,1),xy(.16,.97))
-  const lip=new T.CubicBezierCurve(xy(.16,.97),xy(.72,1.02),xy(.66,.32),xy(.31,.57))
-  const pt=xy(),dir=xy()
-  for(let i=0;i<=36;i++){
-   const f=i/36,line=i<22?face:lip,t=i<22?i/22:(i-22)/14
-   line.getPoint(t,pt);line.getTangent(t,dir)
-   const w=.33*(1-.95*f)+.044*sin(PI*f)
-   for(let j=0;j<=4;j++){
-    const edge=j/4,k=2*edge-1,n=i*5+j
-    pos.push(pt.x-k*w*dir.y,pt.y+k*w*dir.x,(.21*k+.14*(1-k*k))*(1.24-f))
-    st.push(f,edge)
-    if(i&&j)idx.push(n-6,n-1,n,n,n-5,n-6)
+  const shadow=g.createLinearGradient(0,0,0,H)
+  shadow.addColorStop(0,'#f7f8ed');shadow.addColorStop(.38,'#eff3ee');shadow.addColorStop(.7,'#99b7b7');shadow.addColorStop(1,'#edf4ec')
+  g.fillStyle=shadow;g.fillRect(0,0,W,H)
+  function pen(x,y,len,w,slope,c,a){
+   g.globalAlpha=a;g.fillStyle=c
+   const dx=slope*len,dy=rand()*w
+   g.beginPath();g.moveTo(x-w,y)
+   g.quadraticCurveTo(x+dx*.46+w*.22,y+len*.41,x+dx,y+len)
+   g.quadraticCurveTo(x+dx*.56+w,y+len*.48,x+w*.27,y+dy);g.fill()
+  }
+  // Dry strokes run downhill in grouped bristles. The shaded flank
+  // takes dense pine soot, the opposite face is reserved paper.
+  for(let pass=0;pass<3;pass++)for(let j=0;j<146;j++){
+   const x=W*rand(),side=at(x+21)-at(x-17),y=at(x)
+   const lit=side<0,down=clamp(side*.005,-.47,.47)+.12*sin(x*.045)
+   const len=(H-y)*(.14+.87*rand()),width=5+rand()*30
+   const c=pass===0?'#317375':pass===1?'#081c21':'#fffef4'
+   const t=pass===2?.35:lit?.07:.35
+   const dy=pass===2?-6:(lit?14+rand()*90:rand()*37)
+   pen(x,y+dy,len,width,down,c,t*.77)
+   for(let k=0;k<9;k++){
+    const b=x+width*(rand()-.48),l=len*(.24+.76*rand())
+    pen(b,max(y,at(b)-12)+dy+rand()*18,l,.6+rand()*5,down+rand()*.058,c,t*(.36+rand()))
    }
   }
-  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  geo.setAttribute('uv',new T.Float32BufferAttribute(st,2));geo.setIndex(idx)
+  // Broken marks beneath the cornices. Cluster the stipple, preserving
+  // gaps of ice and a paper-white crest at the uppermost edge.
+  for(let j=0;j<86;j++){
+   const x=rand()*W,h=H-at(x),y=rand()*h*.49+14
+   for(let k=0;k<15;k++){
+    const b=x+rand()*28,w=rand()**2*3.9
+    g.globalAlpha=.45+.46*rand();g.fillStyle=k%5?'#061921':'#fffef4'
+    g.beginPath();g.ellipse(b,at(b)+y+rand()*9,w,w*(1+rand()),rand()*.52,0,TAU);g.fill()
+   }
+  }
+  g.strokeStyle='#12252a'
+  for(let j=0;j<42;j++){
+   const x=rand()*W
+   g.lineWidth=1+rand()*5;g.globalAlpha=.26+.5*rand()
+   g.beginPath()
+   for(let k=0;k<10;k++)g.lineTo(x+k*4,at(x+k*4)+rand()*4+3)
+   g.stroke()
+  }
+  g.globalAlpha=1
+  const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  for(let i=0;i<=cols;i++){
+   const x=i/cols,h=1-curve[i]/H
+   for(let j=-rows;j<=rows;j++){
+    const f=1-abs(j)/rows,l=j/rows
+    const y=f*h-.10*(1-f)
+    // Lean into the flow, and leave a deep, asymmetric slab below.
+    const d=l*(.28+h*.26)*(.85+.18*sin(28*x)+.13*sin(59*x+index))+.092*sin(14*x)+.052*cos(29*x+f*5)+.065*rand()
+    points.push(x*2-1+.044*h*f,y,d-.13*f*f)
+    uv.push(x,y)
+    const n=i*(2*rows+1)+j+rows,k=n-2*rows-1
+    if(i&&j>-rows)indices.push(k-1,k,n,n,n-1,k-1)
+   }
+  }
+  const geo=new T.BufferGeometry();geo.setIndex(indices)
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   const mat=new T.ShaderMaterial({
-   uniforms:{fibre,clock,wash},side:T.DoubleSide,transparent:true,depthWrite:false,
-   vertexShader:`varying vec2 st;varying float salt;
+   side:T.DoubleSide,transparent:true,forceSinglePass:true,uniforms:{fibre,clock,wash,mural:{value:map}},
+   vertexShader:`
+    varying vec2 st;varying float relief;
     void main(){
-     st=uv;salt=fract(dot(instanceMatrix[3].xz,vec2(.113,.037)));
+     st=uv;relief=position.z;
      gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
     }`,
    fragmentShader:ink+`
-    varying vec2 st;varying float salt;
+    uniform sampler2D mural;
+    varying vec2 st;varying float relief;
     void main(){
-     float f=st.x,y=st.y;
-     vec2 p=vec2(f-clock*.37+salt,y);
-     vec3 wide=dab(p*vec2(10.,6.)), dry=dab(p*vec2(49.,38.));
-     float edge=y+.035*wide.x+.027*dry.r+.016*sin(31.*f+clock*7.);
-     float foam=smoothstep(.74,.84,edge+.42*f+.24*wash);
-     float line=.5+.5*cos(edge*22.+f*5.);
-     float opacity=smoothstep(.0,.12,edge)*(1.-smoothstep(.82,.98,edge));
-     opacity*=smoothstep(.0,.14,f)*(1.-smoothstep(.86,1.,f+dry.y*.20));
-     vec3 c=mix(soot,azurite,.48+.59*wide.g);
-     c=mix(c,rime,max(foam,.76*smoothstep(.69,.94,line)));
-     gl_FragColor=vec4(c,opacity*(.82+.30*dry.g));
+     vec3 wide=dab(st*vec2(13.,7.));
+     vec3 grain=dab(st*vec2(197.,124.));
+     vec3 c=texture2D(mural,st+.004*grain.xy+.004*wide.zx).rgb;
+     float mist=1.-smoothstep(.08,.36,st.y+.14*wide.x+.032*grain.z);
+     float dry=clamp(.7+.85*grain.g+.32*wide.r,.0,1.);
+     c*=clamp(.89+relief*.27+.15*dry,.5,1.08);
+     vec3 ice=dab(st*vec2(97.,7.));
+     float shade=1.-smoothstep(.012,.62,c.r);
+     c+=vec3(0.,.13,.21)*shade*(.5+.53*wide.z+.41*ice.x);
+     c=mix(c,rime,.68*mist+.27*wash);
+     float shore=smoothstep(.01,.24,st.y+.21*wide.y+.09*grain.r);
+     if(shore<.025)discard;
+     gl_FragColor=vec4(c,shore);
      #include <colorspace_fragment>
     }`
   })
-  mat.forceSinglePass=true
-  const m=new T.InstancedMesh(geo,mat,48)
-  m.renderOrder=4
-  return m
+  return new T.InstancedMesh(geo,mat,16)
  }
- const foam=breaker()
- // A pool of layered, uneven sweeps replaces rectangular ground plates.
- // Its wave front is tied to the exact advancing contact radius.
+ const ridges=Array.from({length:4},(_,i)=>ridge(i))
+ // Angular fragments streak off the tops. Their irregular facets are
+ // limited to small shards so the snow fields read as one broad wash.
+ const shards=new T.InstancedMesh(new T.OctahedronGeometry(1),
+  new T.MeshBasicMaterial(),420)
+ const tone=new T.Color()
+ shards.setColorAt(0,tone);shards.instanceColor.setUsage(T.DynamicDrawUsage)
  const pond=new T.Mesh(diskGeom,new T.ShaderMaterial({
   uniforms:{fibre,clock,wash,fade:{value:1}},transparent:true,depthWrite:false,
   vertexShader:`varying vec2 st;void main(){st=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:ink+`
    uniform float fade;varying vec2 st;
    void main(){
-    vec3 tide=dab(st*5.7),dry=dab(st*85.);
-    float r=length(st)+.047*tide.x+.02*dry.y;
-    float edge=1.-smoothstep(.81,.95,r);
-    float phase=29.*r-9.7*clock+1.4*tide.r;
-    float rings=.5+.5*cos(phase);
-    float trace=smoothstep(.76,.96,rings+.19*dry.r);
-    vec3 water=mix(soot,azurite,.55+.44*tide.y-.28*r);
-    water=mix(water,rime,.76*trace*(.64+.56*tide.z));
-    gl_FragColor=vec4(water,edge*fade*(.72+.22*trace+.36*dry.g));
+    vec3 heavy=dab(st*4.),grit=dab(st*vec2(27.,112.));
+    vec2 xy=st+heavy.yz*.19+grit.xy*.017;
+    float d=length(xy);
+    vec3 sweep=dab(xy*vec2(5.,22.)-vec2(0.,clock*1.42));
+    float ink=.56*sweep.x+.35*grit.y+.84*heavy.r;
+    float edge=1.-smoothstep(.51,.97,d+.12*ink);
+    vec3 c=mix(soot,vec3(.10,.37,.38),smoothstep(-.52,.27,ink));
+    c=mix(c,rime,smoothstep(.1,.56,ink+abs(xy.x)*.32+wash*.25));
+    gl_FragColor=vec4(c,edge*fade*clamp(.78+.48*heavy.g+.30*grit.b,.1,1.));
     #include <colorspace_fragment>
    }`
  }))
@@ -168,40 +186,37 @@ const iceArt=(()=>{
    }`
  }),108)
  haze.renderOrder=3
- for(const m of [crystals,haze,foam]){
+ const solids=[shards,haze,...ridges]
+ for(const m of solids){
   m.instanceMatrix.setUsage(T.DynamicDrawUsage)
   m.frustumCulled=false;scene.add(m)
  }
- const meshes=[spark.mesh,crystals,haze,foam]
+ const meshes=[spark.mesh,...solids]
  const seed=windSeed
  function clear(){
   pond.visible=false
+  river.begin()
   for(const m of meshes){m.visible=false;m.count=0}
  }
  clear()
- function spire(x,y,z,width,height,pitch,yaw,roll){
-  if(width<.005||height<.015||crystals.count>=480)return
-  placement.position.set(x,y,z)
-  placement.scale.set(width,height,width*.82)
+ function crag(m,x,y,z,w,h,d,pitch,yaw,roll){
+  if(w<.01||h<.05||m.count>=m.instanceMatrix.count)return
+  placement.position.set(x,y,z);placement.scale.set(w,h,d)
   placement.rotation.set(pitch,yaw,roll,'YXZ');placement.updateMatrix()
-  crystals.setMatrixAt(crystals.count++,placement.matrix)
+  m.setMatrixAt(m.count++,placement.matrix)
  }
- function curl(x,z,w,h,yaw,dir){
-  if(h<.08||foam.count>=48)return
-  placement.position.set(x,.05,z)
-  placement.scale.set(-dir*w,h,w*.88)
-  placement.rotation.set(.04,yaw,0,'YXZ');placement.updateMatrix()
-  foam.setMatrixAt(foam.count++,placement.matrix)
+ function spire(x,y,z,width,height,pitch,yaw,roll,c=0xe7faf9){
+  if(width<.002||shards.count>=420)return
+  placement.position.set(x,y+height*.34,z)
+  placement.scale.set(width,height*.61,width*.72)
+  placement.rotation.set(pitch,yaw,roll,'YXZ');placement.updateMatrix()
+  shards.setColorAt(shards.count,tone.setHex(c))
+  shards.setMatrixAt(shards.count++,placement.matrix)
  }
  function mist(x,y,z,r,alpha){
   if(alpha<.005||haze.count>=108)return
-  placement.matrix.makeScale(r*1.6,r,alpha).setPosition(x,y,z)
+  placement.matrix.makeScale(r*2.28,r*.87,alpha).setPosition(x,y,z)
   haze.setMatrixAt(haze.count++,placement.matrix)
- }
- function glint(p,q,w,color){
-  const x=q.x-p.x,y=q.y-p.y,z=q.z-p.z,len=hypot(x,y,z)
-  if(len<.0001)return
-  spark.put(p.x+x*.5,p.y+y*.5,p.z+z*.5,len+.009,w,w,color,0,-Math.atan2(z,x),Math.asin(clamp(y/len,-1,1)))
  }
  function init(a){
   clear()
@@ -263,113 +278,120 @@ const iceArt=(()=>{
    flashLight.position.copy(up(p,2));flashLight.color.setHex(0xbcefe8);flashLight.intensity=115*s
   }
  }
+ const banks=[
+  // lateral, forward, half-width, height, folds, pitch, angle
+  [.02,.82,.63,.58,2,.1,-.17],[-.35,.62,.54,.57,1,.18,.08],[.51,.51,.59,.88,0,.22,.49],
+  [-.69,.31,.43,.73,3,.18,-.51],[.67,.18,.44,.75,1,.22,.62],
+  [-.37,.27,.39,.36,2,.06,-.54],[.25,.35,.44,.41,3,.16,.25],
+  [.79,-.16,.35,.39,2,.08,.65],[-.72,-.15,.42,.54,0,.09,-.56],
+  [.32,-.11,.28,.22,1,.12,.43],[-.42,-.12,.34,.26,3,.2,-.24],
+  [-.13,.16,.29,.27,1,.12,.01],[.55,-.34,.38,.29,2,.19,.51],[-.62,-.35,.35,.31,0,.15,-.33]
+ ]
  function draw(a,dt,t){
   const {ice:b,scale:s,p,dir,elapsed:u}=a
   const {length,travel,heading:yaw}=b
   const progress=clamp(u/travel),age=max(0,u-travel)
   const span=smooth((u-travel+.06)/.72),fade=ease(a.time/.36)
-  const burst=1-ease(a.time/.54),front=span*a.radius*.87
-  const dx=dir.x,dz=dir.z
+  const burst=1-ease(a.time/.54),reach=a.radius*.87,front=span*reach
+  const dx=dir.x,dz=dir.z,deck=spellDeck(p)
   clock.value=u;wash.value=burst;pond.visible=false
-  spark.begin();crystals.count=haze.count=foam.count=0
-  // From the hand, three tapered strokes rush down the lane. A pair
-  // of broken white brush lines climbs the crest on either side.
-  const spill=ease((1.12-u)/.45)*fade
+  spark.begin();river.begin()
+  for(const m of solids)m.count=0
+  // Lay a wet, broken river from the lifted hand along the original
+  // damage corridor, letting the paper-white stream overtake its ink shadow.
+  const spill=ease((1.12-u)/.57)*fade
   if(spill>0){
-   const palm=openWorld?up(player.hand,-spellDeck(p)):player.hand
-   for(let k=0;k<3;k++){
-    from.copy(palm)
-    for(let j=1;j<=35;j++){
-     const f=progress*j/35,tw=f*9-u*11+k*TAU/3
-     const w=sin(f*PI)*s*(.32+1.08*f)
-     to.set(lerp(palm.x,p.x,f)+dz*w*cos(tw),lerp(palm.y,.16,f)+w*(.84+sin(tw)),lerp(palm.z,p.z,f)-dx*w*cos(tw))
-     glint(from,to,(.028+.22*sin(j*PI/36))*s*spill,k===0?0xf2ffff:k===1?0x279ea7:0x0b3742)
-     from.copy(to)
+   const palm=player.hand
+   for(let k=0;k<4;k++){
+    const stream=(q,delta=0)=>{
+     const f=progress*q,tw=f*7.4-u*8+k*TAU/4
+     const w=sin(f*PI)*s*(.26+1.49*f)
+     const offset=w*(cos(tw)+delta)
+     return V(lerp(palm.x,p.x,f)+dz*offset,lerp(palm.y,deck+.19,f)+w*(1.13+.73*sin(tw)+delta),lerp(palm.z,p.z,f)-dx*offset)
     }
+    river.stroke(30,q=>stream(q),.39*s*spill,k%2?0x16373a:0x265762,.95*spill)
+    river.stroke(30,q=>stream(q,.15),.19*s*spill,0xf9fff8,spill,true)
    }
   }
-  for(let j=0;j<56;j++){
-   const q=seed[j],f=(j+.5)/56
+  for(let j=0;j<54;j++){
+   const q=seed[j],f=(j+.5)/54
    if(f>progress)break
    const a0=u-f*travel,side=j%2?1:-1
    const w=s*(.65+f*2.32),x=a.origin.x+f*length*dx,z=a.origin.z+f*length*dz
    const attack=smooth(a0/.125)*(1-ease((a0-.25)/.48))
-   const h=(attack*(.7+2.7*q.w)+.14*q.t)*fade*s
+   const h=(attack*(.47+2.1*q.w)+.12*q.t)*fade*s
    const d=w*(.64+q.t*.48)*side
-   spire(x+dz*d,0,z-dx*d,.14+h*.19,h,.32,yaw,-side*.48)
-   if(j%4===0)mist(x,.37,z,1.7*w,.36*attack*fade)
-   if(j%9<2)curl(x+dz*d,z-dx*d,h*.87,h*.84,yaw+.13*q.d,side)
+   spire(x+dz*d,0,z-dx*d,.15*h,h,.32,yaw,-side*.48,j%3?0xefefe7:0x508383)
+   if(j%4===0)mist(x,.37,z,1.21*w,.47*attack*fade)
   }
   if(front>.01){
    pond.visible=true
-   pond.position.set(p.x,spellDeck(p)+.07,p.z)
-   pond.scale.setScalar(front*2.16)
-   pond.material.uniforms.fade.value=fade
-   // Three banks of mountains rise successively with the pressure front.
-   // The caster-facing mouth stays low. The backs carry frozen breakers.
-   for(let i=0;i<132;i++){
-    const q=seed[100+i],band=i%3,f=(band+.31+.68*q.d)/3
-    const angle=q.a,cs=cos(angle),sn=sin(angle)
-    const r=f*a.radius*.87,x=p.x+r*(dx*cs+dz*sn),z=p.z+r*(dz*cs-dx*sn)
-    const open=smooth((front-r+.36)/(.94*s))
+   pond.position.set(p.x,deck+.065,p.z);pond.rotation.z=yaw
+   pond.scale.setScalar(front*2.28);pond.material.uniforms.fade.value=fade
+   // Irregular banks and deep passes like a handscroll. A pulse travels
+   // outward through them in time with each contact. The high, wide
+   // flanks frame the centre; the foreground remains open to the caster.
+   for(let i=0;i<banks.length;i++){
+    const [l,f,w,h,index,pitch,ang]=banks[i],q=seed[i+780]
+    const d=hypot(l,f)
+    const open=smooth((span-d+.12)/.27)
     if(!open)continue
-    const phase=age*1.72-f*.74+.067*q.t
-    const wave=phase-Math.floor(phase)
-    const swell=smooth(wave/.20)*(1-ease((wave-.38)/.49))
-    const tide=open*fade*(1+.39*burst)
-    const gate=.011+.989*ease((cs+.88)/.99)
-    const reach=(.18+f*.82)*gate*(.48+q.w*.77)*s
-    const h=tide*(.08*s+reach*(1.44+swell*6.4+burst*3.4))
-    const w=tide*(.20*s+reach*(.67+swell*.73))
-    const slope=.06+.19*q.r+.44*burst,rot=yaw+angle
-    spire(x,-.09,z,w,h,slope,rot,.19*sin(q.a*4))
-    if(i%3!==0)spire(x+.37*w,-.03,z-.48*w,w*.75,h*.61,slope+.19,rot+.38,-.28)
-    if(i%2===0)mist(x,.24+s*(.45+.81*swell)*q.r,z,s*(2.44+q.r*2.65),(.15+.24*swell)*open*fade)
-   }
-   // Overturning crests nearest the camera face inward. Separated pairs
-   // break at different instants, letting the pale splashes silhouette.
-   for(let j=0;j<10;j++){
-    const q=seed[280+j],side=j%2?1:-1
-    const ang=yaw+side*(.72+.30*Math.floor(j/2)+.12*q.d),r=front*(.54+.24*q.w)
-    const x=p.x+sin(ang)*r,z=p.z+cos(ang)*r
-    const wave=age*1.72+q.v*.37-.72*q.w
-    const peak=.51+.49*(.5-.5*cos(TAU*wave))
-    const h=fade*span*s*(2.55+q.r*2.95)*peak
-    const tilt=yaw+side*(q.d-.5)*.83
-    curl(x,z,h*1.17,h,tilt,side)
-    curl(x+cos(tilt)*side*h*.44,z-sin(tilt)*side*h*.44,h*.64,h*.55,tilt-.08*side,side)
-    for(let i=0;i<8;i++){
-     const grain=seed[1410+8*j+i],v=(age*1.13+grain.r)%1
-     const offset=-side*h*(.25+grain.w*v*1.23)
-     const lx=x+cos(tilt)*offset,lz=z-sin(tilt)*offset
-     const y=h*(.99+.44*grain.d*4*v*(1-v)-.87*v*v),k=h*.033*(1-v)
-     spark.put(lx,y,lz,k,k*1.8,k,0xffffff,0,tilt,side*(1.58-v*1.4))
+    const wave=age/.56-.89*d+.21*q.w
+    const run=wave-Math.floor(wave)
+    const strike=smooth(run/.22)*(1-ease((run-.31)/.68))
+    const swell=.5+.5*cos(age*3.6-2.7*d+q.t)
+    const speed=open*fade*(1+.22*burst)
+    const level=speed*h*s*(4.44+2.96*swell+2.51*strike+2.5*burst)
+    const push=reach*(.86+.14*open+.08*strike+.17*burst)
+    const x=p.x+push*(dz*l+dx*f),z=p.z+push*(dz*f-dx*l)
+    crag(ridges[index],x,-.03,z,reach*w*speed,level,reach*(w*.72)*speed,
+     pitch*.54+.035*strike,yaw+ang,-l*(.045+.08*burst))
+    for(let j=0;j<4;j++){
+     const g=seed[400+4*i+j],off=reach*w*(1.8*g.w-.9)
+     const breeze=s*sin(age*1.53+g.a)
+     mist(x+dz*(off+breeze)-1.56*s*dx,level*(.06+.28*g.d),z-dx*(off+breeze)-1.56*s*dz,
+      (.27+.72*g.v)*reach*w+.77*s,(.43+.22*strike)*speed)
     }
    }
-   // Splitting rime picks out broken veins along six branches.
-   for(let j=0;j<6;j++){
-    const ang=yaw+j*TAU/6,ux=sin(ang),uz=cos(ang)
-    from.set(p.x,.114,p.z)
-    for(let i=1;i<=15;i++){
-     const v=i/15,r=v*front,edge=.026*fade*(1+burst*2.7)*s
-     const kink=(seed[1050+15*j+i].r-.5)*front*.056
-     to.set(p.x+r*ux+kink*uz,.117,p.z+r*uz-kink*ux)
-     glint(from,to,edge*(2.5-v),0xe8fefa)
-     if(i%3===0&&i<14)for(const sign of [-1,1]){
-      from.set(to.x+front*.16*sin(ang+sign*.98),.12,to.z+front*.16*cos(ang+sign*.98))
-      glint(to,from,edge*1.26,0x93cfca)
-     }
-     from.copy(to)
+   // Each ink tongue has a broad wet root, a torn middle, then a few
+   // bristles lifted into spray. Two fronts cross the valley at different
+   // heights on alternating pulses. No circles or copied wave symbols.
+   for(let j=0;j<12;j++){
+    const q=seed[165+j],side=j%2?1:-1
+    const run=age*(.89+.07*q.t)+q.d*.35+j*.21
+    const wave=run-Math.floor(run)
+    const k=span*fade*smooth(wave/.14)*ease((1-wave)/.38)
+    const height=s*(2.62+q.r*4.5)*(.62+.38*wave)
+    const speed=smooth(wave/.93)
+    const root=front*side*(.68-.19*q.t)
+    const base=front*(.40-.154*Math.floor(j/2))
+    function water(v,slip=0,drop=0){
+     const x=root-side*s*(1.8+4.5*q.d)*(v*v*speed+.18*v)+slip*side
+     const z=base+front*(.11*sin(v*5+q.a)-.31*v-.13*speed)
+     const h=height*(v*1.98-v*v*(1.1+.67*speed)+.088*sin(v*5.7+q.a)*v)
+     return V(p.x+x*dz+z*dx,deck+.036+h*k-drop+.23*slip,p.z+z*dz-x*dx)
+    }
+    const w=(.42+.52*q.v)*k*s
+    river.stroke(24,v=>water(v),w,j%3?0x031a22:0x123947,.93*k)
+    river.stroke(24,v=>water(v,w*.23),w*.86,j%3?0x428693:0x96c2c2,.76*k)
+    river.stroke(24,v=>water(v,-w*.35,-w*.22),w*.54,0xfffdf3,k,true)
+    river.stroke(24,v=>water(v,w*.76,-w*.71),w*.20,0xf4fff7,k,true)
+    for(let i=0;i<19;i++){
+     const g=seed[980+19*j+i],v=(age*1.48+g.t)%1
+     const at=water(.57+g.r*.41,(g.w-.71)*w*2,w*(1.7*v*v-v*(.7+3.78*g.d)))
+     const x=at.x-dz*v*side*g.v*4*w,z=at.z+dx*v*side*g.v*4*w
+     const size=w*(.024+.132*g.r)*sin(PI*v)
+     spark.put(x,at.y-deck,z,size,size*(1+g.d*2.3),size,i%4?0xfffdf8:0x0c2023,0,yaw,(1-2*v)*side)
     }
    }
-   for(let i=0;i<560;i++){
+   for(let i=0;i<452;i++){
     const q=seed[400+i],v=(age*(.51+.55*q.v)+q.t)%1
     const ang=q.a+.36*v,r=front*(q.r+.14*v+burst*.27)
-    const k=(.016+.077*q.w)*s*fade*sin(v*PI)*(1+burst*1.88)
-    const y=.19+(4*q.d+.22+burst*4)*s*4*v*(1-v)
+    const k=(.016+.069*q.w)*s*fade*sin(v*PI)*(1+burst*1.88)
+    const y=.19+(5*q.d+.22+burst*4)*s*4*v*(1-v)
     const x=p.x+sin(ang)*r,z=p.z+cos(ang)*r
-    if(i%5===0)spire(x,y,z,k*1.24,k*5.45,v*9,ang,v*4)
-    else spark.put(x,y,z,k,k*(i%2?1.42:3.57),k*.73,i%3?0xf9ffff:i%4?0x267880:0x102d32,v*7,ang,v*3)
+    if(i%4===0)spire(x,y,z,k*1.57,k*6.96,v*9,ang,v*4,i%12?0xfffef4:0x326364)
+    else spark.put(x,y,z,k,k*(i%2?1.42:2.57),k*.73,i%3?0xf9ffff:i%4?0x267880:0x102d32,v*7,ang,v*3)
    }
   }
   // A hinged cage at each affected enemy reads as a freeze, not a stun.
@@ -381,8 +403,9 @@ const iceArt=(()=>{
      (1.1+.32*(j%3))*w,.12+.71*burst,ang,.06)
    }
   }
-  spark.end()
-  for(const mesh of [crystals,haze,foam])if(mesh.count){
+  spark.end();river.end()
+  if(shards.count)shards.instanceColor.needsUpdate=true
+  for(const mesh of solids)if(mesh.count){
    const matrix=mesh.instanceMatrix
    matrix.clearUpdateRanges();matrix.addUpdateRange(0,mesh.count*16);matrix.needsUpdate=true
   }

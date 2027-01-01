@@ -14,7 +14,7 @@ const code=[
   return 'const '+name+'=(()=>{\n'+helpers+read(f+'.js')+'\nreturn '+name+'})()'
  }),
  '(()=>{ "use strict";const soundtrack="'+music+'";\n'+icons+'\n'+
- ['landscape','stage','city','storm','blood','meteor','ice','sky-spells','spells','hud','battle','camera','spray','reflection-rig','cel','weather','portrait','sky-art','flight','swing','thread-art','roam','controls'].map(f=>read(f+'.js')).join('\n;\n')+'\n})()'
+ ['landscape','stage','city','storm','blood','meteor','ice','sky-spells','spells','hud','battle','camera','spray','reflection-rig','cel','weather','portrait','sky-art','flight','swing','thread-art','roam','ink-step','controls'].map(f=>read(f+'.js')).join('\n;\n')+'\n})()'
 ].join('\n;\n')
 new Function(code)
 const html=read('index.html').replace('/*STYLE*/',()=>read('game.css')).replace('/*GAME*/',()=>code.replace(/<\/script/gi,'<\\/script'))
