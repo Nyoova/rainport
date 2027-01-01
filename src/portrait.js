@@ -46,7 +46,7 @@ const portrait=(()=>{
   $('#castPose').setAttribute('aria-pressed',orbit.perform)
   $('#castPose').textContent=orbit.perform?'停止试演':'试演施法'
   $('#stylePose').setAttribute('aria-pressed',rig.finish.enabled)
-  $('#stylePose').textContent=rig.finish.enabled?'像素绘':'原材质'
+  $('#stylePose').textContent=rig.finish.enabled?'水墨绘':'原材质'
   $('#stylePose').disabled=orbit.plain
   $('#props').textContent=orbit.tool?'收起道具':'持伞'
   $('#detail').textContent=orbit.size<1.4?'全身':'面部'

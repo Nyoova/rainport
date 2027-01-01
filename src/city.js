@@ -1,115 +1,89 @@
 // Reuse each block of a prop as flying material when the spell breaks it.
 const streets=batch(3000),glass=batch(600,true),ruins=batch(1250,false,false),sparks=batch(850,true),char=batch(900,false,false)
 const army=batch(4500),optics=batch(2000,true),shards=[],scars=[],props=[],flares=[],foes=[]
-const slab=0xd5d9da,tar=0x17191f,chrome=0x999fa3,red=0xc72929
-function vehicle(x,z,yaw,paint,police){
- const pieces=[]
- const b=(...a)=>pieces.push(a)
- const rubber=0x101319,iron=0x3a444e,windowFrame=0x202832,upholstery=0x293640
- const navy=0x172d49,hood=police?navy:paint
- // Undertray, sills, front lip and rear diffuser. The tyres are proud of
- // the body so their outer surfaces stay visible during a roll.
- b(0,.414,0,1.76,.322,4.08,rubber)
- b(0,.752,0,1.915,.505,4.368,paint)
- b(0,.49,-2.076,1.869,.212,.284,hood)
- b(0,.366,-2.092,1.862,.058,.314,iron)
- b(0,.52,2.078,1.855,.19,.284,paint)
- b(0,.394,2.076,1.777,.107,.269,tar)
- b(0,.998,-1.742,1.793,.089,.837,hood,false,-.079)
- b(0,1.042,1.835,1.827,.113,.711,paint,false,.054)
- b(0,1.104,2.116,1.744,.055,.138,hood)
- // Calibrated offsets separate the grille, chrome and mesh layers.
- b(0,.787,-2.196,1.127,.304,.057,rubber)
- for(let k=0;k<4;k++)b(0,.683+k*.068,-2.232,1.043,.019,.024,k===3?chrome:iron)
- b(0,.528,-2.225,1.24,.139,.035,tar)
- b(0,.812,-2.259,.115,.113,.033,chrome,false,0,.785)
- b(0,.575,-2.259,.455,.112,.029,0xcac5b0)
- b(0,.879,2.189,1.821,.206,.057,0x411722)
- b(0,.84,2.224,1.038,.135,.028,hood)
- b(0,.695,2.204,.469,.14,.033,0xd6ccb1)
- b(0,.719,2.228,.357,.032,.014,0x36373c)
- // Recessed cabin. The dark upper border hints at tinted side glass
- // without needing another transparent pass for the near and far windows.
- b(0,1.025,.112,1.773,.062,2.675,windowFrame)
- b(0,1.128,-.905,1.58,.145,.316,tar)
- b(-.433,1.212,-.706,.302,.062,.184,iron,false,.52)
- b(0,1.192,.955,1.547,.281,.239,upholstery,false,-.21)
- b(0,1.552,.153,1.75,.094,1.978,paint)
- b(0,1.602,.164,1.584,.039,1.743,paint)
- b(0,1.301,-1.096,1.682,.051,.804,0x344957,false,-.741)
- b(0,1.307,1.332,1.677,.056,.746,0x293f50,false,.786)
- b(0,1.104,-1.329,1.562,.046,.065,windowFrame,false,-.74)
- b(0,1.479,-.895,1.615,.024,.064,0x6e8593,false,-.74)
- b(0,1.329,1.366,1.601,.018,.051,0x556c7c,false,.785)
- for(const j of [-1,1]){
-  const X=j*.948
-  b(j*.394,1.241,.064,.546,.397,.154,upholstery,false,.109)
-  b(j*.394,1.433,.097,.307,.116,.142,tar)
-  b(j*.446,1.372,.937,.263,.123,.141,tar)
-  b(j*.862,1.293,-1.087,.104,.087,.828,paint,false,-.73)
-  b(j*.863,1.297,1.322,.119,.126,.78,paint,false,.78)
-  b(j*.889,1.267,.082,.071,.508,.118,windowFrame)
-  b(j*.88,1.487,.14,.061,.062,1.963,windowFrame)
-  b(j*.924,1.044,.121,.043,.043,2.59,chrome)
-  b(X,.652,0,.083,.479,1.959,paint)
-  b(X,.408,.008,.105,.082,2.07,iron)
-  b(j*.998,.746,.097,.022,.459,.022,tar)
-  b(j*.981,1.111,-.861,.23,.047,.083,tar)
-  b(j*1.116,1.155,-.889,.204,.118,.184,hood)
-  b(j*1.117,1.156,-.793,.168,.079,.023,0x92a2aa)
-  b(j*.963,.933,-1.529,.068,.141,1.064,hood)
-  b(j*.947,.916,1.548,.091,.179,1.117,paint)
-  b(j*.747,.834,-2.199,.39,.198,.082,iron)
-  b(j*.724,.842,-2.246,.318,.086,.029,0xffeec6,true)
-  b(j*.893,.818,-2.243,.041,.128,.021,0xff872c,true)
-  b(j*.777,.523,-2.224,.216,.081,.032,tar)
-  b(j*.774,.517,-2.246,.138,.034,.021,0xffd099,true)
-  b(j*.722,.912,2.226,.341,.066,.032,0xff2518,true)
-  b(j*.851,.839,2.228,.077,.071,.026,0xff3c19,true)
-  b(j*.68,.388,2.188,.14,.086,.113,chrome)
-  b(j*.68,.39,2.25,.097,.055,.024,tar)
-  for(const k of [-1,1]){
-   const z=k*1.453
-   // Radial tread blocks give the tyre eight flats and a full contact patch.
-   for(let m=0;m<4;m++)b(j*.939,.392,z,.234-m*.004,.781,.323,rubber,false,m*PI*.25)
-   b(j*1.049,.392,z,.047,.457,.453,iron)
-   b(j*1.06,.392,z,.041,.408,.414,iron,false,PI*.25)
-   for(let m=0;m<3;m++)b(j*(1.08+m*.004),.392,z,.033,.063,.437,chrome,false,PI*m/3)
-   b(j*1.103,.392,z,.036,.13,.13,tar,false,PI*.25)
-   b(j*1.125,.392,z,.018,.061,.065,chrome)
-   b(j*.969,.788,z,.066,.067,.673,iron)
-   b(j*.993,.936,k*.438+.357,.057,.042,.213,chrome)
-   if(police)b(j*.994,.814,k*.509+.014,.026,.132,.975,navy)
-  }
-  if(police){
-   b(j*.46,1.661,.024,.073,.091,.158,tar)
-   b(j*.349,1.784,.021,.52,.119,.212,j<0?0xff2820:0x319eff,true)
+// Merchant carts, silk palanquins, market racks and lanterns use the
+// original breakable volumes. The carrying poles fly off with the canopy.
+function carriage(x,z,yaw,brocade,curtains=false){
+ const pieces=[],wood=0x543730,dark=0x261f1e,bronze=0xab8047,reed=0xd6b586
+ const b=(...p)=>pieces.push(p)
+ for(const s of [-1,1]){
+  b(.57*s,.58,0,.113,.115,4.36,wood)
+  for(const end of [-1,1]){
+   b(.57*s,.58,2.125*end,.116,.12,.15,bronze)
+   b(.72*s,1.09,1.12*end,.102,1.31,.102,wood)
+   b(.72*s,1.49,1.12*end,.111,.049,.112,bronze)
   }
  }
- if(police){
-  b(0,1.707,.02,1.307,.062,.249,tar)
-  b(0,1.785,.021,.155,.112,.211,chrome)
-  b(0,1.851,.02,1.277,.032,.239,iron)
+ b(0,.56,0,1.64,.21,2.67,wood)
+ for(let j=0;j<6;j++)b((j-2.5)*.25,.682,0,.235,.046,2.44,reed)
+ if(curtains){
+  b(0,.284,0,1.38,.55,2.19,wood)
+  for(const s of [-1,1]){
+   b(s*.68,1.07,0,.06,1.19,2.18,brocade)
+   b(s*.719,1.25,0,.057,.48,1.54,dark)
+   for(let i=-4;i<=4;i++)b(s*.748,1.25,i*.155,.027,.495,.024,bronze)
+   for(let i=-1;i<=1;i++)b(s*.75,1.25+i*.246,0,.028,.028,1.5,wood)
+   b(0,1.1,s*1.08,1.35,1.06,.085,brocade)
+   for(let i=-4;i<=4;i++)b(i*.14,1.1,s*1.126,.08,1.06,.047,i%2?0x822721:brocade)
+   for(const q of [-1,1]){
+    b(s*.779,1.29,q*.833,.081,.65,.111,brocade)
+    b(s*.779,1.21,q*.833,.094,.045,.142,bronze)
+    b(s*.784,1.377,q*1.22,.108,.28,.091,0xc33124)
+    b(s*.784,1.51,q*1.22,.143,.086,.13,0xff991b,true)
+   }
+  }
+  b(0,1.584,0,1.73,.08,2.65,bronze)
+  b(0,1.66,0,1.87,.081,2.74,dark)
+  for(let i=0;i<4;i++)b(0,1.74+.062*i,0,1.48-i*.28,.071,2.47-i*.41,brocade)
+  b(0,1.99,0,.22,.17,.22,bronze)
+ }else{
+  b(0,.48,.26,1.91,.14,.11,dark)
+  for(const s of [-1,1]){
+   for(let n=0;n<8;n++){
+    const a=PI*n/4
+    b(.87*s,.49+.434*cos(a),.26+.434*sin(a),.115,.095,.371,dark,false,a)
+    if(n<4)b(.87*s,.49,.26,.052,.054,.88,wood,false,a)
+   }
+   b(.91*s,.49,.26,.143,.18,.18,bronze)
+   for(let i=0;i<2;i++)b(.74*s,.76+.168*i,0,.065,.11,2.51,wood)
+   b(0,1.59,1.11*s,1.65,.074,.088,dark)
+   b(.42*s,1.68,0,.94,.081,2.82,brocade,false,0,-.29*s)
+   b(.84*s,1.46,0,.051,.21,2.82,brocade)
+  }
+  for(const j of [-1,0,1])for(const k of [-1,1]){
+   b(.31*k,.87,j*.69,.56,.37,.63,reed)
+   for(let i of [-1,1])b(.31*k+.15*i,.89,j*.69,.039,.374,.66,wood)
+  }
  }
  props.push({x,z,yaw,pieces,kind:'car',hp:64,h:1.65,w:2*abs(cos(yaw))+4.4*abs(sin(yaw)),d:4.4*abs(cos(yaw))+2*abs(sin(yaw))})
 }
-function blockade(x,z,angle=0){
- const pieces=[[0,.18,0,3.1,.36,.87,0x8d8d94],[0,.51,0,3.1,.36,.67,0xcabdaf],[0,.87,0,3.1,.42,.49,0xf1e2bf]]
- for(let k=-1.25;k<=1.25;k+=.5)pieces.push([k,.87,0,.24,.4,.506,k<0?tar:0xf45121,false,0,.29])
- for(const k of [-1.28,1.28])pieces.push([k,1.17,0,.18,.17,.19,0xff7614,true])
+function trestle(x,z,angle=0){
+ const pieces=[]
+ for(let k=-1;k<=1;k++){
+  const wood=k?0x805741:0x714e33
+  pieces.push([k,.47,0,.941,.869,.84,wood])
+  for(const y of [.122,.787])pieces.push([k,y,0,.974,.075,.887,0x372e28])
+  for(const s of [-1,1])pieces.push([k+.385*s,.46,0,.069,.858,.858,0xb39269])
+  pieces.push([k,.944,0,.977,.09,.94,0x9d7855])
+  if(!k)pieces.push([k,.58,0,.35,.362,.85,0xc13d29,false,0,.785])
+ }
  props.push({x,z,yaw:angle,pieces,hp:30,h:1.05,w:3,d:1,kind:'block'})
 }
-function bollard(x,z){
- props.push({x,z,yaw:0,w:.38,d:.4,h:.65,hp:4,kind:'cone',pieces:[[0,.05,0,.48,.1,.48,tar],[0,.18,0,.31,.18,.31,0xff5820],[0,.33,0,.23,.15,.23,slab],[0,.51,0,.16,.23,.16,0xff5720]]})
+function votive(x,z){
+ props.push({x,z,yaw:0,w:.38,d:.4,h:.65,hp:4,kind:'cone',pieces:[
+  [0,.05,0,.48,.1,.48,0x4c4d4f],[0,.2,0,.26,.23,.26,0x858178],[0,.328,0,.416,.088,.416,0x48494b],
+  [0,.456,0,.255,.199,.255,0xff8d37,true],[0,.603,0,.436,.102,.436,0x48494b],[0,.695,0,.23,.086,.23,0x666258],
+  ...[-1,1].flatMap(i=>[-1,1].map(j=>[.139*i,.46,.139*j,.033,.21,.033,0x332f2b]))
+ ]})
 }
 function layout(){
  shards.length=scars.length=flares.length=props.length=0
- vehicle(-8.9,3.4,.54,slab,true);vehicle(9.1,1.4,-.93,slab,true)
- vehicle(-12.1,-10,.08,0x9f2c27);vehicle(9.7,-19.2,2.72,0xdca028)
- vehicle(12.3,14.4,3.02,0x1f7283);vehicle(-10,18.45,-.27,0x316297)
- vehicle(-6.3,-25.8,1.5,slab,true);vehicle(3.6,-26.5,1.4,slab,true)
- for(const a of [[-4.4,2.5,.08],[4.4,1.23,-.16],[.5,-16,.33],[3.7,-17,.13],[-14,-6,1],[12.5,-12,.4],[-12.3,8,.4],[12,9,-.3],[-10,-23],[6.6,-23]])blockade(...a)
- for(const j of [-1,1])for(let k=0;k<4;k++)bollard(j*(5+k*1.02),5+k*.6)
+ carriage(-8.9,3.4,.54,0x9b3025,true);carriage(9.1,1.4,-.93,0x702520,true)
+ carriage(-12.1,-10,.08,0xae4738);carriage(9.7,-19.2,2.72,0xa6834a)
+ carriage(12.3,14.4,3.02,0x3c5c5a);carriage(-10,18.45,-.27,0x31484f)
+ carriage(-6.3,-25.8,1.5,0x893431,true);carriage(3.6,-26.5,1.4,0x963126,true)
+ for(const a of [[-4.4,2.5,.08],[4.4,1.23,-.16],[.5,-16,.33],[3.7,-17,.13],[-14,-6,1],[12.5,-12,.4],[-12.3,8,.4],[12,9,-.3],[-10,-23],[6.6,-23]])trestle(...a)
+ for(const j of [-1,1])for(let k=0;k<4;k++)votive(j*(5+k*1.02),5+k*.6)
  for(const p of props)p.mat=rootMatrix(V(p.x,0,p.z),p.yaw)
  repaint()
 }
@@ -187,7 +161,7 @@ function scaresAlive(dt){
  return scars
 }
 // Street solids are shared by landing, flight, the camera and blood silk.
-// The train has one consistent overhead clearance even between carriages.
+// The covered bridge has continuous overhead clearance between the piers.
 const viaduct=[-1,1].map(s=>({x:s*16.15,z:48,w:2.1,d:4.5,h:6.15}))
 function insideDeck(p,r=0){return abs(p.z-48)<3.36+r&&abs(p.x)<24+r}
 function deckRay(a,b,pad=0){

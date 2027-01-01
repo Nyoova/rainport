@@ -4,7 +4,7 @@ const threadArt=(()=>{
  const root=new T.Group()
  root.name='Scarlet thread';root.visible=false;scene.add(root)
  const smooth=x=>{x=clamp(x);return x*x*(3-2*x)}
- const red=new T.Color(0xff5571),pearl=new T.Color(0xffede0)
+ const red=new T.Color(0xcf462b),pearl=new T.Color(0xffede0)
  const upAxis=V(0,1,0),normal=V(0,0,1),axis=V(),across=V(),lift=V(),point=V(),tip=V()
 
  function ribbons(){
@@ -38,13 +38,13 @@ const threadArt=(()=>{
     varying vec4 vInk;
     void main(){
      float u=abs(vInk.x),p=vInk.y,a=vInk.z;
-     vec3 wine=vec3(.18,.001,.018);
-     vec3 ruby=vec3(1.28,.008,.05);
+     vec3 wine=vec3(.12,.004,.002);
+     vec3 ruby=vec3(.92,.027,.006);
      vec3 col;
      if(vInk.w<.5){
       float glint=1.-smoothstep(.048,.17+.06*p,u);
       col=mix(ruby,wine,smoothstep(.16,.40,u));
-      col=mix(col,vec3(1.85,1.16,1.03)*(1.+p*.58),glint);
+      col=mix(col,vec3(1.58,1.14,.69)*(1.+p*.58),glint);
       float edge=1.-smoothstep(.36,.55,u);
       col=mix(ruby,col,edge);
       a*=edge+.17*(1.-edge)*(1.-smoothstep(.46,1.,u));
@@ -104,7 +104,7 @@ const threadArt=(()=>{
   matrix.compose(p,q,scale.set(w,l,w))
   drops.setMatrixAt(drops.count,matrix);drops.setColorAt(drops.count++,c)
  }
- const ruby=new T.Color(0xe00229),cherry=new T.Color(0x870727)
+ const ruby=new T.Color(0xca210d),cherry=new T.Color(0x7a1d16)
  function spray(from,to,n){
   for(let i=0;i<n;i++){
    const b=bits[next++%bits.length],u=(i+.36)/n,s=next*2.4
@@ -124,48 +124,57 @@ const threadArt=(()=>{
   }
   if(drops.count){drops.instanceMatrix.needsUpdate=drops.instanceColor.needsUpdate=true}
  }
- // One engraved, pierced rose repeated only at the launch point, the
- // gripping hand and on the facade. Leave the centre free of solid ink.
- function rose(){
+ // Draw a seal with broken, tapering strokes. Reuse it on the hand,
+ // the launch point and the anchor without changing any movement timings.
+ function threadSeal(){
   const c=document.createElement('canvas');c.width=c.height=512
   const g=c.getContext('2d')
   g.translate(256,256)
-  const line=(w,color,...coords)=>{
-   g.beginPath();g.moveTo(coords[0],coords[1])
-   for(let i=2;i<coords.length;i+=2)g.lineTo(coords[i],coords[i+1])
-   g.lineWidth=w;g.strokeStyle=color;g.stroke()
-  }
-  const ring=(r,w,color,arc=TAU)=>{
-   g.beginPath();g.arc(0,0,r,0,arc);g.lineWidth=w;g.strokeStyle=color;g.stroke()
-  }
-  const white='#ffe3c7',pink='#ff244b',dark='#650423'
-  ring(181,15,dark);ring(181,8,pink);ring(178,2,white)
-  ring(110,7,pink);ring(108,2,white)
-  for(let i=0;i<8;i++){
-   ring(201,4,pink,.65)
-   for(let j=0;j<6;j++){
-    g.rotate(PI/24)
-    line(4,pink,188,0,197,0)
+  const ink='#281d1b',vermilion='#b52713',gold='#f5dc99'
+  function stroke(r,start,span,w,colour){
+   g.fillStyle=colour;g.beginPath()
+   for(let sign of [-1,1])for(let i=0;i<=117;i++){
+    const u=sign<0?i/117:1-i/117
+    const a=start+u*span
+    const taper=.86*Math.pow(sin(u*PI),.42)+.15
+    const v=r+sign*w*(.65+.35*cos(a+1.57)+.036*sin(a*91))*taper+1.4*sin(a*5)
+    g.lineTo(v*cos(a),v*sin(a))
    }
-   const len=i%2?206:249
-   line(13,dark,49,0,132,-27,len,0,132,27,49,0)
-   line(7,pink,49,0,132,-27,len,0,132,27,49,0)
-   line(4,white,86,0,138,-6,len-24,0,138,6,86,0)
-   g.rotate(PI/8)
-   line(6,pink,84,0,136,-13,153,0,136,13,84,0)
-   g.rotate(-PI/8)
+   g.closePath();g.fill()
   }
+  stroke(206,-.75,5.91,18,ink)
+  stroke(210,-1.41,6.11,13,vermilion)
+  stroke(227,-1.67,3.97,4,vermilion)
+  stroke(198,2.87,3.71,4,gold)
+  stroke(219,1.31,2.76,4,ink)
+  stroke(109,.1,6.1,11,ink)
+  stroke(102,-1.81,6.26,6,vermilion)
+  for(let k=0;k<8;k++){
+   g.rotate(PI/4)
+   for(let j=0;j<3;j++){
+    const r=132+j*18
+    g.fillStyle=j===2?ink:vermilion
+    if(([0,1,5,3,7,6,2,4][k]>>j)&1){
+     g.fillRect(-36,r,30,12);g.fillRect(6,r,30,12)
+    }else g.fillRect(-36,r,72,12)
+   }
+   g.fillStyle=vermilion
+   g.beginPath();g.moveTo(0,176);g.lineTo(9,188);g.lineTo(0,198);g.lineTo(-9,188);g.fill()
+  }
+  g.beginPath();g.arc(0,0,87,-PI/2,PI/2);g.arc(0,43.5,43.5,PI/2,-PI/2);g.arc(0,-43.5,43.5,PI/2,-PI/2,true)
+  g.fillStyle=vermilion;g.fill()
+  for(const s of [-1,1]){g.beginPath();g.arc(0,s*43.5,14,0,TAU);g.fillStyle=s<0?ink:gold;g.fill()}
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
   const geo=new T.PlaneGeometry()
   return ()=>{
    const mat=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,fog:false,side:T.DoubleSide})
-   mat.forceSinglePass=true;mat.color.multiplyScalar(1.65)
+   mat.forceSinglePass=true;mat.color.multiplyScalar(1.18)
    const m=new T.Mesh(geo,mat)
    m.visible=false;m.renderOrder=5;root.add(m)
    return m
   }
  }
- const seal=rose(),stamp=seal(),palm=seal(),wall=seal()
+ const seal=threadSeal(),stamp=seal(),palm=seal(),wall=seal()
  const zAxis=V(0,0,1)
  function mark(m,at,n,size,spin,alpha){
   m.visible=alpha>.01
@@ -187,9 +196,9 @@ const threadArt=(()=>{
    const a=i*PI/2+.37
    g.moveTo(79*cos(a),79*sin(a));g.arc(0,0,79,a,(i+1)*PI/2-.37)
   }
-  stroke(14,'#31061a');stroke(6,'#ff897c')
+  stroke(14,'#241917');stroke(6,'#efd7a4')
   g.beginPath();g.moveTo(0,-73);g.lineTo(59,0);g.lineTo(0,73);g.lineTo(-59,0);g.closePath()
-  stroke(26,'#3a0319');stroke(16,'#c60137');stroke(5,'#ffaf9f')
+  stroke(26,'#3a0319');stroke(16,'#b42716');stroke(5,'#f2dfc6')
   g.beginPath();g.arc(0,0,27,0,TAU);g.fillStyle='#450119';g.fill()
   g.beginPath();g.arc(0,0,17,0,TAU);g.fillStyle='#fff1d5';g.fill()
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4

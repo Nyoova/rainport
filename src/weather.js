@@ -1,5 +1,5 @@
-// Rainport. Light is kept linear until the final film pass. The reflection
-// is rendered from below the asphalt and clipped at the water line.
+// Yunjing. Light stays linear up to the paper pass. The reflection
+// is rendered from below the flagstones and clipped at the water line.
 const weather=(()=>{
  const mirrorRig=makeMirrorRig(rig.root)
  const hdr=renderer.extensions.has('EXT_color_buffer_float')
@@ -80,9 +80,9 @@ const weather=(()=>{
    reflectedStreet+=.16*(texture2D(reflection,uvWet+rad).rgb+texture2D(reflection,uvWet-rad).rgb+texture2D(reflection,uvWet+vec2(-rad.x,rad.y)).rgb+texture2D(reflection,uvWet+vec2(rad.x,-rad.y)).rgb);
    float paint=smoothstep(.22,.65,max(diffuseColor.r,diffuseColor.g));
    float reflectMix=(.066+.18*puddle+.28*pow(1.-dir.y,3.)+.21*basin)*(1.-.43*paint);
-   outgoingLight*=mix(.21,.69,paint)*(.58+stone*.8)*vec3(.78,.85,.95);
+   outgoingLight*=mix(.61,.85,paint)*(.81+stone*.4)*vec3(.9,.97,.975);
    outgoingLight+=pow(max(0.,grit.b-.58),3.)*.51;
-   outgoingLight+=reflectedStreet*reflectMix*vec3(.85,.94,1.);
+   outgoingLight=mix(outgoingLight,reflectedStreet,clamp(1.35*reflectMix,0.,.85));
    outgoingLight+=vec3(.63,.85,1.)*(.009*lip+crests+length(drops)*1.82*basin);
    #include <opaque_fragment>`)
  }
@@ -114,7 +114,7 @@ const weather=(()=>{
    float d=length(cameraPosition-p);
    a=(.044+.15*s)*mix(.27,1.,tip)*smoothstep(1.,6.,d)*(1.-smoothstep(14.,24.,d));
    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-  fragmentShader:`varying float a;void main(){gl_FragColor=vec4(.71,.8,.9,a);}`
+  fragmentShader:`varying float a;void main(){gl_FragColor=vec4(.99,.97,.91,a*.79);}`
  })
  const shower=new T.LineSegments(rainGeo,rainMat);shower.frustumCulled=false;shower.renderOrder=6;scene.add(shower)
  const screen=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
@@ -125,6 +125,8 @@ const weather=(()=>{
  },fragmentShader:`varying vec2 uv0;uniform sampler2D image;uniform vec2 radius;uniform float cut;
  vec3 readImage(vec2 uv){
   vec3 c=texture2D(image,uv).rgb;
+  // One overflowing effect pixel must not poison both blur pyramids.
+  if(any(isnan(c)) || any(isinf(c)))return vec3(0.);
   float peak=max(max(c.r,c.g),c.b);
   return mix(c,min(c,vec3(5.))*smoothstep(.59,1.48,peak),cut);
  }
@@ -136,10 +138,11 @@ const weather=(()=>{
  }`})
  const film=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{
   viewColor:{value:color.texture},depthMap:{value:color.depthTexture},bloom:{value:glow.texture},veil:{value:scatter.texture},
+  fibreMap:{value:grain},upRay:{value:V()},eyePos:{value:V()},
   pixel:{value:new T.Vector2()},cellSize:{value:1},rush:{value:0},pop:{value:0}
  },vertexShader:vs,fragmentShader:`
   ${celCode}
-  uniform sampler2D depthMap,bloom,veil;uniform float rush,pop;
+  uniform sampler2D depthMap,bloom,veil,fibreMap;uniform vec3 upRay,eyePos;uniform float rush,pop;
   varying vec2 uv0;
   float depthAt(vec2 p){return ${openWorld?'47.25/(675.-texture2D(depthMap,p).x*674.93)':'28./(400.-texture2D(depthMap,p).x*399.93)'};}
   float ao(float d){
@@ -156,29 +159,80 @@ const weather=(()=>{
    }
    return 1.-min(.43,amount*.065);
   }
-  vec3 roll(vec3 x){
-   vec3 a=max(x-.39,0.);
-   return min(x,.39)+.61*(1.-exp(-a/.68));
+  // Adapted from the horse study's paper.glsl. Measure darkness in the
+  // pigment layer; only a denser neighbour can bleed across the rim.
+  vec4 pulp(vec2 p){return texture2D(fibreMap,p/512.)-.5;}
+  float density(vec3 light){
+   if(any(isnan(light))||any(isinf(light)))return .76;
+   return 1.-clamp(sqrt(max(0.,dot(light,vec3(.26,.64,.1)))),0.,1.);
+  }
+  float neighbours(vec2 p,vec2 s){
+   return .25*(density(texture2D(viewColor,p+s).rgb)+density(texture2D(viewColor,p-s).rgb)
+    +density(texture2D(viewColor,p+vec2(s.x,-s.y)).rgb)+density(texture2D(viewColor,p+vec2(-s.x,s.y)).rgb));
+  }
+  vec3 printWash(vec3 col,float distance){
+   vec2 px=gl_FragCoord.xy;
+   vec4 fibres=pulp(px*.83),fleck=pulp(px*1.68);
+   vec4 spread=pulp(px*.28+fleck.yx*.22);
+   vec4 cloud=pulp(px*.075+spread.xy*.35);
+   vec2 dir=spread.xy*.63+fleck.wz*.26+cloud.xz*.48+fibres.wz*.32;
+   float wave=dot(spread.zx,vec2(.6,.4))+.7*cloud.w+.36*fleck.y;
+   float onSky=smoothstep(420.,575.,distance);
+
+   vec2 rim=uv0+dir*pixel*.83;
+   vec2 s=pixel*clamp(.0011/pixel.y,.74,1.58);
+   float k=density(col);
+   float wet=neighbours(rim,s);
+   float pale=neighbours(rim,2.35*s);
+   // Looking down from a roof, clouds hide the hard street grid at depth.
+   float y=eyePos.y+distance*dot(upRay,vec3(uv0*2.-1.,1.));
+   float mist=1.-smoothstep(9.,63.,y+5.*cloud.z);
+   float high=smoothstep(16.,90.,eyePos.y);
+   float haze=smoothstep(22.,150.,distance)*(.086+.48*mist*high);
+   float air=1.-haze*(1.-onSky);
+   float mid=k*(1.-k)*4.;
+   k+=mid*(.046*fibres.z+.041*fleck.x+.037*spread.z+.053*cloud.w);
+   k+=max(0.,wet-k)*max(.0,.55+.55*wave+.3*fibres.y);
+   k+=max(0.,pale-k)*max(0.,.21+.28*cloud.z+.17*fleck.y);
+   k-=max(0.,wave+.26*fibres.w-.42)*.28*k;
+   k*=air;
+   float contour=max(0.,k-wet*air);
+   k=clamp(k*1.047+.042*mid*(1.-onSky)+contour*.54,0.,1.);
+   float alpha=1.-pow(max(0.,1.-k),1.04);
+   vec3 ink=mix(vec3(.132,.215,.228),vec3(.034,.048,.058),smoothstep(.39,.99,k));
+   ink+=.032*fibres.x+.018*fleck.w;
+   float fibre=.026*fibres.z+.014*fleck.z+.009*spread.z+.019*cloud.y;
+   vec3 paper=vec3(.972,.954,.903)+vec3(.81,.93,1.15)*fibre;
+   vec3 sceneInk=mix(paper,ink,alpha);
+   // A second plate carries the cinnabar seal, cords and lanterns.
+   // Silver-blue and gold spells still read separately against the wash.
+   vec3 hue=sqrt(max(vec3(0.),col));
+   float v=max(max(hue.r,hue.g),hue.b);
+   float red=smoothstep(.085,.45,hue.r-max(hue.g,hue.b));
+   float colour=smoothstep(.12,.63,v-min(min(hue.r,hue.g),hue.b));
+   float fire=smoothstep(1.02,1.94,v);
+   vec3 stamp=vec3(.825,.158,.064)*(.43+.58*min(hue.r,1.))+.24*min(hue.g,.35)+.046*fibres.z;
+   vec3 tone=mix(sceneInk,mix(hue,sceneInk,.28),(.14+.49*colour)*(1.-onSky));
+   tone=mix(tone,stamp,red*.91);
+   tone+=.014*cloud.z;
+   tone=mix(tone,min(hue,vec3(1.)),fire*.72);
+   return sRGBTransferEOTF(vec4(clamp(tone,0.,1.),1.)).rgb;
   }
   void main(){
    float distance=depthAt(uv0);
    vec3 col=texture2D(viewColor,uv0).rgb;
+   if(any(isnan(col))||any(isinf(col)))col=vec3(.024,.031,.035);
    vec3 b=texture2D(bloom,uv0).rgb,l=texture2D(veil,uv0).rgb;
-   vec3 fringe=(texture2D(viewColor,uv0+pixel).rgb+texture2D(viewColor,uv0-pixel).rgb+texture2D(viewColor,uv0+vec2(pixel.x,-pixel.y)).rgb+texture2D(viewColor,uv0+vec2(-pixel.x,pixel.y)).rgb)*.25;
-   col+=clamp(col-fringe,-.11,.11)*mix(.13,-.46,smoothstep(23.,65.,distance));
    vec4 heroine=paintCel(uv0);
-   // Short directional exposure at the periphery of a fast pass.
    vec2 ray=uv0-vec2(.50,.54);
    float streak=smoothstep(.25,.63,length(ray))*rush;
    if(streak>.01){
     vec2 flow=ray*.029*streak;
-    col=mix(col,(texture2D(viewColor,uv0-flow).rgb+texture2D(viewColor,uv0-flow*.5).rgb)*.5,.58*streak);
+    col=mix(col,(texture2D(viewColor,uv0-flow).rgb+texture2D(viewColor,uv0-flow*.5).rgb)*.5,.54*streak);
    }
-   col=mix(col*ao(distance),heroine.rgb,heroine.a)+(.23*b+.28*l)*(1.-.74*heroine.a);
-   float g=dot(col,vec3(.21,.72,.07));col=mix(vec3(g),col,1.05);
-   col=max(col,vec3(0.));
-   col=roll(max(vec3(0.),col*vec3(1.06,1.06,1.028)-.006)+pop*.045);
-   col+=vec3(.0014,.0023,.004);
+   col=printWash(col*ao(distance),distance);
+   col=mix(col,heroine.rgb,heroine.a)+(.115*b+.104*l)*(1.-.86*heroine.a);
+   col=max(vec3(.0),col+pop*.023);
    gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
   }`})
@@ -194,7 +248,7 @@ const weather=(()=>{
   cc.position.set(0,3,0);cc.update(renderer,scene)
   rig.root.visible=street.visible=shower.visible=true
   const maker=new T.PMREMGenerator(renderer)
-  skyLight=maker.fromCubemap(env.texture);scene.environment=skyLight.texture;scene.environmentIntensity=.93
+  skyLight=maker.fromCubemap(env.texture);scene.environment=skyLight.texture;scene.environmentIntensity=.52
   maker.dispose();env.dispose()
  }
  let prepared=false,lost=false,skyLight=null
@@ -213,6 +267,9 @@ const weather=(()=>{
    high.setSize(w>>1,h>>1);glow.setSize(w>>1,h>>1);aura.setSize(w>>3,h>>3);scatter.setSize(w>>3,h>>3)
    film.uniforms.pixel.value.set(1/w,1/h)
   }
+  const my=camera.matrixWorld.elements,py=camera.projectionMatrix.elements
+  film.uniforms.upRay.value.set(my[1]/py[0],my[5]/py[5],-my[9])
+  film.uniforms.eyePos.value.copy(camera.position)
   seaClock.value=t;rainMat.uniforms.h.value.copy(player.p);rainMat.uniforms.wind.value=force
   if(storm)rainMat.uniforms.vortex.value.copy(storm.p)
   suction.value.set(storm?.p.x||0,storm?.p.z||0,t,force)

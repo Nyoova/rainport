@@ -224,7 +224,7 @@ function stepFlight(h,dt){
  const gap=abs(p.x)<24?abs(p.z-48):100
  const approaching=(p.z-48)*h.v.z<0
  if(gap>25||a.landing&&gap>5)a.bridge=0
- if(a.landing&&gap<5&&p.y>7){a.landing=false;flightLabels(true);message('先离开高架上方再降落',1)}
+ if(a.landing&&gap<5&&p.y>7){a.landing=false;flightLabels(true);message('先离开廊桥上方再降落',1)}
  if(gap<=25&&!(a.landing&&gap>5)&&(!a.bridge||gap>18&&approaching)){
   // Read the rider's intent again until the last safe point. Hysteresis
   // allows changing lanes while the deck is still a long way ahead.

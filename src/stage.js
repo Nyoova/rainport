@@ -13,7 +13,7 @@ const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPrefe
 renderer.outputColorSpace=T.SRGBColorSpace
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
-renderer.setClearColor(0xffdfc1)
+renderer.setClearColor(0xfff9ea)
 let W=0,H=0,quality=1,aspect=1
 function resize(){
  W=innerWidth;H=innerHeight;aspect=W/H
@@ -39,7 +39,7 @@ function frameBudget(dt){
  const next=mean>.031?max(minScale,quality*.84):spare>=4?min(1,quality/.84):quality
  if(abs(next-quality)>.004){quality=next;spare=0;resize()}
 }
-scene.fog=new T.FogExp2(0x9cb3c8,openWorld?.0055:.0117)
+scene.fog=new T.FogExp2(0xfff9ea,openWorld?.0055:.0117)
 const sun=new T.DirectionalLight(0xffead0,2.12)
 sun.position.set(-25,44,-72)
 sun.target.position.set(0,0,-7)
@@ -47,27 +47,10 @@ sun.shadow.mapSize.set(3072,3072)
 sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-35,right:35,top:37,bottom:-37,near:3,far:140})
 sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.036;sun.shadow.bias=-.00022
-const rim=new T.DirectionalLight(0xb4d7ff,.74);rim.position.set(1,.55,.2)
+const rim=new T.DirectionalLight(0xe4f0ee,.74);rim.position.set(1,.55,.2)
 const handLight=new T.PointLight(0xffb32f,3.5,5,1.7),flashLight=new T.PointLight(0xff9b43,0,14,1.6)
-scene.add(sun,sun.target,rim,new T.HemisphereLight(0xd6e6ff,0xa2aabd,1.56),handLight,flashLight)
-const sky=new T.Mesh(new T.SphereGeometry(openWorld?590:290,32,20),new T.ShaderMaterial({
- side:T.BackSide,depthWrite:false,
- vertexShader:'varying vec3 d;void main(){d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`varying vec3 d;
- float h(vec2 p){return fract(sin(dot(p,vec2(17.47,41.37)))*4955.4);}
- float noise(vec2 p){vec2 f=fract(p),i=floor(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
- void main(){vec3 n=normalize(d);float v=max(n.y,0.);
- float light=dot(n,normalize(vec3(-.37,.34,-1.)));
- vec3 col=mix(vec3(.65,.8,.98),vec3(.19,.32,.49),smoothstep(.0,.55,v));col=mix(col,vec3(.052,.106,.18),v*v);
- vec2 p=floor(n.xz/(v+.06)*vec2(4.,6.)*23.)/23.;
- float sh=noise(p*.44)*.59+noise(p*1.3)*.27+noise(p*3.)*.14;
- col=mix(col,mix(vec3(.27,.35,.49),vec3(.71,.77,.85),smoothstep(.52,.76,sh)),smoothstep(.55,.61,sh)*smoothstep(.1,.25,v)*.85);
- col+=vec3(.36,.31,.22)*pow(max(0.,light),14.)+vec3(.84,.79,.66)*pow(max(0.,light),180.);
- gl_FragColor=vec4(col,1.);
- #include <colorspace_fragment>
- }`
-}))
-sky.renderOrder=1;scene.add(sky)
+scene.add(sun,sun.target,rim,new T.HemisphereLight(0xeee9db,0xadbbba,1.56),handLight,flashLight)
+const sky=makeHorizon()
 const district=createDistrict(scene,openWorld),rig=createWeaver(),fx=createRites(scene)
 scene.add(rig.root)
 const box=new T.BoxGeometry(),basis=new T.Object3D(),tint=new T.Color()

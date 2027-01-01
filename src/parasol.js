@@ -221,6 +221,17 @@ function makeParasol(api,shaft,pet){
       if(a===3.5 && y===5)return 0x420e21
       if(abs(y+10)<1.26 && abs(a-abs(y+10))<.26)return 0x490c20
     }
+    // Bat and coin, a woven rebus for good fortune, on the red familiar.
+    const q=y+3.5,ring=Math.hypot(x,q)
+    const gilt=0xf5c173,wood=0x6d1a1b
+    if(z>0){
+      if(abs(ring-8.06)<.79||abs(ring-5.85)<.48)return gilt
+      if(max(a,abs(q))<2.28)return wood
+      if(max(a,abs(q))<3.08)return gilt
+      if(ring<7.73)return abs(min(a,abs(q)))<.51?gilt:0x9f1f0e
+      if(abs(a+abs(q)*.61-10.73)<.51&&abs(q)<6)return gilt
+    }else if(abs(q-1+.064*a*a)<.42&&q> -4)return gilt
+    if(z<0&&x*x+(q+.84)**2<3.57)return gilt
     const l=y-.022*x*x
     if(l<-16.25)return 0x861529
     if(l<-15.25)return 0x9b182d

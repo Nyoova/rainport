@@ -46,7 +46,7 @@ function funnelLayer(outside){
    float shape=clamp(noise*.7+streak*.24+.16*cos(r),0.,1.);
    float value=floor((shape*.86+light*.39)*14.)/14.;
    vec3 c=mix(vec3(.004,.005,.019),vec3(.135,.107,.235),value*value);
-   c+=vec3(.07,.017,.155)*pow(streak,5.)*noise;
+   c+=vec3(.07,.017,.155)*pow(max(streak,0.),5.)*noise;
    float edge=1.-smoothstep(.72,1.,h);
    #if HALO==1
     float alpha=veil*edge*.57*smoothstep(.35,.8,shape);

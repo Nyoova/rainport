@@ -22,12 +22,18 @@ function createWeaver(){
  }
  // Drafted from the turnaround, with the high waist at y=110, clasp
  // at 136 and chin at 143. Front faces -Z; the cape has a distinct back.
+ const jade=0x166460,nightJade=0x133a41,gilt=0xeaba68,celadon=0x88d3bc
  const shirt=.49
  surface(body,-3.6,27.5,shirt,(y,f,b,a,u)=>{
   const width=9.55+.24*max(y,0)-.7*max(0,y-20)+max(0,-y)*.68
   const d=7.46+max(0,1-((y-16)/15)**2)*2.42
   const bib=b<0&&abs(f)<(y-15)*.022
-  return [width,d,bib?(Math.floor(y*1.35)%4?white:lace):abs(f)>.78?0x342d43:panel,'cloth']
+  // Crossover edging, sash and frogs follow the same fitted torso.
+  const edge=Math.abs((y-13.5)*.88-f*width)
+  let dye=bib?white:abs(f)>.78?nightJade:jade
+  if(b<0&&edge<2.4&&y>6)dye=edge>1.8?gilt:edge>1.12?red:white
+  if(y<3.14)dye=y<2.3&&y>-1.2?wine:gilt
+  return [width,d,dye,'cloth']
  })
  orb(body,0xecaf94,0,30.72,.55,3.04,9.47,3.95,.47,'skin')
  surface(body,26,30.7,.4,(y,f,b,a,u)=>[5.3-.5*u,5-.3*u,abs(f)<.16?lace:white,'silk',-.55*abs(b)])
@@ -36,8 +42,8 @@ function createWeaver(){
   line(body,ink,[.33*f,13,-10.23],[f*.62,26,-9.44],.5)
   for(let i=0;i<5;i++){
    const y=1.9+i*5.07,z=-7.64-max(0,1-((y-16)/15)**2)*2.42
-   line(body,red,[f*.27,y,z-.2],[f*1.57,y+.16,z-.24],.62,'silk')
-   orb(body,ruby,f*1.63,y+.18,z-.29,.67,.54,.44,.34,'silk')
+   line(body,gilt,[f*.27,y,z-.2],[f*1.57,y+.16,z-.24],.62,'silk')
+   orb(body,celadon,f*1.63,y+.18,z-.29,.67,.54,.44,.34,'silk')
   }
  }
  // Two hems of the capelet. Cut away over the cravat, longer on the back.
@@ -53,6 +59,11 @@ function createWeaver(){
    let c=delta<.62?ink:delta<1.25?red:delta<1.62?0x907480:upper?0x363248:0x2a263d
    if(!upper&&cos(a*12)>.945)c=ink
    if(upper&&v>.84&&delta>1.25)c=0x40394f
+   const scalloped=delta-1.62-1.17*(1+cos(a*(upper?8:12)))
+   if(delta>.76)c=delta<1.52?gilt:scalloped<-.54?red:scalloped<.04?gilt:upper?jade:nightJade
+   if(upper&&delta>1.57&&scalloped>.78&&abs(cos(a*4))<.18)c=celadon
+   const motif=abs(sin(a*6))
+   if(!upper&&scalloped>.32&&abs(motif*.92-abs(scalloped-2.6)*.36)<.112&&scalloped<5.8)c=gilt
    return [w+fold,z+fold*.66,c,'cloth',h-y]
   })
  }
@@ -64,7 +75,7 @@ function createWeaver(){
    const d=max(min(2.8-abs(j*.32),.75-abs(k*.32)),min(.67-abs(j*.32),2.87-abs(k*.32+.84)))
    if(d<-.4)continue
    const y=21.95+k*.32,z=j*.32
-   voxel(body,d<0?lace:red,f*(16.89-k*.18-.14*abs(z)),y,z,.34,'silk')
+   voxel(body,d<0?gilt:celadon,f*(16.89-k*.18-.14*abs(z)),y,z,.34,'silk')
   }
   for(const b of [-1,1]){
    line(body,red,[f*9.4,26.4,b*6.9],[f*14.13,24,b*6],.87,'silk')
@@ -82,7 +93,7 @@ function createWeaver(){
     const u=j/40,v=k/24,y=(1.95+3.52*u)*v+(back?.54*u:1.55*sin(PI*u)-1.91*u)
     const x=f*(1+(dx-.74)*u-.42*u**7*v*v)
     const z=sign*(.11+1.17*sin(u*PI)+abs(v)*.84+v*.5-.77*u**6)
-    const c=abs(v)>.93||u>.96?wine:abs(v)<.16+.18*u&&u<.55?0x99112b:v>.3?0xe02b45:0xbe1934
+    const c=abs(v)>.82||u>.89?gilt:abs(v)<.16+.18*u&&u<.55?0x99112b:v>.3?0xe02b45:0xbe1934
     for(const cut of [0,.36,.72])voxel(wing,c,x,y,z-sign*cut,.38,'silk')
    }
    for(let j=0;j<=76;j++)for(let k=-10;k<=10;k++){
@@ -90,11 +101,11 @@ function createWeaver(){
     const x=f*(1.6+u*(back?8.1:5.2)+v*w)
     const y=-1-u*(back?16.4:20.55)+v*1.48*u
     const z=sign*((back?.54+.8*u:1.47)+u*(back?10.7:-2.37)+sin(u*PI)*.6-.36*v*v)
-    for(const cut of [0,.39])voxel(tail,abs(v)>.92||j>74?wine:v>.52?ruby:0xc21c38,x,y,z-sign*cut,.42,'silk')
+    for(const cut of [0,.39])voxel(tail,abs(v)>.83||j>72||j===66?gilt:v>.52?ruby:0xc21c38,x,y,z-sign*cut,.42,'silk')
    }
   }
-  orb(clasp,wine,0,0,sign*1.26,2.41,2.62,1.7,.39,'silk')
-  orb(clasp,ruby,0,.27,sign*2.05,1.91,2.16,1.29,.39,'silk')
+  orb(clasp,gilt,0,0,sign*1.26,2.41,2.62,1.7,.39,'silk')
+  orb(clasp,celadon,0,.27,sign*2.05,1.91,2.16,1.29,.39,'silk')
  }
  bow(body,27.56,-8.03,false)
  bow(hips,-1.35,10.12,true)
@@ -103,15 +114,15 @@ function createWeaver(){
   const upper=joint(body,12.7*f,24,0),lower=joint(upper,0,-21.3,0),wrist=joint(lower,0,-21.1,0)
   arms.push({upper,lower,wrist})
   orb(upper,black,0,-1,0,4.4,4.69,4.48,.53)
-  surface(upper,-22,0,.53,(y,x,z,a,u)=>[4.31+u*.07,4.56+u*.2,cos(5*a)>.84?ink:black,'cloth'])
+  surface(upper,-22,0,.53,(y,x,z,a,u)=>[4.31+u*.07,4.56+u*.2,cos(5*a)>.84?ink:nightJade,'cloth'])
   orb(lower,ink,0,0,0,4.96,5.24,4.86,.52)
   surface(lower,-21,1,.5,(y,x,z,a,u)=>{
    const w=4.55+(1-u)**1.62*(5.32+sin(7*a)*.4)
-   return [w,w*.96,u<.037?ink:u<.068?lace:u<.187?red:u<.216?white:abs(x)>.6?black:0x1e1c26,u<.24?'silk':'cloth',-1.4*z*(1-u)**2]
+   return [w,w*.96,u<.037?ink:u<.07?gilt:u<.175?red:u<.218?gilt:u<.47+.07*sin(7*a)?jade:u<.51+.07*sin(7*a)?gilt:nightJade,u<.24?'silk':'cloth',-1.4*z*(1-u)**2]
   })
   surface(lower,-24,-20.43,.475,(y,x,z,a,u)=>{
    const pleat=sin(19*a),w=9.2+.71*pleat
-   return [w,w*.96,pleat>-.23?white:lace,'cloth',-1.4*z+.51*pleat]
+   return [w,w*.96,u<.15?gilt:pleat>-.23?white:lace,'cloth',-1.4*z+.51*pleat]
   })
   orb(wrist,flesh,0,-3.33,0,2.74,5.17,1.61,.395,'skin')
   const fingers=joint(wrist,0,-6.8,-.1)

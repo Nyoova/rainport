@@ -6,7 +6,7 @@ const skyArt=(()=>{
  plate.name='Compass rose';root.add(plate);scene.add(root)
  const fract=x=>x-Math.floor(x)
  const rand=i=>fract(sin(i*12.9898+79.13)*43758.5453)
- const gold=0xffbc41,pale=0xffefab,ice=0xcafcff,azure=0x39d9ff
+ const gold=0xbd8b5a,pale=0xffe9c5,ice=0xe5eedd,azure=0x609984
  const glow=(hex,power)=>new T.Color(hex).multiplyScalar(power)
  const aqua=glow(azure,1.8),sunlight=glow(gold,2.05),snow=glow(ice,2.4)
 
@@ -107,7 +107,7 @@ const skyArt=(()=>{
      float tail=sin(pi*f);
      float span=instanceMatrix[1].y;
      float size=instanceMatrix[0].x;
-     light=vec3(.21,1.63,2.28);
+     light=vec3(.14,.61,.48);
      if(position.z<.5){
       // A translucent pressure sheet, broken into overlapping streamlines.
       a=id*1.256637+f*8.9-t*1.33+.22*sin(f*8.-t);
@@ -121,7 +121,7 @@ const skyArt=(()=>{
       a=id*2.4+y*9.2-t*1.25;
       o=tail*smoothstep(0.,.08,y)*(1.-smoothstep(.88,1.,y));
       y+=edge*(.05+.12*seed.z)*tail/span;
-      if(mod(id,5.)==0.)light=vec3(2.4,1.38,.32);
+      if(mod(id,5.)==0.)light=vec3(1.65,1.16,.56);
      }else if(position.z<2.5){
       // The boundary is a pair of ground rings and a rising pulse.
       float pulse=fract(t*.65);
@@ -133,7 +133,7 @@ const skyArt=(()=>{
        y+=pulse*.28;
        r+=.16*pulse;
        o=.56*(1.-pulse);
-      }else if(id<.5)light=vec3(1.19,2.37,2.58);
+      }else if(id<.5)light=vec3(.65,1.49,1.15);
      }else{
       // Up-pointing strokes indicate direction from either side of the street.
       float lift=fract(t*.67+floor(id*.2)/3.);
@@ -141,7 +141,7 @@ const skyArt=(()=>{
       r=.94-.09*lift;
       y=(.27+lift*2.6+size*(.18*(1.-abs(f*2.-1.))+.057*edge))/span;
       o=.77*sin(pi*lift);
-      light=vec3(1.66,2.65,2.81);
+      light=vec3(.83,1.52,1.15);
      }
      vec4 world=instanceMatrix*vec4(r*sin(a),y,r*cos(a),1.);
      vec4 eye=modelViewMatrix*world;
@@ -175,49 +175,37 @@ const skyArt=(()=>{
   canvas.width=canvas.height=1024
   const c=canvas.getContext('2d')
   c.translate(512,512);c.lineCap='round';c.lineJoin='round'
-  const pearl='#d8ffff',honey='#ffd273',frost='#41e2ff',ink='#074854'
-  function line(color,width,...xy){
-   c.beginPath();c.moveTo(xy[0],xy[1])
-   for(let j=2;j<xy.length;j+=2)c.lineTo(xy[j],xy[j+1])
-   c.lineWidth=width;c.strokeStyle=color;c.stroke()
-  }
-  function ring(radius,width,color){
-   c.beginPath();c.arc(0,0,radius,0,TAU);c.lineWidth=width;c.strokeStyle=color;c.stroke()
+  const pearl='#ffeed8',honey='#d4ae73',frost='#a6d4c6',ink='#173132'
+  function ring(radius,width,color,start=0,end=TAU){
+   c.beginPath();c.arc(0,0,radius,start,end);c.lineWidth=width;c.strokeStyle=color;c.stroke()
   }
   const glass=c.createRadialGradient(0,0,0,0,0,490)
-  for(const [p,color] of [[0,'#012033ef'],[.18,'#065266ed'],[.39,'#0eb9ceb5'],[.55,'#177889d1'],
-   [.73,'#075c75ca'],[.88,'#07446edc'],[.95,'#116170c3'],[1,'#00ccff00']])glass.addColorStop(p,color)
+  for(const [p,color] of [[0,'#112927df'],[.38,'#144849b6'],[.64,'#bdd5ad88'],
+   [.72,'#46766489'],[.86,'#152622ce'],[.95,'#0c1518cf'],[1,'#15232600']])glass.addColorStop(p,color)
   c.fillStyle=glass;c.fillRect(-512,-512,1024,1024)
-  ring(222,26,'#028ec574');ring(407,73,'#098aacda')
-  for(const r of [95,121,192,228,244,354,372,443,455]){
-   ring(r,8,ink);ring(r,4,r===121||r===354||r===443?honey:frost)
+  for(const r of [95,208,232,349,446,459]){
+   ring(r,10,ink);ring(r,5,r>400?honey:pearl)
   }
-  ring(467,6,pearl)
-  for(let i=0;i<96;i++){
-   c.rotate(TAU/96)
-   line(i%4?pearl:honey,i%4?3:6,0,-466,0,i%4?-477:-483)
-   if(i%2===0)line(i%8?pearl:honey,i%8?3:5,0,-244,0,i%8?-254:-275)
-  }
-  for(let i=0;i<12;i++){
-   c.rotate(TAU/12)
-   line(frost,3,-89,-332,0,-275,89,-332)
-   line(pearl,3,0,-345,-18,-308,0,-283,18,-308,0,-345)
-   line(honey,5,0,-166,0,-209)
-   line(pearl,3,-48,-186,0,-125,48,-186)
-   line('#57d8e1a0',2,-157,-281,0,-65,157,-281)
-  }
-  // A small stroke alphabet rather than a fallback system font.
-  const marks=[
-   [0,22,0,-21,-14,-9,13,5],[0,-22,-13,0,0,19,13,0,0,-22,0,21],
-   [-13,-18,0,-4,13,-18,0,-4,0,22],[12,-15,-12,-15,0,0,-12,16,12,16],
-   [0,22,0,-22,14,-7,0,4,-12,-7],[11,20,-12,5,11,-7,-8,-20],
-   [-12,18,-12,-17,12,17,12,-17],[0,-21,0,13,-15,-2,15,-2,0,21]]
-  for(let i=0;i<44;i++){
-   c.rotate(TAU/44);c.save();c.translate(0,-407)
-   if(i%11===0){
-    line(pearl,6,-22,0,22,0);line(honey,6,0,-23,0,23)
-   }else line(i%7?pearl:honey,4.7,...marks[Math.floor(rand(i+34)*marks.length)])
+  for(let i=0;i<8;i++){
+   c.rotate(TAU/8)
+   ring(324,9,frost,-.19,.19)
+   for(let j=0;j<3;j++){
+    const y=251+j*23
+    c.fillStyle=pearl
+    if(([0,1,5,3,7,6,2,4][i]>>j)&1){
+     c.fillRect(-60,y,51,14);c.fillRect(9,y,51,14)
+    }else c.fillRect(-60,y,120,14)
+   }
+   c.fillStyle=i%2?honey:pearl
+   c.font='bold 65px KaiTi, STKaiti, serif';c.textBaseline='middle';c.textAlign='center'
+   c.fillText('乾巽坎艮坤震离兑'[i],0,-393)
+   c.save();c.rotate(PI/8)
+   ring(408,3,honey,-.19,.19)
+   ring(383,3,honey,-.19,.19)
+   c.beginPath();c.arc(0,-393,12,0,TAU);c.fillStyle='#ae351d';c.fill()
    c.restore()
+   c.beginPath();c.moveTo(0,203);c.quadraticCurveTo(67,159,0,89);c.quadraticCurveTo(-67,159,0,203)
+   c.lineWidth=4;c.strokeStyle=honey;c.stroke()
   }
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
@@ -230,8 +218,8 @@ const skyArt=(()=>{
  }
  function metalwork(){
   const coords=[],colors=[]
-  const brass=glow(0xa24e12,1.14),edge=glow(0xffd060,1.66),crown=glow(0xffedba,2.25)
-  const marine=glow(0x054881,1.25),deep=glow(0x082236,.89)
+  const brass=glow(0xa24e12,1.14),edge=glow(0xb68c62,1.66),crown=glow(0xf9e7b7,2.25)
+  const marine=glow(0x36504b,1.25),deep=glow(0x23261f,.89)
   function triangle(a,b,c,tint){
    coords.push(...a,...b,...c)
    for(let i=0;i<3;i++)colors.push(tint.r,tint.g,tint.b)

@@ -1,11 +1,11 @@
 // Open Rainport shares the original street combat, grapple and spell kit.
 // Its centre line connects the roof district to the waterfront.
 function wardName(x,z){
- if(z<-185)return abs(x)>324?'北港船厂':'雾潮港'
- if(z>150)return abs(x)>335?'云顶环廊':'南星塔群'
- if(x<-180)return '熔金工区'
- if(x>180)return '霓光新城'
- return z< -72?'金融长街':z>21?'高架东站':'雨港中心'
+ if(z<-185)return abs(x)>324?'沉舟浦':'白鹭津'
+ if(z>150)return abs(x)>335?'摘星台':'南烟阁'
+ if(x<-180)return '铸剑坊'
+ if(x>180)return '长乐坊'
+ return z< -72?'御街':z>21?'望仙桥':'云京坊'
 }
 if(openWorld){
  air.columns=[]

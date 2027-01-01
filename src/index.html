@@ -1,19 +1,37 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>织法之书 · 雨港浮咏</title>
+<title>墨渡 · 云京</title>
 <style>/*STYLE*/</style></head>
 <body>
 <main id="game">
-<canvas id="scene" aria-label="雨港·第三人称战场"></canvas>
+<canvas id="scene" aria-label="墨渡 · 云京古城"></canvas>
 <div id="veil"></div><div id="damage"></div>
 <div id="interface">
-<div id="quest" class="left"><div class="seal"><svg viewBox="0 0 80 80" stroke="currentColor" fill="none"><circle cx="40" cy="40" r="27"/><circle cx="40" cy="40" r="19" stroke-dasharray="1 3"/><path d="M40 1L68 40 40 79 12 40Z M4 40H76 M40 9V70" stroke-width="1.4"/><path d="M40 12L47 39 40 59 33 39Z" fill="#acfbff"/><path d="M16 40L39 35 63 40 40 45Z" fill="#fff0c0"/></svg></div>
-<div class="meta"><div class="place">现代地球 <i>✦</i> 雨港</div><h1 id="goal"></h1><div id="pips"></div></div></div>
+<div id="quest" class="left">
+<div class="wordmark" role="img" aria-label="墨渡 · 云京">
+<svg viewBox="0 0 191 102" fill="currentColor" aria-hidden="true">
+<g transform="skewX(-6) translate(9 1)">
+<path d="M20 12Q27 10 32 14Q25 28 31 39L26 44Q20 43 19 38L21 23ZM26 15Q44 9 63 6Q70 5 74 11Q71 13 69 20L60 37L54 37Q57 26 60 13L46 15Q49 16 49 20L46 49L38 51L40 16L30 20Z"/>
+<path d="M31 22L39 27L36 31L31 29ZM56 17L55 24L48 28L50 22ZM24 37Q42 33 59 29L64 32L61 36L27 41ZM26 46Q44 41 59 41L63 45L29 51ZM14 54L63 45Q76 43 80 50L61 51L16 60L10 57Z"/>
+<path d="M20 60Q18 70 11 71Q6 69 9 65ZM28 58L34 64L28 67ZM46 56L53 58L52 62L48 62ZM60 54Q77 53 78 64L69 62ZM33 61Q45 60 45 67L40 87L32 89Q40 66 33 61Z"/>
+<path d="M18 74L53 65L62 69Q54 73 22 79ZM1 91Q30 81 70 78L79 82L83 88L60 85L56 86L61 87L38 87L8 98L5 96L17 90L3 94Z"/>
+</g><g transform="translate(90 -1) skewX(-5)">
+<path d="M7 16Q22 16 23 24L17 28L11 24ZM1 37Q15 34 18 41L12 46L6 43ZM3 72Q14 71 30 39L23 63L15 83L10 89L4 82L3 79L10 74Z"/>
+<path d="M52 3Q68 5 68 14L59 17L54 12ZM30 20Q37 22 40 26L65 18Q84 11 88 20L68 22L43 29Q42 63 20 86L26 70L21 78Q35 54 30 20Z"/>
+<path d="M48 30L55 31L57 44L70 39L67 46L54 51L50 48ZM65 24L74 25L68 46L62 51ZM37 40L80 28L89 33L74 35L43 43Z"/>
+<path d="M39 56L68 47Q75 46 78 53Q61 78 27 91Q55 74 65 55L44 62Z"/>
+<path d="M42 57Q58 69 82 74L105 76L93 78L102 79L85 83Q73 85 51 67Z"/>
+</g>
+<path d="M5 97Q38 85 75 88Q45 86 5 97M102 94Q132 78 141 68L126 82M161 86L189 82L173 86"/>
+<circle cx="13" cy="49" r="1.45"/><circle cx="88" cy="57" r="1"/><circle cx="172" cy="62" r="1.5"/>
+</svg><span class="seal">云京</span>
+</div>
+<div class="meta"><h1 id="goal"></h1><div id="pips"></div></div></div>
 <div id="rightTop" class="right"><button id="fly" aria-keyshortcuts="G" title="按住挂线，松开抛出 · U 御风">血线 <kbd>G</kbd></button><button id="sound">声音 <kbd>M</kbd></button><button id="full">全屏 <kbd>F</kbd></button><button id="pause">暂停 <kbd>Esc</kbd></button></div>
 <div id="combo" class="right"><b></b> 连击 <small></small></div>
 <div id="airspeed" class="left" hidden><div><b></b> km/h　<em></em><span id="roofGap" hidden></span></div><i></i><small></small></div>
-<div id="meter" class="left"><div class="health"><i>✦</i><b>织法师</b><span id="hpText"></span></div>
+<div id="meter" class="left"><div class="health"><b>气血</b><span id="hpText"></span></div>
 <div class="bar"><div id="hp"></div></div><div id="blinks"></div></div>
 <div id="actions" class="right">
 <div class="spellCaption"><span id="spell" aria-live="polite"></span><i></i><span id="actionHint"></span></div>
@@ -24,6 +42,6 @@
 <div id="subtitle"></div></div>
 <div id="warnings"></div><div id="target"></div><div id="tags"></div><div id="numbers"></div>
 <div id="touch"><div id="stick"><i></i></div><button id="flightSwap" hidden>御风</button><button id="plunge">俯冲</button><button id="evade">瞬步</button><button id="jump">跳跃</button><button id="chant">吟唱</button></div>
-<div id="portrait"><button data-side="0">正面</button><button data-side="40">斜侧</button><button data-side="90">侧面</button><button data-side="180">背面</button><i></i><button id="detail">面部</button><button id="props">持伞</button><button id="movePose" title="步法、转身、跳跃、瞬步 X">试演身法</button><button id="castPose" title="循环施法 · 空格">试演施法</button><button id="stylePose" title="切换材质 B">赛璐璐</button><button id="spin" title="自动旋转 R">转台</button><button id="clay" title="切换素模 C">素模</button><i></i><button id="exitView">返回 <kbd>V</kbd></button></div>
-<div id="panel" hidden><article><small>织 法 之 书　 /　雨 港 浮 咏</small><h2></h2><p></p><div id="stats"></div><div class="options"><button id="resume">继续游戏</button><button id="retry">重新出发</button></div></article></div>
+<div id="portrait"><button data-side="0">正面</button><button data-side="40">斜侧</button><button data-side="90">侧面</button><button data-side="180">背面</button><i></i><button id="detail">面部</button><button id="props">持伞</button><button id="movePose" title="步法、转身、跳跃、瞬步 X">试演身法</button><button id="castPose" title="循环施法 · 空格">试演施法</button><button id="stylePose" title="切换材质 B">水墨绘</button><button id="spin" title="自动旋转 R">转台</button><button id="clay" title="切换素模 C">素模</button><i></i><button id="exitView">返回 <kbd>V</kbd></button></div>
+<div id="panel" hidden><article><small>墨 渡　·　云 京</small><h2></h2><p></p><div id="stats"></div><div class="options"><button id="resume">继续游戏</button><button id="retry">重新出发</button></div></article></div>
 </main><script>/*GAME*/</script></body></html>

@@ -69,7 +69,7 @@ addEventListener('keydown',e=>{
  if(/^(Digit|Numpad)[1-4]$/.test(k)){selectSpell(Number(k.slice(-1))-1);return}
  if(k==='KeyG')swingInput(true,'KeyG')
  if(k==='KeyU'){if(air.swing)openGlider();else flyToggle()}
- if(k==='KeyB'){rig.finish.enabled=!rig.finish.enabled;message(rig.finish.enabled?'角色 · 像素绘':'角色 · 原材质')}
+ if(k==='KeyB'){rig.finish.enabled=!rig.finish.enabled;message(rig.finish.enabled?'角色 · 水墨绘':'角色 · 原材质')}
  if(k==='Space')swingInput(true)
  if(k==='ShiftLeft'||k==='ShiftRight')dash()
  if(k==='KeyJ'||k==='KeyE')holdCast(k)
@@ -255,6 +255,7 @@ function renderFrame(dt,realDt=dt){
   scene.fog.density=.0089-.0045*ease((h.p.y-2)/76)
  }
  sun.intensity=2.12-power*.64;rim.intensity=.74+power*.26
+ sky.userData.scrollTime.value=time
  district.update(dt,time);drawFoes(dt,time);rubble(dt);animateWind(dt,time,h.tip)
  if(storm)storm.spec.art?.draw(storm,dt,time)
  for(const a of skyCasts)a.spec.art.draw(a,dt,time)

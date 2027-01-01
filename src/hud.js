@@ -2,45 +2,52 @@ const UI={bars:$('#blinks'),target:$('#target'),hp:$('#hp'),combo:$('#combo'),ba
 const nice=(el,t)=>{if(el.textContent!==t)el.textContent=t}
 if(openWorld){
  $('#flightSwap').hidden=false
- document.title='织法之书 · 雨港浮咏 · 开放世界'
- $('#quest .place').innerHTML='雨港 <i>✦</i> 开放世界'
+ document.title='墨渡 · 云京 · 开放世界'
  $('#pips').hidden=true
- $('article small').textContent='雨 港 浮 咏　 /　开 放 世 界'
  nice($('#retry'),'重新出发')
 }
-// Four silhouettes that remain distinct when the hotbar is thumb-sized.
-const sigils=[
- `<g transform="rotate(-11 32 32)">
-   <path fill="url(#weave0)" d="M8 11C0 33 51 22 55 8C51 30 11 37 8 21Q6 16 8 11M15 31C22 37 42 31 52 23C47 37 23 47 15 31M23 42Q32 44 43 37C40 46 29 47 29 57C26 54 30 48 23 42"/>
-   <path fill="none" stroke="#ffedff" stroke-width="1.6" d="M8 18C12 29 49 19 54 9M16 32Q28 38 50 25M24 43Q32 44 42 38"/>
-   <path d="M11 14Q23 5 44 10Q23 9 11 14M18 16Q29 12 36 14Q27 19 18 16" fill="#eacbff"/>
-  </g>`,
- `<g transform="rotate(30 32 32)">
-   <path fill="url(#weave1)" stroke="#ffbdac" stroke-width=".85" d="M31 8H33L35 35L40 31L32 55L24 31L29 35ZM16 16H18L19 31L23 28L17 45L11 28L15 31ZM46 12H48L49 26L53 23L47 40L41 23L45 26Z"/>
-   <path fill="#fff0ce" d="M32 19L34 37L37 35L32 50ZM17 23L18 33L20 32L17 41ZM47 19L48 28L50 27L47 36Z"/>
-   <path fill="#ff4156" d="M44 46Q52 53 45 55Q39 55 44 46M23 47Q28 54 23 53Q19 53 23 47"/>
-  </g>`,
- `<path fill="url(#weave2)" d="M55 6Q49 14 48 28L55 21Q44 50 26 53Q10 55 10 40Q11 25 33 16L26 24Q38 20 55 6"/>
-  <path fill="#fff2ad" d="M45 20L32 37L43 32L32 46Q16 58 13 42Q12 33 25 26L21 33Z"/>
-  <path fill="#92272a" d="M18 36L27 33L32 39L29 47L20 49L15 43Z"/>
-  <path fill="none" stroke="#ffb23b" stroke-width="1.7" d="M26 32L23 40L16 42M23 40L30 46M13 28L25 14M38 51L51 37"/>
-  <path fill="#ffdda1" d="M9 22L15 13L11 22M36 14L46 7L38 15Z"/>`,
- `<path fill="url(#weave3)" stroke="#c3fbff" stroke-width="1" d="M31 6L40 24L32 51L24 27ZM8 25L20 31L27 49L16 42ZM55 18L50 38L37 49L43 29Z"/>
-  <path fill="#f8ffff" d="M31 7L33 23L26 28ZM10 27L18 34L23 45ZM54 20L48 34L42 41Z"/>
-  <path fill="#479cff" d="M33 24L39 25L32 48ZM45 31L49 34L39 46Z"/>
-  <path fill="#d2fdff" d="M6 46Q28 58 58 40C53 52 26 62 6 46M45 7L47 13L52 14L47 16L45 21L43 16L38 14L43 13Z"/>`
-]
-const spellTint=spec=>'#'+spec.color.toString(16).padStart(6,'0')
+// Brush shapes drawn in a 64-unit circular field. Preserve the same visual mass
+// between the two books, but give all eight spells distinct silhouettes.
+const inkSigns={
+ wind:`<path d="M9 20C15 35 58 13 52 12C48 9 39 11 32 11Q57 4 56 16C52 29 6 40 9 20ZM13 31C19 38 44 29 51 23C50 36 12 46 13 31ZM21 40C28 44 38 38 45 35C45 43 31 45 30 55Q26 51 34 44Q23 46 21 40ZM16 22Q23 12 43 13Q23 16 16 22M24 21Q36 14 45 16Q33 22 24 21Z"/>
+ <path d="M4 28Q15 38 37 30M24 47L29 47L24 50M34 55L43 42L40 50" opacity=".5"/>`,
+ blood:`<g transform="rotate(31,32,32)">
+ <path d="M29 10L30 5L32 10L36 5L36 15L34 18L34 40L40 35L32 59L24 35L30 40L30 18L27 14ZM17 12L18 31L22 27L15 48L10 28L14 31ZM50 7L50 27L55 22L46 42L42 21L46 26Z"/>
+ <path d="M22 19L21 35L18 38M38 18L38 32L40 25M45 43Q51 50 45 52Q40 52 45 43M22 47Q29 55 22 55Q17 53 22 47Z" opacity=".62"/></g>`,
+ meteor:`<path d="M55 5Q43 23 51 17C47 48 21 63 12 49C5 40 14 21 37 13L26 23Q39 20 55 5ZM19 49C29 51 37 39 32 34Q27 27 17 36Q10 43 19 49Z" fill-rule="evenodd"/>
+ <path d="M40 23L33 32L36 34L45 23L41 26Z"/>
+ <path d="M10 32L19 15L16 26M32 55L46 44L40 52M43 49L58 25L52 40M21 25L42 5L29 19" opacity=".7"/>
+ <path d="M17 43L24 34L31 39L26 47L21 47Z"/>`,
+ ice:`<path fill-rule="evenodd" d="M31 5L40 23L32 48L24 25ZM32 14L32 24L28 25ZM10 21L22 29L27 48L14 39ZM13 26L17 32L16 34ZM55 16L50 36L37 47L43 28ZM52 22L46 29L47 32Z"/>
+ <path d="M6 43Q28 58 59 37C53 50 20 61 6 43M16 53Q31 57 47 49Q38 59 16 53ZM48 8L49 13L54 14L49 15L47 20L46 15L41 14L46 13Z"/>`,
+ gale:`<path d="M12 41C32 38 47 18 41 16Q34 13 23 15C44 3 60 14 47 30C42 37 23 42 12 41Z"/>
+ <path d="M9 52Q34 47 50 30Q41 51 9 52ZM13 37Q24 29 26 21L37 20Q34 28 13 37Z"/>
+ <path d="M4 45Q20 45 33 40Q21 48 4 45M21 56L39 48L34 54M15 23L25 16L22 21M49 11Q61 15 51 28Q58 16 49 11" opacity=".7"/>`,
+ arc:`<path d="M38 5L19 34L31 32L23 59L48 24L35 26L47 5ZM22 13L8 32L16 31L11 45L22 34L18 37L24 26L16 27ZM54 18L48 30L54 29L39 48L45 36L41 37L47 29Z"/>
+ <path d="M25 15L17 28L24 21M39 14L32 24L37 13M25 38L19 53L26 44M47 23L56 13L49 16" opacity=".56"/>`,
+ dive:`<path d="M29 22L34 12L37 27L55 9Q54 29 38 38L43 37L32 55L21 36L26 38Q10 29 8 12ZM17 23Q20 29 29 34L28 30ZM37 32Q46 28 49 21L36 28Z" fill-rule="evenodd"/>
+ <path d="M7 25L22 40Q12 37 7 25M42 39L56 26Q52 36 42 39M14 41L24 47Q16 46 14 41ZM50 40Q47 46 40 46ZM23 11L27 20L21 15L20 8M42 5Q37 18 44 11L39 19" opacity=".72"/>`,
+ tempest:`<path d="M14 21C27 0 59 11 53 36C51 24 44 11 30 15L36 11ZM49 43C31 64 5 51 8 30Q13 43 24 46L20 42Q32 50 49 43Z"/>
+ <path fill-rule="evenodd" d="M31 17L42 30L32 45L21 32ZM32 24L27 31L32 38L37 31Z"/>
+ <path d="M12 33L17 27L21 31L16 35M42 30L46 26L51 29L46 34M14 44L22 48L8 48M41 15L49 14L54 22M7 26L14 16L17 20M44 48L48 45L57 34L52 46L38 56" opacity=".7"/>`
+}
+function inkIcon(spec,i,sky=false){
+ return `<svg viewBox="0 0 72 72" aria-hidden="true">
+  <g class="roundel">
+   <path d="M3 34C0 17 25 1 43 5Q65 7 68 33C71 58 48 71 31 67C13 66 1 54 3 34Z"/>
+   <path d="M10 48Q5 60 35 70C10 66 0 53 2 33L3 42Q5 13 24 9L14 11Q24 2 45 3L37 1Q62 6 68 26Q61 13 51 12Q19 13 10 48M68 23Q79 57 46 68Q70 58 68 23Z" opacity=".75"/>
+   <circle cx="63" cy="10" r="1.25"/><circle cx="10" cy="60" r="1.3"/><circle cx="4" cy="56" r=".85"/>
+  </g>
+  <g class="mark" transform="translate(4 5)">${inkSigns[spec.id]}</g>
+ </svg>${sky?'<small></small>':''}<kbd>${i+1}</kbd>`
+}
+const spellTint=spec=>({wind:'#c8cbc0',blood:'#d65b39',meteor:'#e89955',ice:'#89b3be',gale:'#a4bca3',arc:'#bbaaba',dive:'#e38862',tempest:'#e6c186'}[spec.id]||'#dfcb93')
 const spellKeys=spellBook.map((spec,i)=>{
- const btn=document.createElement('button'),hue=spellTint(spec)
+ const btn=document.createElement('button')
  btn.type='button';btn.className='spellKey'
  btn.title=(i+1)+'　'+spec.name+' · '+spec.finisher
  btn.setAttribute('aria-label',spec.name);btn.setAttribute('aria-keyshortcuts',String(i+1))
- btn.style.setProperty('--hue',hue);btn.style.setProperty('--glaze',hue+'62')
- btn.innerHTML=`<svg viewBox="0 0 64 64" aria-hidden="true"><defs>
-  <linearGradient id="weave${i}" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#fffbdd"/><stop offset=".5" stop-color="${hue}"/><stop offset="1" stop-color="${['#9156ff','#cf123e','#ff4516','#1587df'][i]}"/></linearGradient></defs>
-  <circle cx="32" cy="32" r="25" fill="none" stroke="currentColor" stroke-width=".95" stroke-dasharray="1 4.6" opacity=".54"/>
-  ${sigils[i]}</svg><kbd>${i+1}</kbd>`
+ btn.innerHTML=inkIcon(spec,i)
  btn.onclick=()=>{selectSpell(i);btn.blur()}
  $('#skill').appendChild(btn)
  return btn
@@ -65,7 +72,7 @@ function flightLabels(on){
  nice($('#evade'),on?swing?'收线':'蹬阵':'瞬步')
  nice(UI.bars.lastChild,on?swing?' 收线':' 蹬阵':' 瞬步')
  UI.guide.innerHTML=on?(catchable?
-  '<span><kbd>空格</kbd>抓线 · 松手抛出</span><span><kbd>WASD</kbd>摆向</span><span><kbd data-orbit>移动鼠标</kbd>选点</span><span><kbd>X</kbd>俯冲</span><span><kbd>左键</kbd>施法</span>':
+  '<span><kbd>空格</kbd>牵线</span><span><kbd>WASD</kbd>摆向</span><span><kbd data-orbit>移动鼠标</kbd>选点</span><span><kbd>X</kbd>俯冲</span><span><kbd>左键</kbd>施法</span>':
   '<span><kbd>W</kbd>加速</span><span><kbd>A D</kbd>转向</span><span><kbd>S</kbd>悬停</span><span><kbd>X</kbd>俯冲</span><span><kbd>空格</kbd>撑伞</span><span><kbd>左键</kbd>施法</span>'):normalHint
  mouseHint()
 }
@@ -77,12 +84,11 @@ function switchBook(on){
  airGauge.hidden=!on
  flightLabels(on)
  spellKeys.forEach((b,i)=>{
-  const spec=spellBook[i],hue=spellTint(spec)
-  b.style.setProperty('--hue',hue);b.style.setProperty('--glaze',hue+'62')
+  const spec=spellBook[i]
   b.disabled=false;b.classList.remove('executing')
   b.title=(i+1)+'　'+spec.name+' · '+(spec.hint||spec.finisher)
   b.setAttribute('aria-label',spec.name)
-  b.innerHTML=on?'<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="currentColor" stroke-dasharray="1 4" opacity=".65"/>'+spec.icon+'</svg><small></small><kbd>'+(i+1)+'</kbd>':groundIcons[i]
+  b.innerHTML=on?inkIcon(spec,i,true):groundIcons[i]
  })
  lastSpellState=''
 }
@@ -101,14 +107,14 @@ function airBar(h){
   const roof=underFoot(h.p),gap=max(0,h.p.y-roof)
   if(roofGap.hidden!==(roof<=0))roofGap.hidden=roof<=0
   if(roof>0){
-   nice(roofGap,'距屋顶 '+gap.toFixed(1)+' m')
+   nice(roofGap,'距屋脊 '+gap.toFixed(1)+' 米')
    roofGap.classList.toggle('close',gap<8&&h.vy< -2)
   }
  }
  const silkHint=air.anchor?'松手抛出':keys.has('KeyX')?
-  (silk.buffer>0?'松开俯冲接线':'结束俯冲再抓'):air.nextHook?'按住再抓':'转向楼面'
- const prompt=waiting?'移动或俯冲开始':openWorld&&streetEdge(h.p)<33?'市界 · 转向':air.landing?'U 取消降落':air.swing?silkHint:air.updraft>.18?'按空格借风上升':air.dropped>1?'松开 X 再撑伞':openWorld?'按住空格爬升':'穿过青色风柱'
- nice(airGauge.querySelector('small'),'高度 '+h.p.y.toFixed(1)+' m　'+prompt)
+  (silk.buffer>0?'松开俯冲接线':'结束俯冲再抓'):air.nextHook?'按住再抓':'转向楼阁'
+ const prompt=waiting?'移动或俯冲启程':openWorld&&streetEdge(h.p)<33?'市界 · 转向':air.landing?'U 取消降落':air.swing?silkHint:air.updraft>.18?'按空格借风上升':air.dropped>1?'松开 X 再撑伞':openWorld?'按住空格爬升':'穿过青色风柱'
+ nice(airGauge.querySelector('small'),'高度 '+h.p.y.toFixed(1)+' 米　'+prompt)
  airGauge.querySelector('i').style.setProperty('--speed',clamp(v/(air.swing?(openWorld?silkLimit:50):28))*100+'%')
  nice($('#spell'),spec.name);nice(UI.actions,spec.hint);nice($('#chant'),spellIndex?'施法':'连射')
  $('#chant').style.setProperty('--castHue',spellTint(spec))
@@ -143,7 +149,7 @@ function actionBar(h,full){
  nice($('#chant'),storm?live.finisher:h.casting?'松开':'吟唱')
 }
 UI.bars.innerHTML='<i><b></b></i><i><b></b></i> <kbd>Shift</kbd> 瞬步'
-const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>点按跳跃 · 长按牵线</span><span><kbd>左键</kbd>吟唱</span><span><kbd data-orbit>移动鼠标</kbd>环视</span><span><kbd>Shift</kbd>瞬步</span>'
+const normalHint='<span><kbd>WASD</kbd>移动</span><span><kbd>空格</kbd>跳跃 · 长按牵线</span><span><kbd>左键</kbd>吟唱</span><span><kbd data-orbit>移动鼠标</kbd>环视</span><span><kbd>Shift</kbd>瞬步</span>'
 UI.guide.innerHTML=normalHint
 const stars=Array.from(document.querySelectorAll('#blinks b'))
 const tmp=V()
@@ -201,6 +207,7 @@ function drawHud(dt){
  }
  UI.damage.style.opacity=clamp(h.hurt*.73+whiteout*.29)
  const busy=!air.active&&(h.casting||!!storm)
+ game.classList.toggle('chanting',busy)
  UI.read.style.opacity=busy?1:0
  actionBar(h,full)
  UI.charge.style.width=100*(storm?clamp(storm.time/storm.life):h.charge)+'%'
@@ -236,15 +243,15 @@ function pause(){
  WarAudio.scene(false);music.pause()
  $('#panel').hidden=false;$('#resume').hidden=false
  nice($('h2'),'暂停')
- $('article p').innerHTML=air.swing?'按住空格或 G 挂住一面墙。松开沿切线飞出，再按可抓新位置。<br>移动鼠标环视。WASD 摆向，Shift 收线，X 断线俯冲。<br>弧底放手贴街冲刺，上扬时松手越过路口。<br>1–4 切换空战法术，左键或 J 施放。U 撑伞。':air.active?'U 降落，W 加速，S 悬停，A / D 压弯，Shift 蹬阵冲刺。<br>按住 X 收伞俯冲，松开后马上按空格撑伞，用速度换高度。<br>穿过青色气流借风上升。飞过高架时，可从桥下掠过或从车顶越过。<br>1–4 换空战法术，左键或 J 施放。第 1 式可按住连射。<br>移动鼠标环视。':'按住空格或 G 抓一根血线，松开抛出，再按重新选点。U 御风飞行。<br>按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>移动鼠标环视，调整施法方向。'
- nice($('#stats'),(openWorld?wardName(player.p.x,player.p.z):'雨港')+'　 ·　 破坏 '+broken+'　 ·　 '+Math.floor(elapsed)+' 秒')
+ $('article p').innerHTML=air.swing?'按住空格或 G 牵住楼阁。松开沿切线飞出，再按可抓新位置。<br>移动鼠标环视。WASD 摆向，Shift 收线，X 断线俯冲。<br>弧底放手贴街冲刺，上扬时松手越过路口。<br>1–4 切换空战法术，左键或 J 施放。U 撑伞。':air.active?'U 降落，W 加速，S 悬停，A / D 压弯，Shift 蹬阵冲刺。<br>按住 X 收伞俯冲，松开后马上按空格撑伞，用速度换高度。<br>穿过青色气流借风上升。近桥时，可从桥下掠过，也可从桥上越过。<br>1–4 换空战法术，左键或 J 施放。第 1 式可按住连射。<br>移动鼠标环视。':'按住空格或 G 抓一根血线，松开抛出，再按重新选点。U 御风飞行。<br>按 1–4 或点选图标切换法术。按住左键或 J 吟唱，松开释放。<br>吟唱越久，威力越强。施放后再点一次可提前终结。<br>法术持续期间，可提前选好下一招。<br>WASD 移动，按住 X 慢走，空格跳跃。Shift 或轻点右键瞬步可保留吟唱。<br>移动鼠标环视，调整施法方向。'
+ nice($('#stats'),(openWorld?wardName(player.p.x,player.p.z):'云京')+'　 ·　 破坏 '+broken+'　 ·　 '+Math.floor(elapsed)+' 秒')
 }
 function finish(won){
  if(mode==='end')return
  mode='end';clearInput();WarAudio.scene(false);music.pause()
  SFX.play(won?'win':'lose')
  $('#panel').hidden=false;$('#resume').hidden=true
- nice($('h2'),won?'雨港 · 风息':'法术中断')
+ nice($('h2'),won?'云京 · 风息':'法术中断')
  nice($('article p'),won?'三道封锁线已突破。':'红圈收紧时，带着吟唱瞬步离开。')
  nice($('#stats'),'击败 '+kills+'　 ·　 破坏 '+broken+'　 ·　 最高连击 '+record+'　 ·　 '+Math.floor(elapsed)+' 秒')
 }

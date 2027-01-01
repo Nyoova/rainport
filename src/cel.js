@@ -1,6 +1,6 @@
 // The character writes coverage to inverse alpha in the opaque pass.
-// Sample a fixed screen grid only at covered pixels, so the street, rain,
-// lights and UI remain native resolution. Both cameras use the same ink.
+// Keep a native-pixel centre sample for hair and fine painted plum twigs.
+// Only an exposed, damp edge gets the second spread ring from the horse.
 const celCode=`
  uniform vec2 pixel;
  uniform sampler2D viewColor;
@@ -9,22 +9,28 @@ const celCode=`
   return 1.-smoothstep(.26,.62,texture2D(viewColor,uv).a);
  }
  vec4 paintCel(vec2 uv){
-  vec2 unit=pixel*cellSize;
-  vec2 c=(floor(uv/unit)+.5)*unit;
-  vec4 core=texture2D(viewColor,c);
-  float f=1.-smoothstep(.29,.55,core.a);
-  float real=coverage(uv);
+  vec2 unit=pixel*max(.89,.67*cellSize);
+  vec4 core=texture2D(viewColor,uv);
+  float f=1.-smoothstep(.20,.79,core.a);
   vec2 dx=vec2(unit.x,0.),dy=vec2(0.,unit.y);
-  float L=coverage(c-dx),R=coverage(c+dx),U=coverage(c+dy),D=coverage(c-dy);
+  float L=coverage(uv-dx),R=coverage(uv+dx),U=coverage(uv+dy),D=coverage(uv-dy);
   float close=max(max(L,R),max(U,D));
   float inner=min(min(L,R),min(U,D));
-  vec3 ink=vec3(.012,.007,.031);
-  vec3 col=core.rgb;
-  // Preserve fine flyaways even if the grid centre misses a thin strand.
-  if(real>.5&&f<.5&&close<.5)return vec4(texture2D(viewColor,uv).rgb*.83,.96);
-  float keyline=clamp(1.-inner,0.,1.);
-  col=mix(col,col*vec3(.65,.54,.62)+.18*ink,keyline*.56);
-  return vec4(mix(ink,col,f),max(f,max(close*.77,real)));
+  if(max(close,f)<.003)return vec4(0.);
+  vec3 ink=vec3(.0069,.0091,.012);
+  if(close<.25&&f>.5)return vec4(core.rgb*.86,.96);
+  float nearby=(L+R+U+D)*.25;
+  float stain=max(0.,nearby-f)*.78;
+  if(nearby>.005&&nearby<.98){
+   vec2 sx=dx*2.35,sy=dy*2.35;
+   float halo=.25*(coverage(uv+sx)+coverage(uv-sx)+coverage(uv+sy)+coverage(uv-sy));
+   stain+=max(0.,halo-f)*.38;
+  }
+  // A weighted line, heavier on the shadow side and lighter on the top.
+  float downstroke=clamp(.52+.31*(U-D)+.15*(R-L),.06,.96);
+  float pressure=(1.-inner)*(.15+.40*downstroke);
+  vec3 pigment=mix(core.rgb,ink,pressure);
+  return vec4(mix(ink,pigment,f),max(f,min(.95,.24*close+.26*downstroke*close+stain)));
  }
 `
 const studioCel=(()=>{
