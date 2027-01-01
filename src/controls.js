@@ -259,7 +259,7 @@ function renderFrame(dt,realDt=dt){
  district.update(dt,time);drawFoes(dt,time);rubble(dt);animateWind(dt,time,h.tip)
  if(storm)storm.spec.art?.draw(storm,dt,time)
  for(const a of skyCasts)a.spec.art.draw(a,dt,time)
- fx.update(dt,time,{hero:h.p,tip:h.tip,hand:h.hand,charge:h.charge,casting:cast,release:h.release,element:spec.element,target:h.dest,dir,radius:1+3*h.charge,level})
+ fx.update(dt,time,{ground:!air.active,hero:h.p,tip:h.tip,hand:h.hand,charge:h.charge,casting:cast,release:(air.active||h.delivery)?h.release:0,element:spec.element,target:h.dest,dir,radius:1+3*h.charge,level})
  framing(realDt)
  if(!air.swing||openWorld)skyArt.draw(dt,time,h,air)
  threadArt.draw(dt,time,h,air)

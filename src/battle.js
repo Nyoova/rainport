@@ -89,14 +89,14 @@ function releaseSpell(){
  WarAudio.cast(spellAudio(spec),0)
  if(spec.art){
   spec.art.init(storm)
-  fx.burst(spec.element,player.hand,.48*scale)
+  fx.ground.burst(spec.element,player.hand,.48*scale)
   rattle(.18*scale)
   return
  }
  wind.cue('lift',scale)
- fx.bolt(player.hand,p,'void',.04+.06*scale)
- fx.burst('void',p,2.7*scale)
- rainWake.plume(p,scale*2.7,scale*1.64,600);crack(p,scale*3.5);rattle(.3*scale)
+ fx.ground.bolt(player.hand,p,'void',.04+.06*scale)
+ fx.ground.burst('void',p,2.7*scale)
+ rainWake.plume(p,scale*2.7,scale*1.64,600);crack(p,scale*3.5,'void');rattle(.3*scale)
 }
 function requestJump(){
  begin()

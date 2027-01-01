@@ -38,23 +38,30 @@ function funnelLayer(outside){
   float fb(vec2 a){vec2 z=floor(a),w=fract(a);w=w*w*(3.-2.*w);return mix(mix(hash(z),hash(z+vec2(1,0)),w.x),mix(hash(z+vec2(0,1)),hash(z+1.),w.x),w.y);}
   void main(){
    float h=p.y,theta=p.x*6.2831853;
-   float r=theta*3.-h*34.+tm*5.2+.51*sin(h*21.-tm*2.);
-   vec2 st=vec2(cos(r)*1.23+sin(r)*.52, h*14.-tm*2.35+sin(r)*.72);
-   float noise=fb(st)*.5+fb(st*2.6)*.32+fb(st*7.8)*.18;
-   float streak=sin(r*2.+3.*noise-.7*sin(r*7.))*0.5+0.5;
-   float light=(.32+.68*max(0.,cos(theta+1.4)))*.61+.39*noise;
-   float shape=clamp(noise*.7+streak*.24+.16*cos(r),0.,1.);
-   float value=floor((shape*.86+light*.39)*14.)/14.;
-   vec3 c=mix(vec3(.004,.005,.019),vec3(.135,.107,.235),value*value);
-   c+=vec3(.07,.017,.155)*pow(max(streak,0.),5.)*noise;
-   float edge=1.-smoothstep(.72,1.,h);
+   // Lift the paper grain with the wind. Periodic domains keep the ribs
+   // continuous across the cylinder's seam even during the final recoil.
+   float spiral=theta-24.*h+tm*2.35+.37*sin(19.*h-1.6*tm);
+   vec2 ink=vec2(sin(spiral)*1.8,cos(spiral)*2.2+h*6.-tm*.54);
+   float wet=.53*fb(ink)+.33*fb(ink*3.1)+.14*fb(ink*10.);
+   float track=spiral+wet*.68;
+   float hairs=fb(vec2(36.*sin(track),42.*cos(track)+h*8.-tm*.72));
+   float ripple=.46*sin(track*5.+h*7.)+.25*sin(13.*track)+.17*cos(track*21.+h*9.);
+   float density=.67*wet+.31*hairs+.28*ripple;
+   float feather=1.-smoothstep(.64+.19*wet,1.,h);
+   float salt=smoothstep(.60,.83,density);
+   float band=smoothstep(.05,.66,density);
+   vec3 coal=vec3(.004,.007,.009), blueGrey=vec3(.081,.119,.127);
+   vec3 c=mix(coal,blueGrey,band*band);
+   c=mix(c,vec3(.94,.9,.78),salt*salt*.91);
    #if HALO==1
-    float alpha=veil*edge*.57*smoothstep(.35,.8,shape);
-    c=mix(vec3(.034,.014,.078),vec3(.395,.321,.54),shape*light);
+    // Let the city show through the dry edge. Broken flares follow the
+    // actual rotating flank rather than sitting on a camera-facing card.
+    float alpha=veil*feather*smoothstep(.38,.72,density)*(.62+.19*hairs);
+    c=mix(coal,vec3(.79,.79,.70),salt*salt);
    #else
-    float alpha=veil*edge*(.89+.1*noise);
+    float alpha=veil*feather*(.76+.21*wet);
    #endif
-   if(alpha<.025)discard;
+   if(alpha<.035)discard;
    gl_FragColor=vec4(c,alpha);
    #include <colorspace_fragment>
   }`})
@@ -77,7 +84,44 @@ function funnelLayer(outside){
  }
 }
 const coreShell=funnelLayer(false),haze=funnelLayer(true)
+const windPen=fx.ground.brush(2200,5)
+function paintWhorl(a,span,height,strength){
+ const u=a.elapsed,s=a.scale,pen=windPen.stroke
+ // Several separated swaths wrap the moving spine. Their thick heads
+ // catch at street level before they taper and curl away at the crown.
+ for(let j=0;j<16;j++){
+  const angle=j*2.40-u*(2.51+.13*cos(j)),local=(j*.618+u*.18)%1
+  const low=j<5
+  const y0=low?.1+.47*j:local*24
+  if(y0>=height)continue
+  const reach=min(height-y0,low?3.1+1.8*sin(j+u*.7):6.5+.26*j)
+  const k=strength*ease(reach*.65)*(low?1:ease(7*local)*ease(6*(1-local)))
+  const at=(t,extra=0)=>{
+   const y=y0+t*reach, v=angle+t*(low?4.86:5.42)+.17*sin(3*t+j)
+   const r=span*s*(throat(y)*(1.34+.12*cos(j+2*t))+(low?4.86*(1-t)**2:.84+cos(j))+.15*sin(v*3)+extra)
+   const m=axis(a,y,u)
+   m.x+=sin(v)*r;m.z+=cos(v)*r
+   return m
+  }
+  const w=(low?.26+.22*(j%2):.32+.014*y0)*s*k
+  pen(47,t=>at(t),w,j%3===1?0x172a2c:0x050d10,.94*k,j%2===1)
+  pen(47,t=>at(t,.17+.12*sin(t*7)),w*(j%3?.18:.33),j%4?0xfffae0:0xe6ad54,.84*k,true)
+  if(j%2===0)pen(34,t=>at(t,.57),w*.14,j%4===0?0xb6240b:0x0c1717,.94*k)
+ }
+ // The trailing edge of the wash skims the wet stones, broken into arcs.
+ for(let j=0;j<5;j++){
+  const b=j*2.4-u*1.62,r0=s*span*(6.5+.68*j)
+  const line=(q,edge=0)=>{
+   const b1=b+3.4*q,r=r0*(1-.56*q)+edge*s
+   return V(a.p.x+cos(b1)*r,a.p.y+s*(.02+.56*q*q+.09*sin(13*q+j)),a.p.z+sin(b1)*r)
+  }
+  pen(34,t=>line(t),.18*s*strength,0x09181a,.82*strength)
+  pen(34,t=>line(t,.09),.043*s*strength,j===2?0xefa33e:0xfffcda,.85*strength)
+ }
+ windPen.end()
+}
 function animateWind(dt,t,tip){
+ windPen.begin()
  ash.begin();veins.begin()
  const a=storm?.id==='wind'?storm:null
  funnelShadow.visible=!!a
@@ -85,7 +129,7 @@ function animateWind(dt,t,tip){
   for(let i=0;i<68;i++){
    const b=windSeed[i],f=t*(3+3*b.t)+b.a,r=(.12+.35*player.charge)*(.56+b.r)
    const k=(.009+.021*b.w)*(.42+player.charge*.68)
-   ;(i%6?ash:veins).put(tip.x+r*sin(f),tip.y+r*.5*sin(1.5*f),tip.z+r*.65*cos(f),k,k,k*(1+2*b.d),i%6?[0x271743,0x9b0929,0xa63504,0x3b7eab][spellIndex]:spellBook[spellIndex].color,f,f*.7,f*.9)
+   ;(i%6?ash:veins).put(tip.x+r*sin(f),tip.y+r*.5*sin(1.5*f),tip.z+r*.65*cos(f),k,k,k*(1+2*b.d),i%6?[0x152327,0xb4210e,0xb54e12,0x186772][spellIndex]:spellBook[spellIndex].color,f,f*.7,f*.9)
   }
  }
  if(!a){coreShell(null);haze(null);ash.end();veins.end();return}
@@ -94,6 +138,7 @@ function animateWind(dt,t,tip){
  const height=(.01+36*smooth(u/1.03))*(.19+.81*ease(end/.63))
  const strength=fade*smooth(u/.34)
  coreShell(a,span,height,strength);haze(a,span,height,strength)
+ paintWhorl(a,span,height,strength)
  funnelShadow.position.copy(a.p);funnelShadow.position.y=spellDeck(a.p)+.081;funnelShadow.scale.setScalar(20*s*span)
  funnelShadow.material.opacity=strength
  for(let i=0;i<windSeed.length;i++){
@@ -105,34 +150,17 @@ function animateWind(dt,t,tip){
   const j=cloud||i%7===0,k=i%6===1
   const ang=q.a-u*(1.7+q.v*1.3)+h*.51
   const r=s*(low?(1+q.r*7.2)*(1-prog*.62):throat(h)*(j?1.33+q.r*1.16:1+q.r*.27))*span
-  const w=.8*strength*s*(low?.04+.124*q.w:(.037+.16*q.w)*(1+h*.033))*(cloud?1.43:j?.46:1)
-  const c=k?(i%2===0?0xb7a9f9:0x8f80d1):cloud?[0x363041,0x423848,0x675565,0x514557][i%4]:j?[0x151326,0x63505d,0x303039,0x977775,0x363048][i%5]:[0x100e22,0x242039,0x171628,0x392748,0x45315f,0x28213f,0x291935][i%7]
+  const w=.8*strength*s*(low?.032+.103*q.w:(.029+.092*q.w)*(1+h*.033))*(cloud?1.43:j?.46:1)
+  const c=k?(i%5?0xede6ce:0xe8a642):cloud?[0x061519,0x182429,0x4b5a54,0x2b3635][i%4]:
+   j?[0x0b1419,0x524b3c,0x11191b,0xba250c,0x314343][i%5]:[0x0b1112,0x111718,0x0e1314,0x223033,0x3a4040,0x030708,0x0e1415][i%7]
   const streak=k||(!j&&q.d>.4)
   ;(k?veins:ash).put(m.x+r*sin(ang),m.y,m.z+r*cos(ang),w*(streak?2.5:1),w*(k?.12:.78),w*(k?.32:.86),c,j?q.a+u:0,ang,j?q.d*2+u*2:-.15)
- }
- // Torn strips of rim light trace the helical air currents. The intervals
- // between strips stay open so airborne cars can be read against the sky.
- for(let j=0;j<16;j++){
-  const h0=(j*1.72+u*3.7)%25
-  let last
-  for(let i=0;i<35;i++){
-   const h=h0+i*.052
-   if(h>height)break
-   const v=j*4.2-u*2.7-i*.073
-   const m=axis(a,h,u),r=s*span*throat(h)*(1.18+.24*(j%4))
-   m.x+=sin(v)*r;m.z+=cos(v)*r
-   if(last){
-    const d=m.clone().sub(last),len=d.length(),w=.034*s*strength*sin(i*PI/35)
-    veins.put(m.x-d.x*.5,m.y-d.y*.5,m.z-d.z*.5,len+.015,w,w,j%4?0x9b80d4:0xffe2ff,0,-Math.atan2(d.z,d.x),Math.asin(clamp(d.y/len,-1,1)))
-   }
-   last=m
-  }
  }
  if(u>a.arc&&end>.42){
   const h=range(6,13),v=axis(a,h,u),b=axis(a,1,u)
   v.x+=range(-3.4,3.4)*s;v.z+=range(-2,2)*s
   b.x+=range(-4.8,4.8)*s
-  fx.bolt(v,b,'void',.062*s);a.arc=u+range(.36,.71)
+  fx.ground.bolt(v,b,'void',.062*s);a.arc=u+range(.36,.71)
  }
  ash.end();veins.end()
 }
@@ -200,9 +228,9 @@ function collapse(a){
   e.warn=0;e.stun=.98;e.flinch=1
   hit(e,[31,76,140][a.level],true);n++
  }
- fx.burst('void',p,6.7*s,V(0,1,0))
- if(!spellDeck(p)){crack(p,6.9*s);rainWake.plume(p,4*s,1.38*s,600)}
- wind.cue('slam',s);boom(s,p,'void');WarAudio.reaction('crush',0)
+ fx.ground.burst('void',p,6.7*s,V(0,1,0))
+ if(!spellDeck(p)){crack(p,6.9*s,'void');rainWake.plume(p,4*s,1.38*s,600)}
+ wind.cue('slam',s);boom(s,p,'void');flashLight.color.setHex(0xf6d799);WarAudio.reaction('crush',0)
  slow=.24;halt=.052;slam=1
  if(n>1)message('坠击  × '+n,1.2)
  storm=null;player.recovery=.32;player.release=.47

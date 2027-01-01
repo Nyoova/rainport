@@ -97,10 +97,10 @@ function fragment(p,c,size,push,glow=false,stretch=1){
  const life=range(.45,1.55)*(glow?.63:1)
  shards.push({p:p.clone(),c,size:size*(glow?.69:.64),push,glow,t:life,life,w:stretch,spin:range(-10,10),r:random()*TAU})
 }
-function crack(p,r=1,element='fire'){
+function crack(p,r=1,element){
  if(openWorld&&p.y>3.8)return
  if(r<.6)return
- const sc={x:p.x,z:p.z,marks:[],time:9}
+ const sc={x:p.x,z:p.z,marks:[],time:9,r,pigment:element}
  for(let j=0;j<16;j++){
   const a=j*TAU/16+random()*.22,k=range(.49,.88)*r
   sc.marks.push([sin(a)*k,cos(a)*k,range(.04,.12)*r,range(.1,.33)*r,a,element==='ice'?pick([0x7cbed4,0xc6eef4]):pick([0x3a3037,0x272731,0x55464a])])
@@ -146,7 +146,9 @@ function rubble(dt){
   const l=b.size*min(1,b.t*4),a=b.r+b.spin*b.t
   ;(b.glow?sparks:ruins).put(b.p.x,b.p.y,b.p.z,l,l*b.w,l*.8,b.c,a,a*.67,a*.35)
  }
- for(const s of scaresAlive(dt))for(const [x,z,w,d,a,c] of s.marks){
+ const alive=scaresAlive(dt)
+ fx.ground.dryMarks(alive)
+ for(const s of alive)if(!s.pigment)for(const [x,z,w,d,a,c] of s.marks){
   const k=min(s.time*.6,1)
   char.put(s.x+x,.025,s.z+z,w*k,.042,d*k,c,0,a)
  }

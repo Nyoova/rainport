@@ -8,7 +8,11 @@ const code=[
  '/*\n'+read('../runtime/LICENSE')+'\n*/\nconst THREE={};(function(exports){\n'+read('../runtime/three.cjs')+'\n})(THREE)',
  read('../runtime/takes.js'),read('../runtime/impact-audio.js'),read('../runtime/audio.js'),
  'const createWeaver=(()=>{\n'+['atelier','portrait-volume','gold','locks','skirt','parasol','sleeve','locomotion','weaver-light','crimson'].map(f=>read(f+'.js')).join('\n;\n')+'\nreturn createWeaver})()',
- ...['district:createDistrict','rites:createRites','wind:createWind'].map(k=>{const [f,name]=k.split(':');return 'const '+name+'=(()=>{\n'+read(f+'.js')+'\nreturn '+name+'})()'}),
+ ...['district:createDistrict','rites:createRites','wind:createWind'].map(k=>{
+  const [f,name]=k.split(':')
+  const helpers=f==='rites'?read('ground-ink.js')+'\n':''
+  return 'const '+name+'=(()=>{\n'+helpers+read(f+'.js')+'\nreturn '+name+'})()'
+ }),
  '(()=>{ "use strict";const soundtrack="'+music+'";\n'+icons+'\n'+
  ['landscape','stage','city','storm','blood','meteor','ice','sky-spells','spells','hud','battle','camera','spray','reflection-rig','cel','weather','portrait','sky-art','flight','swing','thread-art','roam','controls'].map(f=>read(f+'.js')).join('\n;\n')+'\n})()'
 ].join('\n;\n')

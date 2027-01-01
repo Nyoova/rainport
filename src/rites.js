@@ -19,7 +19,8 @@ function createRites(scene) {
     enemy:[0x780b32,0xfa103c,0xff5445,0xffd28d],
     hit:  [0xae5635,0xffa334,0xffdb7d,0xfffada]
   }
-  const ink = k => palette[k] || palette.hit
+  const paper=createGroundInk(scene)
+  const ink = (k,ground=false) => (ground&&paper.palette[k]) || palette[k] || palette.hit
   const all = [], events = [], trails = [], arcs = [], shots = []
   const tint = new T.Color(), mat = new T.Matrix4(), scale = V(), rot = new T.Quaternion()
   let clock = 0, serial = 0, held = 0, lastCharge = 0
@@ -272,7 +273,7 @@ function createRites(scene) {
     }
     used++
     m.visible=true
-    m.material.map=seals[inner]
+    m.material.map=inner?.isTexture?inner:seals[inner]
     m.material.opacity=min(1,opacity)
     m.material.color.setHex(col)
     m.position.copy(o)
@@ -281,7 +282,7 @@ function createRites(scene) {
     m.rotateZ(angle);m.updateMatrix()
   }
   function cast(s,dt) {
-    const {hero,tip,hand,dir,target,element}=s, [,body,light,core]=ink(element)
+    const {hero,tip,hand,dir,target,element}=s, [,body,light,core]=ink(element,s.ground)
     const release=sat(s.release||0)
     if(s.casting){held+=dt;lastCharge=sat(s.charge||0)}
     else held=0
@@ -294,29 +295,32 @@ function createRites(scene) {
     const r=(1.03+.51*charge+.36*snap)*(.48+.52*open)
     const floor=hero.clone().addScaledVector(up,.075)
     const theta=t*.49+.85*snap, normal=dir.clone().addScaledVector(up,-.24).normalize()
-    mark(floor,up,r,theta,0,gold,alpha)
-    mark(floor,up,r*.76,-theta*1.28,1,light,alpha)
-    circle(floor,r*.94,.018,.023,body,alpha*.8)
     const aim=target.clone().addScaledVector(up,.077)
     const range=max(.28,s.radius||1)
-    mark(aim,up,range,-t*.28,0,light,alpha*.98)
-    mark(aim,up,range*.72,t*.44,1,gold,alpha*.84)
-    circle(aim,range,.015,range*.014,body,alpha*.87)
     // The seal opens beyond the casting palm, then slides onto the shot
     // axis. Keep the area directly in front of the eyes clear of the disc.
     const focus=hand.clone().addScaledVector(dir,.126+snap*.98)
     const outside=up.clone().cross(dir).normalize()
     focus.addScaledVector(outside,(.18+.134*charge)*open*(1-snap))
     const reach=(.32+.37*charge+.36*snap)*open
-    mark(focus,normal,reach,t*.93,0,gold,alpha)
-    mark(focus,normal,reach*.78,-t*1.33,1,light,alpha)
+    if(s.ground)paper.cast(s,mark,t,alpha,charge,snap,open,focus,range,r,floor)
+    else{
+      mark(floor,up,r,theta,0,gold,alpha)
+      mark(floor,up,r*.76,-theta*1.28,1,light,alpha)
+      circle(floor,r*.94,.018,.023,body,alpha*.8)
+      mark(aim,up,range,-t*.28,0,light,alpha*.98)
+      mark(aim,up,range*.72,t*.44,1,gold,alpha*.84)
+      circle(aim,range,.015,range*.014,body,alpha*.87)
+      mark(focus,normal,reach,t*.93,0,gold,alpha)
+      mark(focus,normal,reach*.78,-t*1.33,1,light,alpha)
+    }
     glow(focus,reach*1.37,body,alpha*.73)
     glow(tip,reach*.62,core,alpha,true)
     glow(hand,.66,light,alpha,true)
     put(gems,hand,.11*alpha,.19*alpha,.11*alpha,core,up,t*4)
     // Twin calligraphic strokes unspool from ankle height. Their endpoints
     // meet the hand and the staff, even while the skeletal pose is changing.
-    for(let i=0;i<2;i++){
+    if(!s.ground)for(let i=0;i<2;i++){
       const end=i?hand:tip, a=t*1.92+i*PI+snap*1.66
       silk(32,u=>{
         const b=a+u*4.28, h=u*(1.38+.73*charge)+.08+.16*sin(b)
@@ -344,7 +348,7 @@ function createRites(scene) {
     if(list.length>=limit) list.shift()
     list.push(item)
   }
-  function bolt(a,b,kind='storm',width=.07,delay=0) {
+  function bolt(a,b,kind='storm',width=.07,delay=0,ground=false) {
     const d=b.clone().sub(a), length=d.length()
     if(length<.01)return
     const x=V().crossVectors(d,abs(d.y)<.96*length?up:forward).normalize()
@@ -360,10 +364,10 @@ function createRites(scene) {
         branches.push([p,p.clone().lerp(arm,.41).addScaledVector(y,j*.37),arm,arm.clone().addScaledVector(d,.11)])
       }
     }
-    append(arcs,{nodes,branches,kind,width,t:-delay,life:.238},19)
+    append(arcs,{nodes,branches,kind,ground,width,t:-delay,life:.238},19)
   }
   function drawBolt(e,u){
-    const [,body,light,core]=ink(e.kind), a=(1-u)*(.7+.3*cos(14*u))
+    const [,body,light,core]=ink(e.kind,e.ground), a=(1-u)*(.7+.3*cos(14*u))
     function stroke(path,w){
       for(let i=1;i<path.length;i++){
         const p=path[i-1], q=path[i]
@@ -404,10 +408,10 @@ function createRites(scene) {
     line(e.a,e.b,w,body,.7*a)
     line(e.a,e.b,w*.32,light,.91*a)
   }
-  function burst(kind,point,scale=1,normal=up){
+  function burst(kind,point,scale=1,normal=up,ground=false){
     const o=point.clone(),r=max(.06,scale),seed=(++serial)*117
     const life=({fire:.88,ice:1.2,void:1.16,storm:.68,dash:.44})[kind]||.36
-    append(events,{o,r,kind,normal:(normal||up).clone().normalize(),seed,t:0,life},28)
+    append(events,{o,r,kind,ground,normal:(normal||up).clone().normalize(),seed,t:0,life},28)
     if(kind==='storm' && r>=1.4){
       const a=o.clone().add(V(.22*r,7+2.35*r,-.34*r))
       bolt(a,o,kind,r*.029)
@@ -419,77 +423,82 @@ function createRites(scene) {
   }
   function flare(e,u){
     const {o,r,kind,seed,normal}=e
-    const [edge,body,light,core]=ink(kind), a=1-u, hit=kind==='hit'||kind==='enemy'
+    const [edge,body,light,core]=ink(kind,e.ground), a=1-u, hit=kind==='hit'||kind==='enemy'
     const hole=kind==='void', dash=kind==='dash', ice=kind==='ice', fire=kind==='fire'
     const h=hole?.46:.12,p=o.clone().addScaledVector(up,r*h)
     const q=ease(u*1.66), intensity=1-sat(u*1.69)
-    if(!hole){
-      glow(p,r*(.88+q),body,intensity*.91)
-      glow(p,r*1.34,core,intensity,true)
-      if(!hit) {
-        circle(o,r*q,.081,r*.045*a,body,intensity*.83)
-        circle(o,r*q,.087,r*.013*a,core,intensity)
-        mark(o.clone().addScaledVector(up,.075),up,max(.18,q)*r,u*1.4,0,light,intensity*.72)
-      }
-    }
-    if(ice){
-      // Two staggered, out-leaning crowns. The distance from the point of
-      // impact determines when each lance emerges and when it splinters.
-      for(let i=0;i<23;i++){
-        const b=i*2.4+seed,m=sqrt(i/23),v=noise(seed+i)
-        const k=ease((u-m*.135)/.17)*(1-ease((u-.62-.16*v)/.24))
-        const w=r*(.13+v*.16)*(1-.3*m)*k, length=r*(1.24-m*.7)*(.66+v*.72)*k
-        const axis=phase(b,.14+m*.7,1).normalize()
-        const foot=point(o,b,r*m*.58,-w*.1)
-        put(lances,foot,w,length,w,0xffffff,axis,b)
-        const apex=foot.clone().addScaledVector(axis,length)
-        if(i%3===0)glow(apex,r*.31*k,core,.77,true)
-        line(foot,apex,w*.047,core,.71,.001)
-      }
-    }
-    if(fire){
-      // Each column follows a separate curling path. Hot light stays near
-      // the floor; the staggered red tips peel away into drifting cinders.
-      const flame=[0xfffee2,0xfff9a3,0xffe245,0xffac16,0xff6711,0xff4212,0xe52621]
-      for(let i=0;i<17;i++){
-        const b=i*2.4+seed,m=sqrt(i/17),v=noise(seed+i)
-        const height=r*(1.19-m*.79)*(.85+v*.5)
-        const t=sat((u-.09*m)/(.66+.33*v))
-        const k=ease(t*5.8)*(1-t)
-        for(let j=0;j<7;j++){
-          const f=j/6, angle=b+.79*f*f+t, y=height*(f*ease(t*4.5)+t*.37)
-          const w=r*(.17+.13*v)*k*pow(1-f*.86,1.3)
-          const push=m*.57+.13*sin(f*PI)+.26*f*f*v
-          const btm=point(o,angle,r*push*ease(t*6),y)
-          const axis=phase(angle+.94,f*(.3+m),1).normalize()
-          put(cubes,btm,w,w*(1.08+f),w,flame[j],axis,b+3*f)
-          if(j===2)glow(btm,w*3.8,light,.69*k)
-          if(j===5){
-            const end=point(o,angle+.49*v,r*(push+.13),y+.45*height)
-            line(btm,end,w*.68,body,k,.002)
-            line(btm,end,w*.25,light,k,.002)
-            glow(btm,w*3.2,light,.74*k,true)
-          }
+    if(e.ground){
+      paper.flare(e,u,mark,noise,(loc,w,col,b)=>put(gems,loc,w,w*1.4,w,col,up,b))
+      glow(p,r*1.22,light,intensity*.58)
+    }else{
+      if(!hole){
+        glow(p,r*(.88+q),body,intensity*.91)
+        glow(p,r*1.34,core,intensity,true)
+        if(!hit) {
+          circle(o,r*q,.081,r*.045*a,body,intensity*.83)
+          circle(o,r*q,.087,r*.013*a,core,intensity)
+          mark(o.clone().addScaledVector(up,.075),up,max(.18,q)*r,u*1.4,0,light,intensity*.72)
         }
       }
-      for(let i=0;i<4;i++)silk(20,f=>point(o,i*PI/2+2.94*f+u*4,r*(.89-f*.28)*ease(u*6),r*(f+.07)*q),r*.055*a,body,intensity,core)
-    }
-    if(hole){
-      const k=ease(u*5)*(1-ease((u-.66)*3)), w=r*k
-      put(globes,p,w*.71,w*.71,w*.71,edge)
-      for(let i=0;i<5;i++){
-        const b=i*tau/5+u*6.5
-        silk(30,f=>{
-          const rad=(.37+.5*(1-f)**2)*w
-          return point(p,b+f*3.76,rad,rad*.32*cos(b+f*3.76))
-        },w*.046,i%2?body:light,.91,core)
+      if(ice){
+        // Two staggered, out-leaning crowns. The distance from the point of
+        // impact determines when each lance emerges and when it splinters.
+        for(let i=0;i<23;i++){
+          const b=i*2.4+seed,m=sqrt(i/23),v=noise(seed+i)
+          const k=ease((u-m*.135)/.17)*(1-ease((u-.62-.16*v)/.24))
+          const w=r*(.13+v*.16)*(1-.3*m)*k, length=r*(1.24-m*.7)*(.66+v*.72)*k
+          const axis=phase(b,.14+m*.7,1).normalize()
+          const foot=point(o,b,r*m*.58,-w*.1)
+          put(lances,foot,w,length,w,0xffffff,axis,b)
+          const apex=foot.clone().addScaledVector(axis,length)
+          if(i%3===0)glow(apex,r*.31*k,core,.77,true)
+          line(foot,apex,w*.047,core,.71,.001)
+        }
       }
-      if(u>.7)glow(p,r*1.71,light,sin((u-.7)*PI/.3),true)
-    }
-    if(dash){
-      for(let i=0;i<4;i++){
-        const b=seed+i*PI/2
-        silk(21,f=>point(o,b+f*2.6+q*3,r*(.3+.4*f)*a,r*(1.59*f+q*.44)),r*.046*a,body,a,core)
+      if(fire){
+        // Each column follows a separate curling path. Hot light stays near
+        // the floor; the staggered red tips peel away into drifting cinders.
+        const flame=[0xfffee2,0xfff9a3,0xffe245,0xffac16,0xff6711,0xff4212,0xe52621]
+        for(let i=0;i<17;i++){
+          const b=i*2.4+seed,m=sqrt(i/17),v=noise(seed+i)
+          const height=r*(1.19-m*.79)*(.85+v*.5)
+          const t=sat((u-.09*m)/(.66+.33*v))
+          const k=ease(t*5.8)*(1-t)
+          for(let j=0;j<7;j++){
+            const f=j/6, angle=b+.79*f*f+t, y=height*(f*ease(t*4.5)+t*.37)
+            const w=r*(.17+.13*v)*k*pow(1-f*.86,1.3)
+            const push=m*.57+.13*sin(f*PI)+.26*f*f*v
+            const btm=point(o,angle,r*push*ease(t*6),y)
+            const axis=phase(angle+.94,f*(.3+m),1).normalize()
+            put(cubes,btm,w,w*(1.08+f),w,flame[j],axis,b+3*f)
+            if(j===2)glow(btm,w*3.8,light,.69*k)
+            if(j===5){
+              const end=point(o,angle+.49*v,r*(push+.13),y+.45*height)
+              line(btm,end,w*.68,body,k,.002)
+              line(btm,end,w*.25,light,k,.002)
+              glow(btm,w*3.2,light,.74*k,true)
+            }
+          }
+        }
+        for(let i=0;i<4;i++)silk(20,f=>point(o,i*PI/2+2.94*f+u*4,r*(.89-f*.28)*ease(u*6),r*(f+.07)*q),r*.055*a,body,intensity,core)
+      }
+      if(hole){
+        const k=ease(u*5)*(1-ease((u-.66)*3)), w=r*k
+        put(globes,p,w*.71,w*.71,w*.71,edge)
+        for(let i=0;i<5;i++){
+          const b=i*tau/5+u*6.5
+          silk(30,f=>{
+            const rad=(.37+.5*(1-f)**2)*w
+            return point(p,b+f*3.76,rad,rad*.32*cos(b+f*3.76))
+          },w*.046,i%2?body:light,.91,core)
+        }
+        if(u>.7)glow(p,r*1.71,light,sin((u-.7)*PI/.3),true)
+      }
+      if(dash){
+        for(let i=0;i<4;i++){
+          const b=seed+i*PI/2
+          silk(21,f=>point(o,b+f*2.6+q*3,r*(.3+.4*f)*a,r*(1.59*f+q*.44)),r*.046*a,body,a,core)
+        }
       }
     }
     const count=hit?12:dash?21:min(94,32+Math.ceil(r*11))
@@ -519,6 +528,7 @@ function createRites(scene) {
   }
   function reset(){
     used=sheet.instanceCount=0
+    paper.begin()
     for(const m of all){m.visible=false;if(m.isInstancedMesh)m.count=0}
   }
   function upload(a,n){
@@ -535,6 +545,7 @@ function createRites(scene) {
     run(arcs,dt,drawBolt)
     run(events,dt,flare)
     run(trails,dt,drawTail)
+    paper.end()
     for(const mesh of all)if(mesh.isInstancedMesh && mesh.count){
       mesh.visible=true
       upload(mesh.instanceMatrix,mesh.count)
@@ -548,7 +559,13 @@ function createRites(scene) {
   function clear(){
     events.length=shots.length=arcs.length=trails.length=0
     held=lastCharge=0
+    paper.dryMarks([])
     reset()
   }
-  return {update,burst,bolt,orb,trail,clear}
+  const ground={
+    burst:(kind,o,r,normal)=>burst(kind,o,r,normal,true),
+    bolt:(a,b,kind,width,delay)=>bolt(a,b,kind,width,delay,true),
+    brush:paper.brush, dryMarks:paper.dryMarks
+  }
+  return {update,burst,bolt,orb,trail,clear,ground}
 }

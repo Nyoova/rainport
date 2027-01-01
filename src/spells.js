@@ -1,10 +1,10 @@
 // Selection is a queued choice during a running spell. The active spell
 // retains its own palette, target and final strike until it has ended.
 const groundBook=[
- {id:'wind',name:'大风暴',element:'void',color:0xc3a1ff,finisher:'坠击',art:null,form:'wave',tone:'dark'},
- {id:'blood',name:'血之箭雨',element:'blood',color:0xff4665,finisher:'血葬',art:bloodArt,form:'arrow',tone:'dark'},
- {id:'meteor',name:'陨石雨来临',element:'fire',color:0xff983e,finisher:'天坠',art:meteorArt,form:'meteor',tone:'fire'},
- {id:'ice',name:'冰之激流',element:'ice',color:0x74eaff,finisher:'冰碎',art:iceArt,form:'wave',tone:'ice'}
+ {id:'wind',name:'大风暴',element:'void',color:0xe6daba,finisher:'坠击',art:null,form:'wave',tone:'dark'},
+ {id:'blood',name:'血之箭雨',element:'blood',color:0xef4021,finisher:'血葬',art:bloodArt,form:'arrow',tone:'dark'},
+ {id:'meteor',name:'陨石雨来临',element:'fire',color:0xffb844,finisher:'天坠',art:meteorArt,form:'meteor',tone:'fire'},
+ {id:'ice',name:'冰之激流',element:'ice',color:0x91e9e2,finisher:'冰碎',art:iceArt,form:'wave',tone:'ice'}
 ]
 let spellBook=groundBook,spellIndex=0
 function selectSpell(i){
